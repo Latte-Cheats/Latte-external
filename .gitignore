@@ -1,0 +1,8 @@
+bin/
+obj/
+publish/
+data/
+*.exe
+*.pdb
+preview.png
+smoke-test.txt

@@ -1,0 +1,47 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Windows;
+
+namespace Latte;
+
+public static class Program
+{
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        using var mutex = new Mutex(true, "Local\\LatteCopperOverlay", out var first);
+        if (!first) return;
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.DispatcherUnhandledException += (_, e) =>
+        {
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "error.log"), e.Exception.ToString());
+            e.Handled = true; app.Shutdown(1);
+        };
+        if (false
+#if DEBUG
+            || args.Contains("--smoke-test") || args.Contains("--preview")
+#endif
+            )
+        {
+            var window = new MenuWindow();
+            window.ShowInTaskbar = true; window.Width = 1440; window.Height = 900;
+            window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            window.CloseRequested += () => app.Shutdown();
+            if (args.Contains("--smoke-test")) window.Loaded += async (_, _) =>
+            {
+                await window.SmokeTest(); OverlayHost.TestPolicy(); app.Shutdown();
+            };
+            window.Show();
+        }
+        else app.Startup += async (_, _) =>
+        {
+            if (await LicenseGate.Open()) _host = new OverlayHost(app);
+            else app.Shutdown();
+        };
+        app.Exit += (_, _) => { System.Threading.Tasks.Task.Run(LicenseGate.Close).GetAwaiter().GetResult(); };
+        app.Run();
+    }
+    static OverlayHost? _host;
+}
