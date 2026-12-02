@@ -17,6 +17,7 @@ public static class Installer
  public static void Uninstall(){if(Process.GetProcessesByName("Latte").Any())throw new Exception("Close Latte before uninstalling");if(Directory.Exists(AppDir))Directory.Delete(AppDir,true);File.Delete(Stamp);}
  public static async Task Install(JsonObject release)
  {
+  if(release["licensed"]?.GetValue<bool>()==false)throw new Exception("A valid license is required");
   var urls=release["urls"]!.AsArray().Select(n=>new Uri(n!.ToString())).ToArray();
   if(urls.Length==0||urls.Any(uri=>uri.Scheme!="https"||uri.Host!="jbwugolhefouvvsjdoja.supabase.co"))throw new Exception("Untrusted download host");
   Directory.CreateDirectory(AppDir);string temp=Path.Combine(AppDir,"Latte.download");
