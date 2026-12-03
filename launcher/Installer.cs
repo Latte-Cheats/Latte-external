@@ -7,6 +7,7 @@ using LatteLicensing;
 namespace LatteLauncher;
 public static class Installer
 {
+ public sealed record InstallProgress(double Percent,string Stage);
  public static string AppDir=>Path.Combine(LicenseClient.Home,"Application");
  public static string Exe=>Path.Combine(AppDir,"Latte.exe");
  public static string LauncherDir=>Path.Combine(LicenseClient.Home,"Launcher");
@@ -14,28 +15,59 @@ public static class Installer
  public static string Stamp=>Path.Combine(LicenseClient.Home,"last-used.txt");
  public static bool Expired(DateTime last,DateTime now)=>now-last>=TimeSpan.FromDays(30);
  public static void Cleanup(){if(File.Exists(Stamp)&&DateTime.TryParse(File.ReadAllText(Stamp),null,System.Globalization.DateTimeStyles.RoundtripKind,out var last)&&Expired(last.ToUniversalTime(),DateTime.UtcNow))Uninstall();}
- public static void Uninstall(){if(Process.GetProcessesByName("Latte").Any())throw new Exception("Close Latte before uninstalling");if(Directory.Exists(AppDir))Directory.Delete(AppDir,true);File.Delete(Stamp);}
- public static async Task Install(JsonObject release)
+ public static void Uninstall()=>UninstallAsync().GetAwaiter().GetResult();
+ public static Task UninstallAsync(IProgress<InstallProgress>? progress=null)=>Task.Run(()=>{
+  if(Process.GetProcessesByName("Latte").Any())throw new Exception("Close Latte before uninstalling");
+  var files=new List<string>();var directories=new List<string>();
+  void Scan(string folder){if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)throw new Exception("Cannot uninstall through a linked folder");foreach(var file in Directory.GetFiles(folder))files.Add(file);foreach(var child in Directory.GetDirectories(folder))Scan(child);directories.Add(folder);}
+  if(Directory.Exists(AppDir))Scan(AppDir);
+  files.Add(Stamp);files.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"Latte External.lnk"));files.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Latte External.lnk"));
+  files=files.Where(File.Exists).ToList();int total=files.Count+directories.Count,done=0;
+  progress?.Report(new(0,"Removing Latte"));
+  foreach(var file in files){File.Delete(file);done++;progress?.Report(new(done*100d/Math.Max(1,total),$"Removed {done} of {total} items"));}
+  foreach(var directory in directories){Directory.Delete(directory,false);done++;progress?.Report(new(done*100d/Math.Max(1,total),$"Removed {done} of {total} items"));}
+  progress?.Report(new(100,"Uninstalled"));
+ });
+ public static async Task Install(JsonObject release,IProgress<InstallProgress>? progress=null)
  {
   if(release["licensed"]?.GetValue<bool>()==false)throw new Exception("A valid license is required");
   var urls=release["urls"]!.AsArray().Select(n=>new Uri(n!.ToString())).ToArray();
   if(urls.Length==0||urls.Any(uri=>uri.Scheme!="https"||uri.Host!="jbwugolhefouvvsjdoja.supabase.co"))throw new Exception("Untrusted download host");
+  if(Process.GetProcessesByName("Latte").Any())throw new Exception("Close Latte before installing");
   Directory.CreateDirectory(AppDir);string temp=Path.Combine(AppDir,"Latte.download");
   try{
    using var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromMinutes(10)};
-   await using(var output=File.Create(temp)){foreach(var uri in urls){using var response=await http.GetAsync(uri,HttpCompletionOption.ResponseHeadersRead);response.EnsureSuccessStatusCode();await response.Content.CopyToAsync(output);}}
+   var responses=new List<HttpResponseMessage>();
+   try{
+    foreach(var uri in urls){var response=await http.GetAsync(uri,HttpCompletionOption.ResponseHeadersRead);responses.Add(response);response.EnsureSuccessStatusCode();}
+    long total=responses.Sum(r=>r.Content.Headers.ContentLength??0);bool known=responses.All(r=>r.Content.Headers.ContentLength.HasValue);long done=0;
+    progress?.Report(new(0,"Downloading"));
+    await using(var output=File.Create(temp)){foreach(var response in responses){
+     await using var input=await response.Content.ReadAsStreamAsync();var buffer=new byte[65536];int read;
+     while((read=await input.ReadAsync(buffer))>0){await output.WriteAsync(buffer.AsMemory(0,read));done+=read;progress?.Report(new(known&&total>0?Math.Min(99,done*90d/total):double.NaN,"Downloading"));}
+    }}
+   }finally{foreach(var response in responses)response.Dispose();}
+   progress?.Report(new(92,"Verifying"));
    await using(var input=File.OpenRead(temp)){var hash=Convert.ToHexString(await SHA256.HashDataAsync(input));if(!hash.Equals(release["sha256"]!.ToString(),StringComparison.OrdinalIgnoreCase))throw new Exception("Download integrity check failed");}
    if(Process.GetProcessesByName("Latte").Any())throw new Exception("Close Latte before installing");
+   progress?.Report(new(97,"Installing"));
    File.Move(temp,Exe,true);File.WriteAllText(Stamp,DateTime.UtcNow.ToString("O"));
+   File.WriteAllText(Path.Combine(AppDir,"version.txt"),release["version"]?.ToString()??"unknown");
+   progress?.Report(new(100,"Installed"));
   }finally{File.Delete(temp);}
  }
- public static void SetupLauncher()
+ public static void SetupLauncher(string? launcherSource=null)
  {
   Directory.CreateDirectory(LauncherDir);
-  var current=Environment.ProcessPath!;
+  var current=launcherSource??Environment.ProcessPath!;
   if(!Path.GetFullPath(current).Equals(LauncherExe,StringComparison.OrdinalIgnoreCase))File.Copy(current,LauncherExe,true);
   Type shell=Type.GetTypeFromProgID("WScript.Shell")!;dynamic ws=Activator.CreateInstance(shell)!;
-  dynamic shortcut=ws.CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"Latte.lnk"));shortcut.TargetPath=LauncherExe;shortcut.WorkingDirectory=LauncherDir;shortcut.Save();
+  dynamic shortcut=ws.CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"Latte.lnk"));shortcut.TargetPath=LauncherExe;shortcut.WorkingDirectory=LauncherDir;shortcut.IconLocation=LauncherExe+",0";shortcut.Save();
+  Directory.CreateDirectory(Environment.GetFolderPath(Environment.SpecialFolder.Programs));
+  dynamic launcherLink=ws.CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Latte Launcher.lnk"));launcherLink.TargetPath=LauncherExe;launcherLink.WorkingDirectory=LauncherDir;launcherLink.IconLocation=LauncherExe+",0";launcherLink.Save();
+  if(File.Exists(Exe))foreach(var location in new[]{Environment.SpecialFolder.DesktopDirectory,Environment.SpecialFolder.Programs}){
+   dynamic appLink=ws.CreateShortcut(Path.Combine(Environment.GetFolderPath(location),"Latte External.lnk"));appLink.TargetPath=Exe;appLink.WorkingDirectory=AppDir;appLink.IconLocation=LauncherExe+",0";appLink.Description="Launch Latte External";appLink.Save();
+  }
   using var run=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");run.SetValue("Latte inactivity cleanup","\""+LauncherExe+"\" --cleanup");
   var task=new ProcessStartInfo("schtasks.exe"){UseShellExecute=false,CreateNoWindow=true};
   foreach(var arg in new[]{"/Create","/F","/SC","DAILY","/ST","12:00","/TN","Latte inactivity cleanup "+Environment.UserName,"/TR","\""+LauncherExe+"\" --cleanup"})task.ArgumentList.Add(arg);

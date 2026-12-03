@@ -56,13 +56,16 @@ public sealed class OverlayHost : IDisposable
         var context=new Forms.ContextMenuStrip();state=new Forms.ToolStripMenuItem("Waiting for Roblox Player") {Enabled=false};context.Items.Add(state);
         context.Items.Add("Show / hide menu",null,(_,_)=>Toggle());
         context.Items.Add("Exit Latte",null,(_,_)=>app.Shutdown());
-        tray=new Forms.NotifyIcon {Text="Latte · waiting for Roblox",Icon=System.Drawing.SystemIcons.Application,ContextMenuStrip=context,Visible=true};
+        tray=new Forms.NotifyIcon {Text="Latte · waiting for Roblox",Icon=new System.Drawing.Icon(Application.GetResourceStream(new Uri("pack://application:,,,/Latte;component/Latte.ico")).Stream),ContextMenuStrip=context,Visible=true};
         tray.DoubleClick+=(_,_)=>Toggle();
         menu.PlacementChanged+=RememberPlacement;
         menu.FitRequested+=()=>{fitted=!fitted;offsetX=offsetY=double.NaN;Tick();};
         menu.CloseRequested+=()=>app.Shutdown();menu.HideRequested+=()=>{requested=false;menu.Hide();};
         timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(120)};timer.Tick+=(_,_)=>Tick();timer.Start();
         app.Exit+=(_,_)=>Dispose();Tick();
+        app.Dispatcher.BeginInvoke(new Action(()=>LaunchNotice.Show(
+            target==IntPtr.Zero?"Roblox is not open":"Your Latte is ready",
+            target==IntPtr.Zero?"Latte is waiting in your system tray. Open Roblox Player to continue.":"Roblox Player is detected. Press Delete to show or hide your Latte menu.")));
     }
     IntPtr Message(IntPtr h,int message,IntPtr w,IntPtr l,ref bool handled){if(message==0x0312&&w.ToInt32()==71){Toggle();handled=true;}return IntPtr.Zero;}
     void Toggle(){requested=!requested;Tick();}

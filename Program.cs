@@ -12,7 +12,7 @@ public static class Program
     public static void Main(string[] args)
     {
         using var mutex = new Mutex(true, "Local\\LatteCopperOverlay", out var first);
-        if (!first) return;
+        if (!first) { var noticeApp=new Application();noticeApp.Run(new LaunchNotice("Latte is already running","Open Roblox Player and press Delete to show the menu, or use the Latte system tray icon."));return; }
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.DispatcherUnhandledException += (_, e) =>
         {

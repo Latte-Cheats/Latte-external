@@ -16,9 +16,9 @@ public static class LicenseGate
    lease=result["lease"]?.ToString()??throw new Exception("Session unavailable");
    File.WriteAllText(Path.Combine(LicenseClient.Home,"last-used.txt"),DateTime.UtcNow.ToString("O"));
    timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(40)};
-   timer.Tick+=async(_,_)=>{if(renewing)return;renewing=true;try{await api.Restore();var response=await api.Action("heartbeat",lease:lease);if(response["licensed"]?.GetValue<bool>()!=true)throw new Exception("License expired");File.WriteAllText(Path.Combine(LicenseClient.Home,"last-used.txt"),DateTime.UtcNow.ToString("O"));}catch{timer.Stop();MessageBox.Show("Your Latte session could not be renewed. Please sign in through the launcher.","Latte");Application.Current.Shutdown();}finally{renewing=false;}};
+   timer.Tick+=async(_,_)=>{if(renewing)return;renewing=true;try{await api.Restore();var response=await api.Action("heartbeat",lease:lease);if(response["licensed"]?.GetValue<bool>()!=true)throw new Exception("License expired");File.WriteAllText(Path.Combine(LicenseClient.Home,"last-used.txt"),DateTime.UtcNow.ToString("O"));}catch{timer.Stop();foreach(Window window in Application.Current.Windows)window.Hide();Application.Current.Shutdown();}finally{renewing=false;}};
    timer.Start();return true;
   }catch(Exception e){MessageBox.Show(e.Message+". Open Latte Launcher to sign in and activate.","Latte activation");return false;}
  }
- public static async Task Close(){timer?.Stop();if(lease!=null)try{await api.Action("stop",lease:lease);}catch{}}
+ public static async Task Close(){if(lease!=null)try{await api.Action("stop",lease:lease);}catch{}}
 }

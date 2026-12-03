@@ -1,0 +1,38 @@
+begin;
+do $$
+declare u uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); d text:=repeat('a',64); other text:=repeat('b',64); pk text:=repeat('K',400); copied text:=repeat('C',400); n uuid; j jsonb; lease uuid; k text:=upper(encode(extensions.gen_random_bytes(32),'hex'));
+begin
+ insert into auth.users(id,email,email_confirmed_at) values(u,'latte-security-'||u||'@example.invalid',now());
+ insert into auth.sessions(id,user_id,created_at,updated_at) values(s,u,now(),now());
+ if has_function_privilege('authenticated','public.latte_secure_action(uuid,uuid,text,text,text,uuid,text,uuid)','execute') then raise exception 'Client can call secure RPC'; end if;
+ j:=public.latte_challenge(u,s,'start',d,pk);n:=(j->>'nonce')::uuid;
+ j:=public.latte_secure_action(u,s,'start',d,'',null,pk,n);if j->>'licensed'<>'false' then raise exception 'Unlicensed access accepted';end if;
+ insert into public.latte_licenses(key_hash) values(encode(extensions.digest(k,'sha256'),'hex'));
+ n:=(public.latte_challenge(u,s,'redeem',d,pk)->>'nonce')::uuid;
+ j:=public.latte_secure_action(u,s,'redeem',d,k,null,pk,n);if j->>'licensed'<>'true' then raise exception 'Valid redemption failed %',j;end if;
+ j:=public.latte_secure_action(u,s,'redeem',d,k,null,pk,n);if j->>'error' is null then raise exception 'Nonce replay accepted';end if;
+ n:=(public.latte_challenge(u,s,'download',d,copied)->>'nonce')::uuid;
+ j:=public.latte_secure_action(u,s,'download',d,'',null,copied,n);if j->>'error' is null then raise exception 'Spoofed device ID accepted without bound key';end if;
+ n:=(public.latte_challenge(u,s,'device',d,copied)->>'nonce')::uuid;
+ j:=public.latte_secure_action(u,s,'device',d,'',null,copied,n);if j->>'error' is null then raise exception 'Key change bypassed weekly cooldown';end if;
+ n:=(public.latte_challenge(u,s,'start',d,pk)->>'nonce')::uuid;
+ j:=public.latte_secure_action(u,s,'start',d,'',null,pk,n);lease:=(j->>'lease')::uuid;if lease is null then raise exception 'Valid start failed %',j;end if;
+ n:=(public.latte_challenge(u,s,'start',d,pk)->>'nonce')::uuid;
+ j:=public.latte_secure_action(u,s,'start',d,'',null,pk,n);if j->>'error' is null then raise exception 'Concurrent launch accepted';end if;
+ n:=(public.latte_challenge(u,s,'heartbeat',d,pk)->>'nonce')::uuid;
+ j:=public.latte_secure_action(u,s,'heartbeat',d,'',lease,pk,n);if j->>'licensed'<>'true' then raise exception 'Valid heartbeat failed';end if;
+ update public.latte_licenses set revoked=true where user_id=u;
+ n:=(public.latte_challenge(u,s,'heartbeat',d,pk)->>'nonce')::uuid;
+ j:=public.latte_secure_action(u,s,'heartbeat',d,'',lease,pk,n);if j->>'licensed'<>'false' then raise exception 'Revoked license accepted';end if;
+ update public.latte_licenses set revoked=false,expires_at=now()-interval '1 second' where user_id=u;
+ n:=(public.latte_challenge(u,s,'start',d,pk)->>'nonce')::uuid;
+ j:=public.latte_secure_action(u,s,'start',d,'',null,pk,n);if j->>'licensed'<>'false' then raise exception 'Expired license accepted';end if;
+ update public.latte_licenses set expires_at=null where user_id=u;
+ n:=(public.latte_challenge(u,s,'download',d,pk)->>'nonce')::uuid;update public.latte_challenges set expires_at=now()-interval '1 second' where id=n;
+ j:=public.latte_secure_action(u,s,'download',d,'',null,pk,n);if j->>'error' is null then raise exception 'Expired nonce accepted';end if;
+ n:=(public.latte_challenge(u,s,'download',d,pk)->>'nonce')::uuid;delete from auth.sessions where id=s;
+ j:=public.latte_secure_action(u,s,'download',d,'',null,pk,n);if j->>'error' is null then raise exception 'Signed-out session accepted';end if;
+ j:=public.latte_challenge(u,s,'start',d,pk);if j->>'error' is null then raise exception 'Signed-out session issued challenge';end if;
+end $$;
+select 'PASS: entitlement, redemption, replay, copied device ID, key cooldown, valid launch/heartbeat, concurrent launch, revoked/expired license, expired nonce and signed-out session' as result;
+rollback;

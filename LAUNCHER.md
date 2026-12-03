@@ -1,5 +1,17 @@
 # Latte launcher — implementation and release status
 
+## Security update — 3 December 2026 / release 2.2.0
+
+The production licensing API requires version 2 signed device challenges. Both the launcher and app must be updated together. Unsigned older clients are rejected by the service. DeviceIdentity.cs creates a non-exportable Windows CNG signing key, preferring the TPM provider and using Windows software key storage if TPM creation is unavailable. Supabase binds the public key to the licensed account. A copied executable/device-ID string without the registered private key cannot authorize protected API operations. This is not remote TPM attestation or a guarantee against patching local application code.
+
+Apply backend/schema.sql for a new database, then backend/device-proof.sql. Deploy backend/index.ts together with backend/proof.ts. Never deploy backend/legacy-index.ts; it is retained only as historical source. For an existing project only the additional device-proof.sql schema is needed. It preserves issued license keys, account IDs, existing device cooldowns and preferences. First enrollment of an existing account uses the remembered device binding; subsequent changes to the registered key require the weekly cooldown.
+
+A challenge is bound to the account, Auth session, action, device ID and proposed public key, expires in two minutes and can be consumed once. The API verifies the request signature before the transaction consumes it. Sensitive operations also verify that the Auth session still exists. Unlicensed, expired or revoked accounts cannot launch/download/renew. The app closes on renewal failure without waiting for a message-box acknowledgement.
+
+Manual licenses remain the entitlement source by owner choice; NULL expires_at means a lifetime license. The server does not independently verify payments. Enable leaked-password protection in Supabase Auth if your plan supports it; it remained disabled at review time. No code-signing certificate or remote hardware-attestation service is configured.
+
+Focused CNG, SQL, production API, and real download/hash/uninstall/reinstall checks passed. A direct source review was performed; the Codex Security managed scanner did not complete, and there was no independent audit or physical second-PC test. Local software is still potentially patchable. See backend/test-device-proof.sql, tests/LauncherChecks/SecurityLocal.cs and SecurityApi.cs for regression checks.
+
 The source and self-contained Windows x64 executables are in this folder. Build Latte using Build.ps1; build the launcher using launcher/Build.ps1. The private GitHub repository holds source, never passwords or customer records.
 
 ## Account and licensing
