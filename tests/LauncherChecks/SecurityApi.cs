@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using LatteLicensing;
 public static class SecurityApi{
  public static async Task Run(){
-  var api=new LicenseClient();await api.Restore();var path=Environment.GetEnvironmentVariable("LATTE_SECURITY_ENDPOINT")??"/functions/v1/latte-license-stage";var device=LicenseClient.Device;var pk=DeviceIdentity.PublicKey;
+  var api=new LicenseClient();await api.Restore();var path=Environment.GetEnvironmentVariable("LATTE_SECURITY_ENDPOINT")??"/functions/v1/latte-license";var device=LicenseClient.Device;var pk=DeviceIdentity.PublicKey;
   async Task<JsonObject> Challenge(string action,string publicKey)=>await api.Request(path,new{version=2,action="challenge",for_action=action,device,public_key=publicKey},auth:true);
   async Task Reject(object body,string label){try{await api.Request(path,body,auth:true);throw new Exception("ACCEPTED "+label);}catch(Exception e)when(!e.Message.StartsWith("ACCEPTED")){Console.WriteLine("PASS "+label+": "+e.Message);}}
   var c=await Challenge("status",pk);var n=c["nonce"]!.ToString();var sig=DeviceIdentity.Sign(string.Join("\n",n,"status",device,"",""));
@@ -19,3 +19,4 @@ public static class SecurityApi{
   if(release["urls"]?.AsArray().Count!=2)throw new Exception("Private download authorization failed");Console.WriteLine("PASS signed private download authorization");
  }
 }
+
