@@ -31,3 +31,11 @@ try{AutoUpdate.Verify(payload,new string('0',64));throw new Exception("Bad hash 
 Check(File.ReadAllText(target)=="old version","failed verification preserves installed version");AutoUpdate.Apply(payload,target);
 Check(File.ReadAllText(target)=="new version"&&File.ReadAllText(target+".previous")=="old version","atomic update retains rollback backup");
 }finally{foreach(var file in Directory.GetFiles(updateTest))File.Delete(file);Directory.Delete(updateTest);}
+
+Check(!AutoUpdate.Newer("3.1.0","3.1.0.0"),"equivalent version formats do not trigger updates");
+var bindingTest=Path.Combine(Path.GetTempPath(),"latte-binding-test-"+Guid.NewGuid());
+try{InstallBinding.Bind("test-account-a",bindingTest);InstallBinding.Bind("test-account-a",bindingTest);
+try{InstallBinding.Bind("test-account-b",bindingTest);throw new Exception("Different account accepted");}catch(Exception e)when(e.Message.StartsWith("This installation belongs")){Console.WriteLine("PASS installation rejects another Latte account");}
+File.WriteAllText(Path.Combine(bindingTest,"owner.bin"),"synthetic damaged receipt");
+try{InstallBinding.Bind("test-account-a",bindingTest);throw new Exception("Invalid receipt accepted");}catch(CryptographicException){Console.WriteLine("PASS damaged ownership receipt blocks access without corrupting app");}
+}finally{foreach(var file in Directory.GetFiles(bindingTest))File.Delete(file);Directory.Delete(bindingTest);}

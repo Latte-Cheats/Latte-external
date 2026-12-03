@@ -35,7 +35,7 @@ public static class Installer
   var release=await api.Request("/functions/v1/latte-updates",new{product="app",current="0.0.0",device=LicenseClient.Device,public_key=DeviceIdentity.PublicKey},auth:true);
   if(release["configured"]?.GetValue<bool>()!=true||release["url"] is null||release["sha256"] is null)throw new Exception("The latest GitHub release is unavailable. Please retry later.");
   if(new Uri(release["url"]!.ToString()).Host!="release-assets.githubusercontent.com")throw new Exception("Untrusted download host");
-  release["urls"]=new JsonArray(release["url"]!.ToString());release["licensed"]=true;return release;
+  release["urls"]=new JsonArray(release["url"]!.ToString());release["licensed"]=true;release["account_id"]=api.UserId;return release;
  }
  public static async Task Install(JsonObject release,IProgress<InstallProgress>? progress=null)
  {
@@ -60,6 +60,7 @@ public static class Installer
    await using(var input=File.OpenRead(temp)){var hash=Convert.ToHexString(await SHA256.HashDataAsync(input));if(!hash.Equals(release["sha256"]!.ToString(),StringComparison.OrdinalIgnoreCase))throw new Exception("Download integrity check failed");}
    if(Process.GetProcessesByName("Latte").Any())throw new Exception("Close Latte before installing");
    progress?.Report(new(97,"Installing"));
+   if(release["account_id"] is not null)InstallBinding.Bind(release["account_id"]!.ToString());
    File.Move(temp,Exe,true);File.WriteAllText(Stamp,DateTime.UtcNow.ToString("O"));
    File.WriteAllText(Path.Combine(AppDir,"version.txt"),release["version"]?.ToString()??"unknown");
    progress?.Report(new(100,"Installed"));

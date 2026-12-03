@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 using System.Collections.Generic;
 
@@ -186,7 +186,7 @@ public sealed class MenuWindow : Window
 
         var right=new Grid{Margin=new Thickness(0,18,14,14)};right.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});right.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});right.RowDefinitions.Add(new RowDefinition{Height=new GridLength(180)});
 
-        var profile=new Border{Background=Surface,BorderBrush=Color("#80552F"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(14,10,14,10),Margin=new Thickness(0,0,0,12)};profile.Child=Label("LatteUser  /  Preview",17,true);right.Children.Add(profile);
+        var profile=new Border{Background=Surface,BorderBrush=Color("#80552F"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(14,10,14,10),Margin=new Thickness(0,0,0,12)};profile.Child=Label(LicenseGate.Username+"  /  Preview",17,true);right.Children.Add(profile);
 
         characterPreview=new CharacterPreview(Get);characterPreview.Width=double.NaN;characterPreview.Height=double.NaN;characterPreview.MinHeight=230;
 

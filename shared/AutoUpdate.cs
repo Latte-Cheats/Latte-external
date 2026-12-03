@@ -13,14 +13,14 @@ public static class AutoUpdate
 {
  public record Offer(string Version,string Sha256,string Url,long Size);
  public record Job(int Parent,string Target,string Payload,string Sha256,string Version);
- public static bool Newer(string current,string remote)=>Version.TryParse(current,out var a)&&Version.TryParse(remote.TrimStart('v'),out var b)&&b>a;
+ public static bool Newer(string current,string remote)=>Version.TryParse(current,out var a)&&Version.TryParse(remote.TrimStart('v'),out var b)&&new Version(b.Major,b.Minor,Math.Max(0,b.Build),Math.Max(0,b.Revision))>new Version(a.Major,a.Minor,Math.Max(0,a.Build),Math.Max(0,a.Revision));
  public static void Verify(string path,string expected){using var file=File.OpenRead(path);if(expected.Length!=64||!Convert.ToHexString(SHA256.HashData(file)).Equals(expected,StringComparison.OrdinalIgnoreCase))throw new Exception("Update verification failed. Your existing installation has been preserved.");}
  public static async Task<Offer?> Check(string product){
   var api=new LicenseClient();if(product=="app"){try{await api.Restore();}catch{return null;}}
   var result=await api.Request("/functions/v1/latte-updates",new{product,device=LicenseClient.Device,public_key=DeviceIdentity.PublicKey,current=Assembly.GetEntryAssembly()!.GetName().Version!.ToString()},auth:product=="app");
   if(result["configured"]?.GetValue<bool>()==false){Directory.CreateDirectory(LicenseClient.Home);File.WriteAllText(Path.Combine(LicenseClient.Home,"update-status.txt"),"Private GitHub updater requires server credential configuration.");return null;}
   var version=result["version"]?.ToString()??throw new Exception("Invalid update version");
-  if(!Newer(Assembly.GetEntryAssembly()!.GetName().Version!.ToString(),version))return null;
+  if(!Newer(Assembly.GetEntryAssembly()!.GetName().Version!.ToString(),version)){if(!Newer(version,Assembly.GetEntryAssembly()!.GetName().Version!.ToString())&&result["sha256"] is not null)Verify(Environment.ProcessPath!,result["sha256"]!.ToString());return null;}
   return new Offer(version,result["sha256"]!.ToString(),result["url"]!.ToString(),result["size"]!.GetValue<long>());
  }
  public static bool Allowed(Uri url)=>url.Scheme=="https"&&(url.Host=="release-assets.githubusercontent.com"||url.Host=="jbwugolhefouvvsjdoja.supabase.co");

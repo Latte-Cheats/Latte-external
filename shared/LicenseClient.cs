@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -16,7 +16,7 @@ public sealed class LicenseClient
  public static readonly string Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Latte");
  public static string Device => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes((Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography","MachineGuid",null)?.ToString()??Environment.MachineName)+"|"+Environment.UserName))).ToLowerInvariant();
  readonly HttpClient http=new(){Timeout=TimeSpan.FromSeconds(25)};
- public string? Token; public string? Refresh; public string? Email;
+ public string? UserId; public string? Token; public string? Refresh; public string? Email;
  public async Task<JsonObject> Request(string path,object? body=null,HttpMethod? method=null,bool auth=false)
  {
   using var req=new HttpRequestMessage(method??HttpMethod.Post,Url+path);
@@ -28,7 +28,7 @@ public sealed class LicenseClient
   if(!response.IsSuccessStatusCode||data["error"]!=null)throw new Exception(data["msg"]?.ToString()??data["error_description"]?.ToString()??data["error"]?.ToString()??"Service unavailable");
   return data;
  }
- public void Accept(JsonObject data){Token=data["access_token"]?.ToString();Refresh=data["refresh_token"]?.ToString();Email=data["user"]?["email"]?.ToString();}
+ public void Accept(JsonObject data){Token=data["access_token"]?.ToString();Refresh=data["refresh_token"]?.ToString();Email=data["user"]?["email"]?.ToString();UserId=data["user"]?["id"]?.ToString();}
  public async Task<JsonObject> Action(string action,string key="",string? lease=null){
   if(Token is null)throw new Exception("Please sign in");var publicKey=DeviceIdentity.PublicKey;
   var challenge=await Request("/functions/v1/latte-license",new{version=3,action="challenge",for_action=action,device=Device,public_key=publicKey},auth:true);
