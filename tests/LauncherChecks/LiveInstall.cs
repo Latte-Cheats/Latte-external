@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using LatteLicensing;
@@ -8,7 +8,7 @@ public static class LiveInstall
  public static async Task Run()
  {
   void Check(bool ok,string message){if(!ok)throw new Exception(message);Console.WriteLine("PASS "+message);}
-  var api=new LicenseClient();await api.Restore();var release=await api.Action("download");
+  var api=new LicenseClient();await api.Restore();var release=await Installer.LatestRelease(api);
   Check(release["urls"] is not null,"licensed account authorized private release download");
   var home=Path.GetFullPath(LicenseClient.Home)+Path.DirectorySeparatorChar;
   Check(Path.GetFullPath(Installer.AppDir).StartsWith(home,StringComparison.OrdinalIgnoreCase),"verified uninstall target inside Latte folder");
@@ -33,7 +33,7 @@ public static class LiveInstall
    try{await Installer.Install(bad);throw new Exception("Bad hash accepted");}catch(Exception e)when(e.Message=="Download integrity check failed"){Console.WriteLine("PASS tampered release rejected while preserving installed executable");}
    Check(File.Exists(Installer.Exe)&&!File.Exists(Path.Combine(Installer.AppDir,"Latte.download")),"failed installation preserves application and cleans partial download");
    Installer.Uninstall();Check(!File.Exists(Installer.Exe),"second uninstall succeeds");
-   release=await api.Action("download");await Installer.Install(release);Check(File.Exists(Installer.Exe),"reinstall after uninstall succeeds");
+   release=await Installer.LatestRelease(api);await Installer.Install(release);Check(File.Exists(Installer.Exe),"reinstall after uninstall succeeds");
    // Restore the user's app settings after the tested uninstall/reinstall cycle.
    if(Directory.Exists(backup))foreach(var file in Directory.GetFiles(backup,"*",SearchOption.AllDirectories)){var relative=Path.GetRelativePath(backup,file);if(relative.Equals("Latte.exe",StringComparison.OrdinalIgnoreCase)||relative.Equals("version.txt",StringComparison.OrdinalIgnoreCase))continue;var target=Path.Combine(Installer.AppDir,relative);Directory.CreateDirectory(Path.GetDirectoryName(target)!);File.Copy(file,target,true);}
    using var process=Process.Start(new ProcessStartInfo(Installer.Exe){WorkingDirectory=Installer.AppDir,UseShellExecute=true})!;await Task.Delay(7000);

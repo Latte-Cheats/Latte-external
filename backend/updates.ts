@@ -1,4 +1,4 @@
-import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
+﻿import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
 const repo='Latte-Cheats/Latte-external';
 Deno.serve(async req=>{
  const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -18,9 +18,9 @@ Deno.serve(async req=>{
    await admin.from('latte_challenges').delete().eq('id',challenge.nonce).eq('user_id',user.id);
    const {data:ent,error:entError}=await admin.rpc('latte_entitlement',{p_user:user.id});if(entError)return reply({error:'Unable to verify update access'},503);if(ent?.licensed!==true)return reply({configured:true,version:body.current});
   }
-  const headers={Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2026-03-10','User-Agent':'Latte-Updates'};
+  const headers={Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'Latte-Updates'};
   const latest=await fetch(`https://api.github.com/repos/${repo}/releases/latest`,{headers});
-  if(latest.status===404)return reply({configured:true,version:body.current});if(!latest.ok)return reply({error:'GitHub update check unavailable. Retry shortly.'},502);
+  if(latest.status===404)return reply({configured:true,version:body.current});if(!latest.ok){const issue=await latest.json().catch(()=>({}));return reply({error:'GitHub update check failed ('+latest.status+'): '+(issue.message??'Retry shortly')},502);}
   const release=await latest.json();if(release.draft||release.prerelease||!/^v?\d+\.\d+\.\d+(\.\d+)?$/.test(release.tag_name))return reply({error:'Invalid release version'},502);
   const name=body.product==='app'?'Latte.exe':'LatteLauncher.exe';const asset=release.assets.find((a:any)=>a.name===name&&a.state==='uploaded');
   if(!asset||!/^sha256:[a-f0-9]{64}$/i.test(asset.digest??''))return reply({error:'Release is incomplete or missing its SHA-256 digest'},502);
@@ -30,4 +30,3 @@ Deno.serve(async req=>{
   return reply({configured:true,version:release.tag_name.replace(/^v/,''),sha256:asset.digest.slice(7),url:location,size:asset.size});
  }catch{return reply({error:'Unable to check updates. Please retry.'},503);}
 });
-

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -30,11 +30,18 @@ public static class Installer
   foreach(var directory in directories){Directory.Delete(directory,false);done++;progress?.Report(new(done*100d/Math.Max(1,total),$"Removed {done} of {total} items"));}
   progress?.Report(new(100,"Uninstalled"));
  });
+ public static async Task<JsonObject> LatestRelease(LicenseClient api){
+  var access=await api.Action("status");if(access["licensed"]?.GetValue<bool>()!=true||access["device_matches"]?.GetValue<bool>()!=true)throw new Exception("Use your licensed, remembered computer to install Latte");
+  var release=await api.Request("/functions/v1/latte-updates",new{product="app",current="0.0.0",device=LicenseClient.Device,public_key=DeviceIdentity.PublicKey},auth:true);
+  if(release["configured"]?.GetValue<bool>()!=true||release["url"] is null||release["sha256"] is null)throw new Exception("The latest GitHub release is unavailable. Please retry later.");
+  if(new Uri(release["url"]!.ToString()).Host!="release-assets.githubusercontent.com")throw new Exception("Untrusted download host");
+  release["urls"]=new JsonArray(release["url"]!.ToString());release["licensed"]=true;return release;
+ }
  public static async Task Install(JsonObject release,IProgress<InstallProgress>? progress=null)
  {
   if(release["licensed"]?.GetValue<bool>()==false)throw new Exception("A valid license is required");
   var urls=release["urls"]!.AsArray().Select(n=>new Uri(n!.ToString())).ToArray();
-  if(urls.Length==0||urls.Any(uri=>uri.Scheme!="https"||uri.Host!="jbwugolhefouvvsjdoja.supabase.co"))throw new Exception("Untrusted download host");
+  if(urls.Length==0||urls.Any(uri=>uri.Scheme!="https"||(uri.Host!="jbwugolhefouvvsjdoja.supabase.co"&&uri.Host!="release-assets.githubusercontent.com")))throw new Exception("Untrusted download host");
   if(Process.GetProcessesByName("Latte").Any())throw new Exception("Close Latte before installing");
   Directory.CreateDirectory(AppDir);string temp=Path.Combine(AppDir,"Latte.download");
   try{
