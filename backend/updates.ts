@@ -1,4 +1,4 @@
-﻿import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
+import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
 const repo='Latte-Cheats/Latte-external';
 Deno.serve(async req=>{
  const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -16,7 +16,7 @@ Deno.serve(async req=>{
    const {data:challenge,error:sessionError}=await admin.rpc('latte_challenge',{p_user:user.id,p_session:claim.session_id,p_action:'status',p_device:body.device,p_public_key:body.public_key});
    if(sessionError||!challenge?.nonce)return reply({error:'Sign in again'},401);
    await admin.from('latte_challenges').delete().eq('id',challenge.nonce).eq('user_id',user.id);
-   const {data:ent,error:entError}=await admin.rpc('latte_entitlement',{p_user:user.id});if(entError||ent?.licensed!==true)return reply({error:'Active Latte access is required'},403);
+   const {data:ent,error:entError}=await admin.rpc('latte_entitlement',{p_user:user.id});if(entError)return reply({error:'Unable to verify update access'},503);if(ent?.licensed!==true)return reply({configured:true,version:body.current});
   }
   const headers={Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2026-03-10','User-Agent':'Latte-Updates'};
   const latest=await fetch(`https://api.github.com/repos/${repo}/releases/latest`,{headers});
@@ -30,3 +30,4 @@ Deno.serve(async req=>{
   return reply({configured:true,version:release.tag_name.replace(/^v/,''),sha256:asset.digest.slice(7),url:location,size:asset.size});
  }catch{return reply({error:'Unable to check updates. Please retry.'},503);}
 });
+
