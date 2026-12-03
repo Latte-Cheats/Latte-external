@@ -1,0 +1,37 @@
+﻿using System;
+using System.IO;
+using System.Net.Http;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using LatteLicensing;
+namespace LatteLauncher;
+public sealed partial class LauncherView
+{
+ Canvas skin=new();double sx,sy;
+ void Put(UIElement item,double x,double y,double w,double h){if(item is FrameworkElement f){f.Width=w;f.Height=h;}Canvas.SetLeft(item,x-sx);Canvas.SetTop(item,y-sy);skin.Children.Add(item);}
+ void Skin(string file,int x,int y,int w,int h){clock.Stop();digits.Clear();sx=x;sy=y;skin=new Canvas{Width=w,Height=h,ClipToBounds=true};skin.Children.Add(Crop(file,x,y,w,h,w,h));Content=new Viewbox{Stretch=Stretch.Uniform,Child=skin};var scale=file.Contains("account")?.82:.66;MinWidth=650;MinHeight=480;Width=Math.Min(w*scale,SystemParameters.WorkArea.Width-60);Height=Math.Min(h*scale,SystemParameters.WorkArea.Height-60);
+  var drag=new Border{Background=Brushes.Transparent};drag.MouseLeftButtonDown+=(_,e)=>{if(e.ClickCount==2)WindowState=WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;else DragMove();};Put(drag,x,y,w-190,54);
+  Hit(x+w-190,y+5,60,44,()=>{WindowState=WindowState.Minimized;return Task.CompletedTask;});Hit(x+w-130,y+5,60,44,()=>{WindowState=WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;return Task.CompletedTask;});Hit(x+w-70,y+5,65,44,()=>{Close();return Task.CompletedTask;});
+  if(notice.Parent is Panel p)p.Children.Remove(notice);notice.Text="";notice.FontSize=13;notice.Margin=new(0);Put(notice,x+390,y+h-30,w-430,28);
+ }
+ void Hit(double x,double y,double w,double h,Func<Task> run){var button=Button("",run);button.Background=Brushes.Transparent;button.BorderBrush=Brushes.Transparent;button.Opacity=.01;button.ToolTip=null;Put(button,x,y,w,h);}
+ TextBox Field(double x,double y,double w,double h,string value="",bool cover=false){var box=new TextBox{Text=value,FontSize=16,Padding=new(4,0,4,0),Foreground=C("#FFF0DC"),BorderBrush=Brushes.Transparent,Background=cover||value.Length>0?C("#2B1C10"):Brushes.Transparent};box.TextChanged+=(_,_)=>box.Background=cover||box.Text.Length>0||box.IsKeyboardFocusWithin?C("#2B1C10"):Brushes.Transparent;box.GotKeyboardFocus+=(_,_)=>box.Background=C("#2B1C10");box.LostKeyboardFocus+=(_,_)=>{if(!cover&&box.Text.Length==0)box.Background=Brushes.Transparent;};Put(box,x,y,w,h);return box;}
+ Func<string> Secret(double x,double y,double w,double h){var box=new PasswordBox{FontSize=16,Padding=new(4,0,4,0),Foreground=C("#FFF0DC"),Background=C("#2B1C10"),BorderBrush=Brushes.Transparent};Put(box,x,y,w,h);var clear=Field(x,y,w,h,"",true);clear.Visibility=Visibility.Collapsed;bool show=false;Hit(x+w,y,32,h,()=>{show=!show;if(show)clear.Text=box.Password;else box.Password=clear.Text;clear.Visibility=show?Visibility.Visible:Visibility.Collapsed;box.Visibility=show?Visibility.Collapsed:Visibility.Visible;return Task.CompletedTask;});return()=>show?clear.Text:box.Password;}
+ void Live(string text,double x,double y,double w,double h,int size=16){var label=Text(text,size);label.Background=C("#29190E");Put(label,x,y,w,h);}
+ void SignIn(){holiday=false;Skin("normal-signin.png",39,44,1373,986);var address=Field(555,430,736,43,email);var pass=Secret(555,563,696,40);Hit(545,653,755,72,async()=>{email=address.Text.Trim();api.Accept(await api.Request("/auth/v1/token?grant_type=password",new{email,password=pass()}));api.Save();await Account();});Hit(545,746,755,70,()=>{Signup();return Task.CompletedTask;});Hit(793,838,270,47,async()=>{email=address.Text.Trim();flow="recovery";await api.Request("/auth/v1/recover",new{email});Verify();});}
+ void Activation(bool offer){holiday=false;Skin(offer?"holiday-offer.png":"normal-license.png",39,42,1373,987);var key=Field(389,offer?462:572,625,41);key.MaxLength=128;Hit(1015,offer?455:565,50,55,()=>{if(Clipboard.ContainsText())key.Text=Clipboard.GetText().Trim()[..Math.Min(128,Clipboard.GetText().Trim().Length)];return Task.CompletedTask;});Hit(380,offer?528:661,690,75,async()=>{await api.Action("redeem",key.Text.Trim());await Account();});Hit(565,offer?644:821,321,62,()=>{notice.Text="Contact Latte to purchase a manual license key.";return Task.CompletedTask;});if(offer){Hit(539,854,370,56,async()=>{await api.Action("claim");await Account();});Live("Free until 1 January 2027 · Sydney time",543,916,460,25,13);}Hit(1220,110,130,60,Logout);}
+ void AccountPage(){holiday=state?["entitlement"]?.ToString()=="holiday";Skin(holiday?"holiday-account.png":"normal-account.png",holiday?32:33,holiday?29:35,1382,1001);
+  var name=Field(holiday?755:741,holiday?440:304,holiday?382:375,26,username,true);var address=Field(holiday?755:741,holiday?495:378,holiday?382:375,26,api.Email??email,true);address.IsReadOnly=true;
+  Hit(holiday?1178:1160,holiday?454:325,207,54,async()=>{username=name.Text.Trim();await api.Request("/auth/v1/user",new{data=new{display_name=username}},HttpMethod.Put,true);notice.Text="Profile saved";});
+  var old=Secret(holiday?755:741,holiday?576:482,holiday?350:335,24);var pass=Secret(holiday?755:741,holiday?629:542,holiday?350:335,24);var confirm=Secret(holiday?755:741,holiday?681:602,holiday?350:335,24);
+  Hit(holiday?1178:1160,holiday?615:521,207,54,async()=>{ValidatePassword(pass(),confirm());api.Accept(await api.Request("/auth/v1/token?grant_type=password",new{email=api.Email,password=old()}));api.Save();await api.Request("/auth/v1/user",new{password=pass()},HttpMethod.Put,true);notice.Text="Password updated";});
+  Hit(holiday?1176:1148,holiday?749:698,229,53,async()=>{await api.Action("device");await Account();});Live(DeviceDate(state?["next_change"]?.ToString()),holiday?772:747,holiday?790:744,380,25,12);
+  var versionPath=Path.Combine(Installer.AppDir,"version.txt");Live("Installed version: "+(File.Exists(versionPath)?File.ReadAllText(versionPath).Trim():"—")+"       |       "+(File.Exists(Installer.Exe)?"✓ Installed":"Not installed"),780,holiday?846:825,560,27);
+  Hit(holiday?744:751,holiday?893:898,318,56,Install);Hit(holiday?1078:1094,holiday?893:898,273,56,Uninstall);
+  if(holiday){serverTime=DateTimeOffset.Parse(state!["server_now"]!.ToString());deadline=DateTimeOffset.Parse(state["expires_at"]!.ToString());elapsed.Restart();int i=0;foreach(var x in new[]{878,959,1040,1121}){var d=Text("00",29,"#FFE3A9",true);d.TextAlignment=TextAlignment.Center;d.Background=C("#432108");Put(d,x,300,61,34);digits.Add(d);i++;}TickCountdown();clock.Start();}
+  Hit(95,955,220,40,Logout);
+ }
+}

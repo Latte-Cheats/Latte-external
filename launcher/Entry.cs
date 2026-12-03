@@ -1,11 +1,12 @@
-using System.Windows;
+﻿using System.Windows;
 namespace LatteLauncher;
 public static class Entry
 {
  [STAThread] public static void Main(string[] args){
+  if(LatteLicensing.AutoUpdate.Worker(args))return;
   if(args.Contains("--cleanup")){try{if(Installer.PromotionCleanupRequired().GetAwaiter().GetResult()){Installer.WaitForApplicationExit().GetAwaiter().GetResult();Installer.Uninstall();}else Installer.Cleanup();}catch{}return;}
   if(args.Contains("--cleanup-expired")){var cleanupApp=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};cleanupApp.Startup+=async(_,_)=>{try{if(await Installer.PromotionCleanupRequired()){await Installer.WaitForApplicationExit();OperationWindow.Run(null,"Christmas access has ended","Your free period has ended. Removing the promotional installation and its shortcuts.",progress=>Installer.UninstallAsync(progress));}}catch{}finally{cleanupApp.Shutdown();}};cleanupApp.Run();return;}
   var app=new Application();app.DispatcherUnhandledException+=(_,e)=>{MessageBox.Show(e.Exception.Message,"Latte");e.Handled=true;};
-  app.Run(new LauncherView(args.Contains("--preview")));
+  app.ShutdownMode=ShutdownMode.OnExplicitShutdown;app.Startup+=(_,_)=>{if(!args.Contains("--preview")&&!LatteLicensing.UpdateScreen.Run("launcher")){app.Shutdown();return;}var window=new LauncherView(args.Contains("--preview"));app.MainWindow=window;app.ShutdownMode=ShutdownMode.OnMainWindowClose;window.Show();};app.Run();
  }
 }

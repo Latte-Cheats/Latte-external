@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -11,6 +11,7 @@ public static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (LatteLicensing.AutoUpdate.Worker(args)) return;
         using var mutex = new Mutex(true, "Local\\LatteCopperOverlay", out var first);
         if (!first) { var noticeApp=new Application();noticeApp.Run(new LaunchNotice("Latte is already running","Open Roblox Player and press Delete to show the menu, or use the Latte system tray icon."));return; }
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
@@ -37,6 +38,7 @@ public static class Program
         }
         else app.Startup += async (_, _) =>
         {
+            if (!LatteLicensing.UpdateScreen.Run("app")) { app.Shutdown(); return; }
             if (await LicenseGate.Open()) _host = new OverlayHost(app);
             else app.Shutdown();
         };

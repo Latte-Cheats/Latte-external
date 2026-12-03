@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -17,3 +17,17 @@ Check(LicenseClient.Device.Length==64&&LicenseClient.Device.All(c=>char.IsAsciiH
 Check(Path.GetFullPath(Installer.Exe).StartsWith(Path.GetFullPath(LicenseClient.Home)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase),"Application removal path stays within Latte installation");
 try{await Installer.Install(new JsonObject{["urls"]=new JsonArray("http://untrusted.invalid/app.exe")});throw new Exception("Untrusted host accepted");}catch(Exception e)when(e.Message=="Untrusted download host"){Console.WriteLine("PASS reject insecure or untrusted release host before filesystem mutation");}
 try{await new LicenseClient().Action("download");throw new Exception("Unauthenticated request accepted");}catch(Exception e)when(e.Message=="Please sign in"){Console.WriteLine("PASS download requires account session");}
+
+Check(AutoUpdate.Newer("3.1.0.0","3.2.0"),"newer GitHub version triggers update");
+Check(!AutoUpdate.Newer("3.1.0.0","3.0.0"),"older GitHub version never downgrades");
+Check(!AutoUpdate.Newer("3.1.0.0","3.1.0.0"),"same version does not update");
+Check(!AutoUpdate.Newer("3.1.0","invalid"),"invalid release version rejected");
+Check(!AutoUpdate.Allowed(new Uri("http://release-assets.githubusercontent.com/test")),"update requires HTTPS");
+Check(!AutoUpdate.Allowed(new Uri("https://evil.invalid/update.exe")),"untrusted update host rejected");
+var updateTest=Path.Combine(Path.GetTempPath(),"latte-update-test-"+Guid.NewGuid());Directory.CreateDirectory(updateTest);
+try{var target=Path.Combine(updateTest,"Latte.exe");var payload=Path.Combine(updateTest,"update.exe");File.WriteAllText(target,"old version");File.WriteAllText(payload,"new version");
+var hash=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(payload)));AutoUpdate.Verify(payload,hash);
+try{AutoUpdate.Verify(payload,new string('0',64));throw new Exception("Bad hash accepted");}catch(Exception e)when(e.Message.StartsWith("Update verification failed")){Console.WriteLine("PASS tampered update rejected");}
+Check(File.ReadAllText(target)=="old version","failed verification preserves installed version");AutoUpdate.Apply(payload,target);
+Check(File.ReadAllText(target)=="new version"&&File.ReadAllText(target+".previous")=="old version","atomic update retains rollback backup");
+}finally{foreach(var file in Directory.GetFiles(updateTest))File.Delete(file);Directory.Delete(updateTest);}
