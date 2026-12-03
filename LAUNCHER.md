@@ -1,3 +1,7 @@
+# Christmas access — release 3.0.0
+
+Current release notes and deployment rules: CHRISTMAS-RELEASE.md. API version 3 supersedes version 2 below.
+
 # Latte launcher — implementation and release status
 
 ## Security update — 3 December 2026 / release 2.2.0

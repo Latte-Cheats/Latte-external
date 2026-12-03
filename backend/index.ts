@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
 import {verifyProof,bytes} from './proof.ts';
 const admin=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-const actions=['status','redeem','device','download','start','heartbeat','stop'];
+const actions=['status','redeem','device','download','start','heartbeat','stop','claim'];
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 Deno.serve(async req=>{
  const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -16,7 +16,7 @@ Deno.serve(async req=>{
   while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8192){await reader.cancel();return reply({error:'Request too large'},413);}chunks.push(value);}
   const all=new Uint8Array(size);let at=0;for(const chunk of chunks){all.set(chunk,at);at+=chunk.length;}
   const b=JSON.parse(new TextDecoder().decode(all));
-  if(b.version!==2)return reply({error:'Update Latte Launcher to continue'},426);
+  if(b.version!==3)return reply({error:'Update Latte Launcher to continue'},426);
   if(typeof b.device!=='string'||!/^[a-f0-9]{64}$/.test(b.device)||typeof b.public_key!=='string'||b.public_key.length>1000||b.public_key.length<300)return reply({error:'Invalid device proof'},400);
   const action=b.action==='challenge'?b.for_action:b.action;if(!actions.includes(action))return reply({error:'Invalid action'},400);
   if(b.action==='challenge'){

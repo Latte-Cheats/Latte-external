@@ -31,10 +31,10 @@ public sealed class LicenseClient
  public void Accept(JsonObject data){Token=data["access_token"]?.ToString();Refresh=data["refresh_token"]?.ToString();Email=data["user"]?["email"]?.ToString();}
  public async Task<JsonObject> Action(string action,string key="",string? lease=null){
   if(Token is null)throw new Exception("Please sign in");var publicKey=DeviceIdentity.PublicKey;
-  var challenge=await Request("/functions/v1/latte-license",new{version=2,action="challenge",for_action=action,device=Device,public_key=publicKey},auth:true);
+  var challenge=await Request("/functions/v1/latte-license",new{version=3,action="challenge",for_action=action,device=Device,public_key=publicKey},auth:true);
   var nonce=challenge["nonce"]?.ToString()??throw new Exception("Device verification unavailable");
   var signature=DeviceIdentity.Sign(string.Join("\n",nonce,action,Device,key,lease??""));
-  return await Request("/functions/v1/latte-license",new{version=2,action,device=Device,key,lease,nonce,public_key=publicKey,signature},auth:true);
+  return await Request("/functions/v1/latte-license",new{version=3,action,device=Device,key,lease,nonce,public_key=publicKey,signature},auth:true);
  }
  public void Save(){Directory.CreateDirectory(Home);var temp=Path.Combine(Home,Guid.NewGuid()+".tmp");try{File.WriteAllBytes(temp,ProtectedData.Protect(Encoding.UTF8.GetBytes(Refresh??""),null,DataProtectionScope.CurrentUser));File.Move(temp,Path.Combine(Home,"session.bin"),true);}finally{File.Delete(temp);}}
  public async Task Restore(){var refresh=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(Path.Combine(Home,"session.bin")),null,DataProtectionScope.CurrentUser));Accept(await Request("/auth/v1/token?grant_type=refresh_token",new{refresh_token=refresh}));Save();}
