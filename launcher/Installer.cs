@@ -76,7 +76,7 @@ public static class Installer
   Directory.CreateDirectory(Environment.GetFolderPath(Environment.SpecialFolder.Programs));
   dynamic launcherLink=ws.CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Latte Launcher.lnk"));launcherLink.TargetPath=LauncherExe;launcherLink.WorkingDirectory=LauncherDir;launcherLink.IconLocation=LauncherExe+",0";launcherLink.Save();
   if(File.Exists(Exe))foreach(var location in new[]{Environment.SpecialFolder.DesktopDirectory,Environment.SpecialFolder.Programs}){
-   dynamic appLink=ws.CreateShortcut(Path.Combine(Environment.GetFolderPath(location),"Latte External.lnk"));appLink.TargetPath=Exe;appLink.WorkingDirectory=AppDir;appLink.IconLocation=LauncherExe+",0";appLink.Description="Launch Latte External";appLink.Save();
+   dynamic appLink=ws.CreateShortcut(Path.Combine(Environment.GetFolderPath(location),"Latte External.lnk"));appLink.TargetPath=Exe;appLink.WorkingDirectory=AppDir;appLink.IconLocation=Exe+",0";appLink.Description="Launch Latte External";appLink.Save();
   }
   using var run=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");run.SetValue("Latte inactivity cleanup","\""+LauncherExe+"\" --cleanup");
   var task=new ProcessStartInfo("schtasks.exe"){UseShellExecute=false,CreateNoWindow=true};

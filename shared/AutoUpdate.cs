@@ -34,13 +34,14 @@ public static class AutoUpdate
   var job=Path.Combine(dir,"job.json");File.WriteAllText(job,JsonSerializer.Serialize(new Job(Environment.ProcessId,target,payload,offer.Sha256,offer.Version)));
   var start=new ProcessStartInfo(helper){UseShellExecute=false,CreateNoWindow=true};start.ArgumentList.Add("--apply-update");start.ArgumentList.Add(job);_ = Process.Start(start)??throw new Exception("Cannot start update installer");
  }
+ [System.Runtime.InteropServices.DllImport("shell32.dll")] static extern void SHChangeNotify(uint eventId,uint flags,IntPtr item1,IntPtr item2);
  public static bool Worker(string[] args){
   if(args.Length!=2||args[0]!="--apply-update")return false;
   try{var job=JsonSerializer.Deserialize<Job>(File.ReadAllText(args[1]))!;var root=Path.GetFullPath(Path.Combine(LicenseClient.Home,"Updates"))+Path.DirectorySeparatorChar;
    if(!Path.GetFullPath(args[1]).StartsWith(root,StringComparison.OrdinalIgnoreCase)||Path.GetDirectoryName(job.Payload)!=Path.GetDirectoryName(args[1])||!new[]{"Latte.exe","LatteLauncher.exe"}.Contains(Path.GetFileName(job.Target),StringComparer.OrdinalIgnoreCase))throw new Exception("Invalid update job");
    Verify(job.Target,Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Environment.ProcessPath!))));
    try{using var parent=Process.GetProcessById(job.Parent);if(!string.Equals(parent.MainModule?.FileName,job.Target,StringComparison.OrdinalIgnoreCase))throw new Exception("Update target mismatch");if(!parent.WaitForExit(60000))throw new Exception("Close Latte to finish updating");}catch(ArgumentException){}
-   Verify(job.Payload,job.Sha256);Apply(job.Payload,job.Target);if(Path.GetFileName(job.Target).Equals("Latte.exe",StringComparison.OrdinalIgnoreCase))File.WriteAllText(Path.Combine(Path.GetDirectoryName(job.Target)!,"version.txt"),job.Version);
+   Verify(job.Payload,job.Sha256);Apply(job.Payload,job.Target);SHChangeNotify(0x08000000,0,IntPtr.Zero,IntPtr.Zero);if(Path.GetFileName(job.Target).Equals("Latte.exe",StringComparison.OrdinalIgnoreCase))File.WriteAllText(Path.Combine(Path.GetDirectoryName(job.Target)!,"version.txt"),job.Version);
    Process.Start(new ProcessStartInfo(job.Target){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(job.Target)});File.Delete(args[1]);
   }catch(Exception e){Directory.CreateDirectory(LicenseClient.Home);File.WriteAllText(Path.Combine(LicenseClient.Home,"update-error.txt"),e.Message);System.Windows.MessageBox.Show(e.Message+"\nYour previous installation is retained. Reopen Latte to retry.","Latte update");}return true;
  }
