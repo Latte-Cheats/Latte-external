@@ -4,6 +4,11 @@ on:
     branches: [main]
     paths: ['**.cs', '**.csproj', '**.xaml', 'launcher/Assets/**', '.github/workflows/release.yml']
   workflow_dispatch:
+    inputs:
+      mandatory:
+        description: Force installed apps to update during background checks
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -30,5 +35,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release create "v3.1.${{ github.run_number }}" release/app/Latte.exe release/launcher/LatteLauncher.exe --target "${{ github.sha }}" --title "Latte 3.1.${{ github.run_number }}" --notes 'Automatic verified Windows update for Latte Launcher and Latte External.'
+          $notes = 'Automatic verified Windows update for Latte Launcher and Latte External.'
+          if ('${{ inputs.mandatory }}' -eq 'true') { $notes = '[mandatory] ' + $notes }
+          gh release create "v3.1.${{ github.run_number }}" release/app/Latte.exe release/launcher/LatteLauncher.exe --target "${{ github.sha }}" --title "Latte 3.1.${{ github.run_number }}" --notes $notes
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }

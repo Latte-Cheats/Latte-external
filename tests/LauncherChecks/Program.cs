@@ -41,3 +41,10 @@ try{InstallBinding.Bind("test-account-a",bindingTest);throw new Exception("Inval
 }finally{foreach(var file in Directory.GetFiles(bindingTest))File.Delete(file);Directory.Delete(bindingTest);}
 
 PasswordChecks.Run();
+
+Check(!BackgroundUpdates.ShouldForce("3.1.0",new AutoUpdate.Offer("3.1.1","","",1)),"ordinary update waits until next launch");
+Check(BackgroundUpdates.ShouldForce("3.1.0",new AutoUpdate.Offer("3.1.1","","",1,true)),"mandatory update interrupts running version");
+Check(!BackgroundUpdates.ShouldForce("3.1.1",new AutoUpdate.Offer("3.1.1","","",1,true)),"mandatory current version does not loop");
+Check(!AccessState.NoAccess(new JsonObject{["error"]="offline"}),"failed network check is not confirmed loss of access");
+Check(AccessState.NoAccess(new JsonObject{["licensed"]=false}),"confirmed invalid access triggers removal policy");
+Check(!AccessState.NoAccess(new JsonObject{["licensed"]=true}),"valid paid or promotional access is preserved");

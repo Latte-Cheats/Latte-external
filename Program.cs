@@ -40,7 +40,7 @@ public static class Program
         {
             if(LatteLicensing.InstallBinding.Inactive()){LatteLicensing.InstallBinding.RequestInactiveCleanup();app.Shutdown();return;}
             if (!LatteLicensing.UpdateScreen.Run("app")) { app.Shutdown(); return; }
-            if (await LicenseGate.Open()) _host = new OverlayHost(app);
+            if (await LicenseGate.Open()){ _host = new OverlayHost(app);LatteLicensing.BackgroundUpdates.Start("app",async()=>{foreach(Window window in app.Windows)window.Hide();await LicenseGate.Close();});}
             else app.Shutdown();
         };
         app.Exit += (_, _) => { System.Threading.Tasks.Task.Run(LicenseGate.Close).GetAwaiter().GetResult(); };

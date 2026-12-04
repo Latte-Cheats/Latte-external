@@ -37,6 +37,8 @@ public sealed class LicenseClient
   return await Request("/functions/v1/latte-license",new{version=3,action,device=Device,key,lease,nonce,public_key=publicKey,signature},auth:true);
  }
  public void Save(){Directory.CreateDirectory(Home);var temp=Path.Combine(Home,Guid.NewGuid()+".tmp");try{File.WriteAllBytes(temp,ProtectedData.Protect(Encoding.UTF8.GetBytes(Refresh??""),null,DataProtectionScope.CurrentUser));File.Move(temp,Path.Combine(Home,"session.bin"),true);}finally{File.Delete(temp);}}
- public async Task Restore(){var refresh=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(Path.Combine(Home,"session.bin")),null,DataProtectionScope.CurrentUser));Accept(await Request("/auth/v1/token?grant_type=refresh_token",new{refresh_token=refresh}));Save();}
+ async Task<FileStream> SessionLock(){Directory.CreateDirectory(Home);for(int attempt=0;attempt<150;attempt++){try{return new FileStream(Path.Combine(Home,"session.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}catch(IOException){await Task.Delay(100);}}throw new Exception("Another Latte session check is still running. Please retry.");}
+ public async Task Restore(){using var guard=await SessionLock();var refresh=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(Path.Combine(Home,"session.bin")),null,DataProtectionScope.CurrentUser));Accept(await Request("/auth/v1/token?grant_type=refresh_token",new{refresh_token=refresh}));Save();}
+
  public void Forget(){Token=Refresh=null;File.Delete(Path.Combine(Home,"session.bin"));}
 }

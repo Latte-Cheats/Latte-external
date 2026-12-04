@@ -15,6 +15,9 @@ public static class Installer
  public static string Stamp=>Path.Combine(LicenseClient.Home,"last-used.txt");
  public static bool Expired(DateTime last,DateTime now)=>now-last>=TimeSpan.FromDays(30);
  public static async Task<bool> PromotionCleanupRequired(){var api=new LicenseClient();await api.Restore();var state=await api.Action("status");AccessState.Record(state);return AccessState.ExpiredPromotion(state);}
+ public static async Task StopInstalledApp(){foreach(var process in Process.GetProcessesByName("Latte"))using(process)try{if(string.Equals(process.MainModule?.FileName,Exe,StringComparison.OrdinalIgnoreCase)){process.Kill();await process.WaitForExitAsync();}}catch(InvalidOperationException){}}
+ public static bool AppRunning(){foreach(var process in Process.GetProcessesByName("Latte"))using(process)try{if(string.Equals(process.MainModule?.FileName,Exe,StringComparison.OrdinalIgnoreCase))return true;}catch(InvalidOperationException){}return false;}
+ public static async Task<bool> AccessCleanupRequired(){var api=new LicenseClient();await api.Restore();var state=await api.Action("status");return AccessState.NoAccess(state)&&InstallBinding.BelongsTo(api.UserId);}
  public static async Task WaitForApplicationExit(){for(int i=0;i<80;i++){bool found=false;foreach(var process in Process.GetProcessesByName("Latte"))using(process)try{if(string.Equals(process.MainModule?.FileName,Exe,StringComparison.OrdinalIgnoreCase))found=true;}catch(InvalidOperationException){}if(!found)return;await Task.Delay(250);}throw new Exception("Close Latte to finish removing the expired promotion");}
  public static void Cleanup(){if(File.Exists(Stamp)&&DateTime.TryParse(File.ReadAllText(Stamp),null,System.Globalization.DateTimeStyles.RoundtripKind,out var last)&&Expired(last.ToUniversalTime(),DateTime.UtcNow))Uninstall();}
  public static void Uninstall()=>UninstallAsync().GetAwaiter().GetResult();

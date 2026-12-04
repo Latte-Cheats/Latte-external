@@ -27,6 +27,6 @@ Deno.serve(async req=>{
   const binary=await fetch(`https://api.github.com/repos/${repo}/releases/assets/${asset.id}`,{headers:{...headers,Accept:'application/octet-stream'},redirect:'manual'});
   const location=binary.headers.get('Location');await binary.body?.cancel();
   if(!location||new URL(location).protocol!=='https:'||new URL(location).hostname!=='release-assets.githubusercontent.com')return reply({error:'Private release download unavailable'},502);
-  return reply({configured:true,version:release.tag_name.replace(/^v/,''),sha256:asset.digest.slice(7),url:location,size:asset.size});
+  return reply({configured:true,version:release.tag_name.replace(/^v/,''),sha256:asset.digest.slice(7),url:location,size:asset.size,mandatory:/\[mandatory\]/i.test(release.body??'')});
  }catch{return reply({error:'Unable to check updates. Please retry.'},503);}
 });
