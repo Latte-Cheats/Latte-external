@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -16,7 +16,7 @@ public sealed class LaunchNotice:Window
    watcher.Tick+=(_,_)=>{foreach(var name in new[]{"RobloxPlayerBeta","RobloxPlayer"})foreach(var process in System.Diagnostics.Process.GetProcessesByName(name))using(process)try{if(process.MainWindowHandle!=IntPtr.Zero){watcher.Stop();Close();return;}}catch(InvalidOperationException){}};
    Loaded+=(_,_)=>watcher.Start();Closed+=(_,_)=>watcher.Stop();
   }
-  var source=new BitmapImage(new Uri("pack://application:,,,/Latte;component/reference/theme.png"));var logo=new CroppedBitmap(source,new Int32Rect(42,6,58,56));Icon=BitmapFrame.Create(logo);
+  var logo=new BitmapImage(new Uri("pack://application:,,,/Latte;component/BrandIcon.png"));Icon=BitmapFrame.Create(logo);
   var stack=new StackPanel{Margin=new(28,22,28,24)};
   Content=new Border{Margin=new(8),CornerRadius=new(20),BorderBrush=B("#AF7745"),BorderThickness=new(1),Background=new LinearGradientBrush(((SolidColorBrush)B("#342219")).Color,((SolidColorBrush)B("#120E0B")).Color,65),Effect=new DropShadowEffect{BlurRadius=14,ShadowDepth=3,Opacity=.4},Child=stack};
   var header=new DockPanel{Margin=new(0,0,0,18)};header.MouseLeftButtonDown+=(_,_)=>DragMove();
