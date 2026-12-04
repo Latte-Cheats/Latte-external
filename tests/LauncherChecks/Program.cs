@@ -6,7 +6,7 @@ using LatteLauncher;
 using LatteLicensing;
 if(args.Contains("--security-api")){await SecurityApi.Run();return;}
 if(args.Contains("--security-local")){SecurityLocal.Run();return;}
-if(args.Contains("--setup-shortcuts")){Installer.SetupLauncher(@"C:\Users\Jayden Pan\Latte - Codex\LatteLauncher.exe");foreach(var folder in new[]{Environment.SpecialFolder.DesktopDirectory,Environment.SpecialFolder.Programs}){var path=Path.Combine(Environment.GetFolderPath(folder),"Latte External.lnk");if(!File.Exists(path))throw new Exception("Missing app shortcut");Console.WriteLine("PASS app shortcut: "+path);}return;}
+if(args.Contains("--setup-shortcuts")){Installer.SetupLauncher(@"C:\Users\Jayden Pan\Latte - Codex\launcher\LatteLauncher.exe");foreach(var folder in new[]{Environment.SpecialFolder.DesktopDirectory,Environment.SpecialFolder.Programs}){var path=Path.Combine(Environment.GetFolderPath(folder),"Latte External.lnk");if(!File.Exists(path))throw new Exception("Missing app shortcut");Console.WriteLine("PASS app shortcut: "+path);}return;}
 if(args.Contains("--live-install")){await LiveInstall.Run();return;}
 static void Check(bool ok,string name){if(!ok)throw new Exception(name);Console.WriteLine("PASS "+name);}
 Check(!Installer.Expired(DateTime.UtcNow.AddDays(-29),DateTime.UtcNow),"Keep application before 30 days");

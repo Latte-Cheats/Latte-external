@@ -25,7 +25,7 @@ public static class LiveInstall
    Check(stages.Any(p=>p.Stage=="Verifying")&&stages.Any(p=>p.Stage=="Installing"),"verification and installation stages reported");
    Check(!File.Exists(Path.Combine(Installer.AppDir,"Latte.download")),"temporary download removed");
    var root=@"C:\Users\Jayden Pan\Latte - Codex";
-   Installer.SetupLauncher(Path.Combine(root,"LatteLauncher.exe"));
+   Installer.SetupLauncher(Path.Combine(root,"launcher","LatteLauncher.exe"));
    var shortcutPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"Latte.lnk");
    dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;dynamic shortcut=shell.CreateShortcut(shortcutPath);
    Check(File.Exists(shortcutPath)&&((string)shortcut.TargetPath).Equals(Installer.LauncherExe,StringComparison.OrdinalIgnoreCase),"desktop shortcut targets installed launcher");

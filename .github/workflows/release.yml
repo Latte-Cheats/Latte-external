@@ -2,7 +2,7 @@ name: Publish private Latte update
 on:
   push:
     branches: [main]
-    paths: ['**.cs', '**.csproj', '**.xaml', 'launcher/Assets/**', '.github/workflows/release.yml']
+    paths: ['**.cs', '**.csproj', '**.xaml', 'launcher/Assets/**', 'external/assets/**', 'external/reference/**', '**/Build.ps1', '.github/workflows/release.yml']
   workflow_dispatch:
     inputs:
       mandatory:
@@ -31,7 +31,7 @@ jobs:
         shell: pwsh
         run: |
           $version = "3.1.${{ github.run_number }}"
-          dotnet publish Latte.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o release/app
+          dotnet publish external/Latte.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o release/app
           if ($LASTEXITCODE -ne 0) { throw 'App build failed' }
           dotnet publish launcher/LatteLauncher.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o release/launcher
           if ($LASTEXITCODE -ne 0) { throw 'Launcher build failed' }
