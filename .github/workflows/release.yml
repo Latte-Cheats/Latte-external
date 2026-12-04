@@ -22,6 +22,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Check External module contract
+        shell: pwsh
+        run: |
+          dotnet run --project tests/ModuleChecks/ModuleChecks.csproj
+          if ($LASTEXITCODE -ne 0) { throw 'Module contract checks failed' }
       - name: Build both applications
         shell: pwsh
         run: |

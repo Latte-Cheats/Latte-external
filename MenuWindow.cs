@@ -1,4 +1,5 @@
 ﻿using System;
+using Latte.Modules;
 
 using System.Collections.Generic;
 
@@ -82,7 +83,13 @@ public sealed class MenuWindow : Window
 
     static extern bool GetWindowDisplayAffinity(IntPtr window,out uint affinity);
 
-    Dictionary<string, string> values = new();
+    Dictionary<string, string> values = ControlCatalog.Normalize(new Dictionary<string, string>());
+
+    ModuleHost? modules;
+
+    public ControlSettings CurrentSettings => new(values);
+
+    public event Action<SettingsChange>? SettingsChanged;
 
     string page = "Dashboard";
 
@@ -119,6 +126,12 @@ public sealed class MenuWindow : Window
         BuildShell(); ShowPage("Dashboard");
 
         SourceInitialized+=(_,_)=>UpdateCapturePreference(On("ui.streamproof"),false);
+
+        modules = new ModuleHost(ModuleRegistration.Create(), CurrentSettings, LicenseGate.Username, AddLog);
+
+        SettingsChanged += modules.Apply;
+
+        Closed += (_, _) => { SettingsChanged -= modules.Apply; modules.Dispose(); };
 
         Closing += (_, _) => Save("preferences.json");
 
@@ -214,11 +227,27 @@ public sealed class MenuWindow : Window
 
     bool On(string k,bool fallback=false)=>bool.TryParse(Get(k,fallback.ToString()),out var b)&&b;
 
-    void Set(string k,string v) { values[k]=v;Save("preferences.json");characterPreview?.Refresh(); }
+    void Set(string k,string v)
+    {
+        if(!ControlCatalog.All.TryGetValue(k,out var definition))throw new ArgumentException("Unknown control: "+k);
+        v=definition.Normalize(v);
+        if(values.TryGetValue(k,out var previous)&&previous==v)return;
+        values[k]=v;Save("preferences.json");characterPreview?.Refresh();
+        SettingsChanged?.Invoke(new(CurrentSettings,Array.AsReadOnly(new[]{k}),"control"));
+    }
+
+    void ReplaceSettings(IReadOnlyDictionary<string,string> source,string reason)
+    {
+        var normalized=ControlCatalog.Normalize(source);
+        var changed=normalized.Keys.Where(k=>!values.TryGetValue(k,out var previous)||previous!=normalized[k]).ToArray();
+        values=normalized;
+        if(changed.Length>0)SettingsChanged?.Invoke(new(CurrentSettings,Array.AsReadOnly(changed),reason));
+        characterPreview?.Refresh();
+    }
 
     void Save(string name) { try {Directory.CreateDirectory(folder);File.WriteAllText(System.IO.Path.Combine(folder,name),JsonSerializer.Serialize(values,new JsonSerializerOptions {WriteIndented=true}));}catch(Exception e)when(e is IOException or UnauthorizedAccessException){AddLog("Settings could not be saved");} }
 
-    void Load(string name) {try {var path=System.IO.Path.Combine(folder,name);if(File.Exists(path))values=JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(path))??new();}catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){AddLog("Using default preferences");} }
+    void Load(string name) {try {var path=System.IO.Path.Combine(folder,name);if(File.Exists(path))ReplaceSettings(JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(path))??new(),"profile");}catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){AddLog("Using default preferences");} }
 
     public void AddLog(string message) { var lines=(log.Text+ $"[{DateTime.Now:HH:mm:ss}] {message}\n").Split('\n');log.Text=string.Join("\n",lines.TakeLast(16)); }
 
@@ -324,9 +353,9 @@ public sealed class MenuWindow : Window
 
             bool success=ApplyCaptureAffinity(enabled);
 
-            if(success)values["ui.streamproof"]=enabled.ToString();
+            if(success)Set("ui.streamproof",enabled.ToString());
 
-            else{values["ui.streamproof"]="False";ApplyCaptureAffinity(false);}
+            else{Set("ui.streamproof","False");ApplyCaptureAffinity(false);}
 
             bool active=On("ui.streamproof");
 
@@ -391,7 +420,7 @@ public sealed class MenuWindow : Window
 
         else if(name=="Misc"){Movement(0);CapturePrivacy();var c=Card("HUD & Utilities","Local interface controls.",524,0,508,380);Check(c,"Custom Crosshair","misc.cross",true);Check(c,"Watermark","misc.watermark",true);Check(c,"FPS Counter","misc.fps");Check(c,"Keybind List","misc.keys");Check(c,"Auto Interact","misc.interact");Check(c,"Anti AFK","misc.afk");Range(c,"Crosshair Size","misc.size",2,25,7," px");Bind(c,"Utility Key","misc.key","End");PackMiscColumns();}
 
-        else if(name=="Config"){var c=Card("Local configuration","Preferences are stored beside Latte.exe.",0,0,1032,300);var actions=new WrapPanel {Margin=new Thickness(0,25,0,0)};foreach(var (label,action) in new (string,Action)[]{("Save profile",()=>{Save("profile.json");AddLog("Local profile saved");}),("Load profile",()=>{if(!File.Exists(System.IO.Path.Combine(folder,"profile.json"))){AddLog("Save a profile first");return;}Load("profile.json");UpdateCapturePreference(On("ui.streamproof"),false);ShowPage(page);AddLog("Local profile loaded");}),("Reset controls",()=>{values.Clear();UpdateCapturePreference(false,false);Save("preferences.json");ShowPage(page);AddLog("Control defaults restored");})}){var b=Button(label,action);b.Margin=new Thickness(0,0,20,0);actions.Children.Add(b);}c.Children.Add(actions);c.Children.Add(new TextBlock {Text="DELETE  show / hide menu\nLatte waits for the Roblox Player window and hides when you switch apps.\nExit Latte using × or the system tray menu.",FontSize=18,Foreground=Cream,Margin=new Thickness(0,30,0,0)});}
+        else if(name=="Config"){var c=Card("Local configuration","Preferences are stored beside Latte.exe.",0,0,1032,300);var actions=new WrapPanel {Margin=new Thickness(0,25,0,0)};foreach(var (label,action) in new (string,Action)[]{("Save profile",()=>{Save("profile.json");AddLog("Local profile saved");}),("Load profile",()=>{if(!File.Exists(System.IO.Path.Combine(folder,"profile.json"))){AddLog("Save a profile first");return;}Load("profile.json");UpdateCapturePreference(On("ui.streamproof"),false);ShowPage(page);AddLog("Local profile loaded");}),("Reset controls",()=>{ReplaceSettings(new Dictionary<string,string>(),"reset");UpdateCapturePreference(false,false);Save("preferences.json");ShowPage(page);AddLog("Control defaults restored");})}){var b=Button(label,action);b.Margin=new Thickness(0,0,20,0);actions.Children.Add(b);}c.Children.Add(actions);c.Children.Add(new TextBlock {Text="DELETE  show / hide menu\nLatte waits for the Roblox Player window and hides when you switch apps.\nExit Latte using × or the system tray menu.",FontSize=18,Foreground=Cream,Margin=new Thickness(0,30,0,0)});}
 
         else {var c=Card("Console","Real overlay lifecycle events appear in the Live Log.",0,0,1032,300);c.Children.Add(new TextBlock {Text="Window detection: Roblox Player\nOverlay: native Windows compositing\nGameplay controls: cosmetic\nMenu shortcut: Delete\nPreferences: local JSON",FontFamily=new FontFamily("Consolas"),FontSize=21,Foreground=Cream,Margin=new Thickness(0,30,0,0)});}
 
@@ -435,13 +464,19 @@ public sealed class MenuWindow : Window
 
         static IEnumerable<T> Find<T>(DependencyObject p)where T:DependencyObject{for(int i=0;i<VisualTreeHelper.GetChildrenCount(p);i++){var c=VisualTreeHelper.GetChild(p,i);if(c is T t)yield return t;foreach(var n in Find<T>(c))yield return n;}}
 
+        var changes=new List<SettingsChange>();
+        void Observe(SettingsChange change)=>changes.Add(change);
+        SettingsChanged+=Observe;
         var toggle=Find<ToggleButton>(content).First(t=>AutomationProperties.GetName(t)=="⌖   Aim Assist enabled");var old=toggle.IsChecked;toggle.IsChecked=old!=true;if(On("aim.enabled")== (old==true))throw new Exception("Toggle failure");
 
         var slider=Find<Slider>(content).First();slider.Value=135;if(Get("aim.fov","")!="135")throw new Exception("Slider failure");
 
         var select=Find<ComboBox>(content).First();select.SelectedIndex=1;if(Get("aim.type","")!="Linear")throw new Exception("Dropdown failure");
 
-        Save("smoke-profile.json");values.Clear();Load("smoke-profile.json");if(Get("aim.fov","")!="135")throw new Exception("Profile failure");File.Delete(System.IO.Path.Combine(folder,"smoke-profile.json"));values=previous;Save("preferences.json");ShowPage("Dashboard");UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);await Task.Delay(120);Capture("preview.png");ShowLoading(.6);UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture("loading-preview.png");FinishLoading();
+        Save("smoke-profile.json");ReplaceSettings(new Dictionary<string,string>(),"reset");Load("smoke-profile.json");if(Get("aim.fov","")!="135")throw new Exception("Profile failure");
+        if(!changes.Any(c=>c.Reason=="control"&&c.ChangedKeys.Contains("aim.fov"))||!changes.Any(c=>c.Reason=="profile")||!changes.Any(c=>c.Reason=="reset"))throw new Exception("Module notifications missing");
+        SettingsChanged-=Observe;
+        File.Delete(System.IO.Path.Combine(folder,"smoke-profile.json"));values=previous;Save("preferences.json");ShowPage("Dashboard");UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);await Task.Delay(120);Capture("preview.png");ShowLoading(.6);UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture("loading-preview.png");FinishLoading();
 
         var originals=new Dictionary<string,string>(values);
 
@@ -461,7 +496,7 @@ public sealed class MenuWindow : Window
 
         Width=1440;Height=900;UpdateLayout();
 
-        File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"smoke-test.txt"),"PASS: six pages, toggle, slider, dropdown, profile roundtrip, dashboard render, loading render, native capture-exclusion enable/query/disable.\n");
+        File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"smoke-test.txt"),"PASS: six pages, toggle, slider, dropdown, profile roundtrip, module control/profile/reset notifications, dashboard render, loading render, native capture-exclusion enable/query/disable.\n");
 
     }
 
