@@ -66,6 +66,7 @@ public static class Installer
    progress?.Report(new(100,"Installed"));
   }finally{File.Delete(temp);}
  }
+ public static void RefreshAppIcon(){if(!File.Exists(Exe))return;try{using var resource=System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/LatteLauncher;component/Assets/Latte.ico"))?.Stream;if(resource is null)return;var icon=Path.Combine(AppDir,"Latte-brand.ico");using(var output=File.Create(icon))resource.CopyTo(output);dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;foreach(var folder in new[]{Environment.SpecialFolder.DesktopDirectory,Environment.SpecialFolder.Programs}){var path=Path.Combine(Environment.GetFolderPath(folder),"Latte External.lnk");if(File.Exists(path)){dynamic shortcut=shell.CreateShortcut(path);shortcut.IconLocation=icon+",0";shortcut.Save();}}}catch(Exception e){System.Diagnostics.Debug.WriteLine(e.Message);}}
  public static void SetupLauncher(string? launcherSource=null)
  {
   Directory.CreateDirectory(LauncherDir);
@@ -81,6 +82,6 @@ public static class Installer
   using var run=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");run.SetValue("Latte inactivity cleanup","\""+LauncherExe+"\" --cleanup");
   var task=new ProcessStartInfo("schtasks.exe"){UseShellExecute=false,CreateNoWindow=true};
   foreach(var arg in new[]{"/Create","/F","/SC","DAILY","/ST","12:00","/TN","Latte inactivity cleanup "+Environment.UserName,"/TR","\""+LauncherExe+"\" --cleanup"})task.ArgumentList.Add(arg);
-  using var scheduled=Process.Start(task);scheduled?.WaitForExit();
+  using var scheduled=Process.Start(task);scheduled?.WaitForExit();RefreshAppIcon();
  }
 }

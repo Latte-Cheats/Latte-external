@@ -22,5 +22,5 @@
     <Resource Include="launcher/Assets/Latte.ico" Link="Latte.ico" />
     <Resource Include="assets/preview/model.json" />
     <Resource Include="assets/preview/diffuse.png" />
-  <Resource Include="launcher/Assets/BrandIcon.png" Link="BrandIcon.png" /><Resource Include="launcher/Assets/Wordmark.png" Link="Wordmark.png" /></ItemGroup>
+  <Resource Include="launcher/Assets/BrandIcon.png" Link="BrandIcon.png" /><Resource Include="launcher/Assets/Wordmark.png" Link="Wordmark.png" /><Resource Include="launcher/Assets/ExternalWordmark.png" Link="ExternalWordmark.png" /></ItemGroup>
 </Project>

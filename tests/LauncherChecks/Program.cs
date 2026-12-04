@@ -39,3 +39,5 @@ try{InstallBinding.Bind("test-account-b",bindingTest);throw new Exception("Diffe
 File.WriteAllText(Path.Combine(bindingTest,"owner.bin"),"synthetic damaged receipt");
 try{InstallBinding.Bind("test-account-a",bindingTest);throw new Exception("Invalid receipt accepted");}catch(CryptographicException){Console.WriteLine("PASS damaged ownership receipt blocks access without corrupting app");}
 }finally{foreach(var file in Directory.GetFiles(bindingTest))File.Delete(file);Directory.Delete(bindingTest);}
+
+PasswordChecks.Run();
