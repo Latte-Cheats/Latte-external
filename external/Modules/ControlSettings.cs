@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -54,7 +54,7 @@ public static class ControlCatalog
         Toggle("silent.enabled"); Choice("silent.mode", "Hit Scan", "Closest");
         Number("silent.fov", 180, 10, 250); Number("silent.chance", 100, 0, 100);
         Choice("silent.bone", "Head", "Torso", "Random"); Toggle("silent.wall");
-        Toggle("silent.visible"); Toggle("silent.predict"); Toggle("silent.auto");
+        Toggle("silent.visible"); Toggle("silent.predict"); Toggle("silent.auto"); Key("silent.key", "Mouse 2");
         Toggle("trigger.enabled"); Number("trigger.delay", 35, 0, 100);
         Toggle("trigger.visible");
         Number("trigger.burst", 3, 1, 10); Key("trigger.key", "Mouse 4");

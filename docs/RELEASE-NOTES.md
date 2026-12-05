@@ -1,13 +1,11 @@
 # Release notes
 
-This update adds per-game settings and fixes action-key and jump/trigger behavior.
+This update adds silent aim, off by default and gated at runtime.
 
-- Saves feature toggles, sliders and bindings automatically under data/games/<PlaceId>.json. The matching profile restores on rejoin/restart; other games retain their own settings. Initial migration preserves prior preferences. Transient flight/aim toggles and held inputs are not automatically activated.
-- Uses one key-edge source while native capture is running, avoiding duplicate toggles when polling and hook notifications land in different frames. Hiding the menu returns focus to Roblox when the menu owned focus. Arming a movement feature enables its Movement parent; enabling basic ESP supplies its required player controls.
-- Adds a bounded jump controller with Humanoid-state ownership and restoration. A measured mid-air test requested the second jump while falling and observed another 8.427 studs of rise.
-- Holds trigger presses across game frames instead of submitting down/up in the same instant, with cancellation, physical-button ownership and failure cleanup checks.
-- Preserves current camera aim, ESP, free camera, flight, licensing and update integrations.
+- Silent aim redirects the game's mouse position (MouseService.MousePosition) to the chosen target while you fire, then restores your cursor. Options: Hit Scan or Closest mode, FOV, hit chance, Head/Torso/Random bone, Wall Check, Visible Check, Prediction and Auto Shot with its own hold key (silent.key, default Mouse 2). Team check follows the Aim Assist team setting.
+- The mouse-field offset comes from the supplied layout dump and was not confirmed on a live client. Nothing is written until the field is seen tracking your cursor (settled samples, constant offset, 40 px of travel). In a mouse-locked game, calibrate once with the mouse unlocked over the game window. The status line reports each gate.
+- Preserves per-game profiles, camera aim, ESP, free camera, flight, trigger, licensing and update integrations.
 
-Verification: standalone module/gameplay/profile/trigger tests and GUI profile-switch/restart smoke checks passed locally. The native hook/GameplayModule key path captured exactly three F edges with its isolated test menu hidden. A live Baseplate flight check measured 2.846 studs ascent, 0.114 studs hover drift and 1.002 studs lateral displacement, with state restored. The complete production menu-to-flight path has not been rechecked. Trigger weapon behavior is unverified in this weaponless Baseplate.
+Verification: standalone calibration and selection tests passed locally (filters, bone and mode behavior, prediction, non-finite rejection) alongside the existing module and gameplay checks. Silent aim has not been run against Roblox. Whether a given game reads this field, whether the engine rewrites it between updates, and whether a server accepts the shot are unmeasured. Wall Check cannot see Terrain or exact mesh/union geometry. Prediction uses an uncalibrated 0.06 s lead and does not model latency.
 
-Known limits remain: silent aim is not implemented without a measured weapon shot/hit-registration path; rendered time-of-day changes and Terrain geometry remain unresolved. This release does not claim every control works in every Roblox experience.
+Known limits remain: rendered time-of-day changes and Terrain geometry are unresolved, and trigger weapon behavior is unverified. This release does not claim every control works in every Roblox experience.
