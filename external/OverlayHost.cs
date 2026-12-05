@@ -38,6 +38,7 @@ public sealed class OverlayHost : IDisposable
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h,out Rect r);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h,ref Point p);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int hgt,uint flags);
@@ -67,7 +68,7 @@ public sealed class OverlayHost : IDisposable
         tray.DoubleClick+=(_,_)=>Toggle();
         menu.PlacementChanged+=RememberPlacement;
         menu.FitRequested+=()=>{fitted=!fitted;offsetX=offsetY=double.NaN;Tick();};
-        menu.CloseRequested+=()=>app.Shutdown();menu.HideRequested+=()=>{requested=false;menu.Hide();};
+        menu.CloseRequested+=()=>app.Shutdown();menu.HideRequested+=()=>{requested=false;HideAndRefocus();};
         timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(120)};timer.Tick+=(_,_)=>Tick();timer.Start();
         app.Exit+=(_,_)=>Dispose();Tick();
         if(diagnosticWindow){menu.Show();menu.Activate();}
@@ -78,7 +79,8 @@ public sealed class OverlayHost : IDisposable
         }));
     }
     IntPtr Message(IntPtr h,int message,IntPtr w,IntPtr l,ref bool handled){if(message==0x0312&&w.ToInt32()==71){Toggle();handled=true;}return IntPtr.Zero;}
-    void Toggle(){requested=!requested;Tick();}
+    void Toggle(){requested=!requested;if(!requested)HideAndRefocus();Tick();}
+    void HideAndRefocus(){bool owned=GetForegroundWindow()==overlay;menu.Hide();if(owned&&target!=IntPtr.Zero&&IsWindow(target))SetForegroundWindow(target);}
     static IntPtr FindRoblox()
     {
         foreach(var name in new[]{"RobloxPlayerBeta","RobloxPlayer"})

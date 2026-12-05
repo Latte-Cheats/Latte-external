@@ -16,6 +16,7 @@ internal static class Program
     {
         if(args.Length==2&&args[0]=="--file-build-check"){LayoutChecks.Run();LayoutChecks.ClientFile(args[1]);return;}
         if(args.Contains("--input-edge-smoke")){InputSmoke.Run();return;}
+        if(args.Contains("--hidden-menu-input-smoke")){HiddenInputSmoke.Run();return;}
         if(args.Contains("--observe-motion")){MotionObservation.Run();return;}
         if(args.Contains("--live-benchmark"))
         {
@@ -40,6 +41,8 @@ internal static class Program
         if(placeArgument>=0&&(placeArgument+1>=args.Length||!ulong.TryParse(args[placeArgument+1],out expectedPlace)||expectedPlace==0))throw new ArgumentException("--place needs a positive place ID");
         if(args.Contains("--physics-pose")){PhysicsPoseProbe.Run(expectedPlace);return;}
         if(args.Contains("--live-flight")){LiveFlight.Run(expectedPlace);return;}
+        if(args.Contains("--live-jump")){LiveJump.Run(expectedPlace);return;}
+        if(args.Contains("--live-single-jump")){LiveJump.Run(expectedPlace,false);return;}
         if(args.Contains("--live-speed")){LiveSpeed.Run(expectedPlace);return;}
         if(args.Contains("--live-camera")){LiveCamera.Run(expectedPlace);return;}
         if(args.Contains("--live-aim")){LiveAim.Run(expectedPlace);return;}
@@ -78,6 +81,8 @@ internal static class Program
             Console.WriteLine("Read-only test: no gameplay writes were made.");return;
         }
         CadenceChecks.Run();
+        ProfileChecks.Run();
+        TriggerPulseChecks.Run();
         IntPtr allocation=Marshal.AllocHGlobal(64);
         try
         {

@@ -102,4 +102,4 @@ public sealed class ControlSettings
         ? Text(key) : throw new ArgumentException("Incorrect control type: " + key);
 }
 
-public sealed record SettingsChange(ControlSettings Settings, IReadOnlyList<string> ChangedKeys, string Reason);
+public sealed record SettingsChange(ControlSettings Settings, IReadOnlyList<string> ChangedKeys, string Reason, ulong PlaceId=0);

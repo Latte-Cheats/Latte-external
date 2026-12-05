@@ -62,4 +62,30 @@ internal static class TriggerInput
         if(sent==1)SendInput(1,new[]{inputs[1]},Marshal.SizeOf<Input>());
         throw new Win32Exception(error,"Trigger input was blocked or incomplete");
     }
+    internal static void Button(bool down)
+    {
+        var input=new Input{Payload=new Payload{Mouse=new Mouse{Flags=down?2u:4u}}};
+        if(SendInput(1,new[]{input},Marshal.SizeOf<Input>())!=1)throw new Win32Exception(Marshal.GetLastPInvokeError(),"Mouse input was blocked");
+    }
+}
+
+internal sealed class TriggerPulse
+{
+    readonly Action<bool> emit;
+    internal bool Held {get;private set;}
+    double release;
+    internal TriggerPulse(Action<bool> emit)=>this.emit=emit;
+    internal void Tick(bool fire,bool physicalDown,double now)
+    {
+        if(Held&&(now>=release||physicalDown))Reset(physicalDown);
+        if(!fire||physicalDown||Held)return;
+        Held=true;release=now+.025;
+        try{emit(true);}catch{try{Reset(false);}catch{}throw;}
+    }
+    internal void Reset(bool physicalDown)
+    {
+        if(!Held)return;
+        if(!physicalDown)emit(false);
+        Held=false;
+    }
 }

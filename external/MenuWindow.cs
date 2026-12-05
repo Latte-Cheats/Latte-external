@@ -101,6 +101,11 @@ public sealed class MenuWindow : Window
     string page = "Dashboard";
 
     readonly string folder = System.IO.Path.Combine(AppContext.BaseDirectory, "data");
+    GameProfiles? gameProfiles;
+    GameContextMonitor? gameContext;
+    Dictionary<string,string> lastPreferences=new();
+    ulong activePlace;
+    bool profileClosed;
 
     public static Brush Color(string s) => new SolidColorBrush((Color)ColorConverter.ConvertFromString(s));
 
@@ -121,7 +126,9 @@ public sealed class MenuWindow : Window
         Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(new Uri("/Latte;component/Theme.xaml", UriKind.Relative)));
 
         Load("preferences.json");
-        ApplyAllOffStartup();
+        lastPreferences=new(values);
+        values=ControlCatalog.AllOff(values); // Wait for the correct game's profile.
+        gameProfiles=new GameProfiles(System.IO.Path.Combine(folder,"games"));
 
         UseLayoutRounding=true;SnapsToDevicePixels=true;
 
@@ -139,10 +146,15 @@ public sealed class MenuWindow : Window
         modules = new ModuleHost(ModuleRegistration.Create(), CurrentSettings, LicenseGate.Username, AddLog);
 
         SettingsChanged += modules.Apply;
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"--smoke-test")<0&&Array.IndexOf(Environment.GetCommandLineArgs(),"--preview")<0)
+            gameContext=new GameContextMonitor(place=>
+            {
+                try{if(!Dispatcher.HasShutdownStarted)Dispatcher.BeginInvoke(new Action(()=>{if(!profileClosed)SwitchGame(place);}));}catch(InvalidOperationException){}
+            });
 
-        Closed += (_, _) => { SettingsChanged -= modules.Apply; modules.Dispose(); };
+        Closed += (_, _) => { gameContext?.Dispose();SettingsChanged -= modules.Apply; modules.Dispose(); };
 
-        Closing += (_, _) => Save("preferences.json");
+        Closing += (_, _) => {profileClosed=true;Save("preferences.json");};
 
         AddLog("Latte External • interface ready"); AddLog("Feature status appears in this log");
 
@@ -241,8 +253,21 @@ public sealed class MenuWindow : Window
         if(!ControlCatalog.All.TryGetValue(k,out var definition))throw new ArgumentException("Unknown control: "+k);
         v=definition.Normalize(v);
         if(values.TryGetValue(k,out var previous)&&previous==v)return;
-        values[k]=v;Save("preferences.json");characterPreview?.Refresh();
-        SettingsChanged?.Invoke(new(CurrentSettings,Array.AsReadOnly(new[]{k}),"control"));
+        values[k]=v;var changed=new List<string>{k};
+        bool enableMovement=k.StartsWith("move.",StringComparison.Ordinal)&&k!="move.enabled"&&definition.Kind==ControlKind.Toggle&&v=="True"&&!On("move.enabled");
+        if(enableMovement){values["move.enabled"]="True";changed.Add("move.enabled");}
+        bool refresh=enableMovement;
+        void Enable(string key){if(!On(key)){values[key]="True";changed.Add(key);refresh=true;}}
+        if(k.StartsWith("esp.",StringComparison.Ordinal)&&definition.Kind==ControlKind.Toggle&&v=="True")
+        {
+            Enable("esp.enabled");
+            if(k!="esp.items")Enable("esp.players");
+            if(k=="esp.enabled"&&!On("esp.box")&&!On("esp.names")&&!On("esp.health")&&!On("esp.skeleton")&&!On("esp.distance"))
+                foreach(var key in new[]{"esp.box","esp.names","esp.health"})Enable(key);
+        }
+        Save("preferences.json");characterPreview?.Refresh();
+        SettingsChanged?.Invoke(new(CurrentSettings,changed.AsReadOnly(),"control",activePlace));
+        if(refresh)ShowPage(page);
     }
 
     void ReplaceSettings(IReadOnlyDictionary<string,string> source,string reason)
@@ -250,13 +275,38 @@ public sealed class MenuWindow : Window
         var normalized=ControlCatalog.Normalize(source);
         var changed=normalized.Keys.Where(k=>!values.TryGetValue(k,out var previous)||previous!=normalized[k]).ToArray();
         values=normalized;
-        if(changed.Length>0)SettingsChanged?.Invoke(new(CurrentSettings,Array.AsReadOnly(changed),reason));
+        if(changed.Length>0||reason=="game")SettingsChanged?.Invoke(new(CurrentSettings,Array.AsReadOnly(changed),reason,activePlace));
         characterPreview?.Refresh();
     }
 
-    void Save(string name) { try {Directory.CreateDirectory(folder);File.WriteAllText(System.IO.Path.Combine(folder,name),JsonSerializer.Serialize(values,new JsonSerializerOptions {WriteIndented=true}));}catch(Exception e)when(e is IOException or UnauthorizedAccessException){AddLog("Settings could not be saved");} }
+    void Save(string name) { try {Directory.CreateDirectory(folder);if(name=="preferences.json"&&activePlace!=0)gameProfiles?.Save(activePlace,values);var persisted=name=="preferences.json"&&activePlace==0?lastPreferences:values;File.WriteAllText(System.IO.Path.Combine(folder,name),JsonSerializer.Serialize(persisted,new JsonSerializerOptions {WriteIndented=true}));}catch(Exception e)when(e is IOException or UnauthorizedAccessException){AddLog("Settings could not be saved");} }
 
-    void Load(string name) {try {var path=System.IO.Path.Combine(folder,name);if(File.Exists(path))ReplaceSettings(JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(path))??new(),"profile");}catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){AddLog("Using default preferences");} }
+    void SwitchGame(ulong place)
+    {
+        if(place==activePlace||gameProfiles==null)return;
+        try
+        {
+            if(activePlace!=0)gameProfiles.Save(activePlace,values);
+            bool migrate=place!=0&&!gameProfiles.Any;
+            var defaults=ControlCatalog.AllOff(lastPreferences);
+            if(migrate)
+            {
+                defaults=ControlCatalog.Normalize(lastPreferences);
+                if(ControlCatalog.All.Values.Any(d=>d.Kind==ControlKind.Toggle&&d.Key.StartsWith("move.")&&d.Key!="move.enabled"&&defaults[d.Key]=="True"))defaults["move.enabled"]="True";
+                if(defaults["esp.enabled"]=="True"&&defaults["esp.players"]!="True"&&defaults["esp.items"]!="True")
+                    foreach(var key in new[]{"esp.players","esp.box","esp.names","esp.health"})defaults[key]="True";
+            }
+            var restored=place==0?ControlCatalog.AllOff(lastPreferences):gameProfiles.Load(place,defaults);
+            activePlace=place;ReplaceSettings(restored,"game");
+            if(gameProfiles.LastLoadWarning!=null)AddLog(gameProfiles.LastLoadWarning);
+            if(place!=0){gameProfiles.Save(place,values);Save("preferences.json");}
+            UpdateCapturePreference(On("ui.streamproof"),false);ShowPage(page);
+            AddLog(place==0?"Waiting for a game profile":"Restored saved settings for PlaceId "+place+" · F toggles armed flight");
+        }
+        catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){activePlace=place;ReplaceSettings(ControlCatalog.AllOff(lastPreferences),"game");AddLog("Game profile unavailable; features paused: "+e.Message);}
+    }
+
+    void Load(string name) {try {var path=System.IO.Path.Combine(folder,name);if(File.Exists(path)){ReplaceSettings(JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(path))??new(),"profile");if(activePlace!=0&&name!="preferences.json")Save("preferences.json");}}catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){AddLog("Using default preferences");} }
 
     void ApplyAllOffStartup()
     {
@@ -477,7 +527,7 @@ public sealed class MenuWindow : Window
 
         else if(name=="Misc"){Movement(0);CapturePrivacy();var c=Card("HUD & Utilities","Local interface controls.",524,0,508,380);Check(c,"Custom Crosshair","misc.cross",true);Check(c,"Watermark","misc.watermark",true);Check(c,"FPS Counter","misc.fps");Check(c,"Keybind List","misc.keys");Check(c,"Auto Interact · standard ProximityPrompt","misc.interact");Check(c,"Anti AFK · focused window only","misc.afk");Range(c,"Crosshair Size","misc.size",2,25,7," px");Bind(c,"Pause / resume all features","misc.key","End");PackMiscColumns();}
 
-        else if(name=="Config"){var c=Card("Local configuration","Preferences are stored beside Latte.exe.",0,0,1032,300);var actions=new WrapPanel {Margin=new Thickness(0,25,0,0)};foreach(var (label,action) in new (string,Action)[]{("Save profile",()=>{Save("profile.json");AddLog("Local profile saved");}),("Load profile",()=>{if(!File.Exists(System.IO.Path.Combine(folder,"profile.json"))){AddLog("Save a profile first");return;}Load("profile.json");UpdateCapturePreference(On("ui.streamproof"),false);ShowPage(page);AddLog("Local profile loaded");}),("Reset controls",()=>{ReplaceSettings(new Dictionary<string,string>(),"reset");UpdateCapturePreference(false,false);Save("preferences.json");ShowPage(page);AddLog("Control defaults restored");})}){var b=Button(label,action);b.Margin=new Thickness(0,0,20,0);actions.Children.Add(b);}c.Children.Add(actions);c.Children.Add(new TextBlock {Text="DELETE  show / hide menu\nLatte waits for the Roblox Player window and hides when you switch apps.\nExit Latte using × or the system tray menu.",FontSize=18,Foreground=Cream,Margin=new Thickness(0,30,0,0)});}
+        else if(name=="Config"){var c=Card("Local configuration","Game settings auto-save by PlaceId and restore when you rejoin.",0,0,1032,300);var actions=new WrapPanel {Margin=new Thickness(0,25,0,0)};foreach(var (label,action) in new (string,Action)[]{("Save profile",()=>{Save("profile.json");AddLog("Local profile saved");}),("Load profile",()=>{if(!File.Exists(System.IO.Path.Combine(folder,"profile.json"))){AddLog("Save a profile first");return;}Load("profile.json");UpdateCapturePreference(On("ui.streamproof"),false);ShowPage(page);AddLog("Local profile loaded");}),("Reset controls",()=>{ReplaceSettings(new Dictionary<string,string>(),"reset");UpdateCapturePreference(false,false);Save("preferences.json");ShowPage(page);AddLog("Control defaults restored");})}){var b=Button(label,action);b.Margin=new Thickness(0,0,20,0);actions.Children.Add(b);}c.Children.Add(actions);c.Children.Add(new TextBlock {Text="DELETE  show / hide menu\nLatte waits for the Roblox Player window and hides when you switch apps.\nExit Latte using × or the system tray menu.",FontSize=18,Foreground=Cream,Margin=new Thickness(0,30,0,0)});}
 
         else {var c=Card("Console","Real overlay lifecycle events appear in the Live Log.",0,0,1032,300);c.Children.Add(new TextBlock {Text="Window detection: Roblox Player\nOverlay: native Windows compositing\nGameplay: experimental pinned-client adapter\nMenu shortcut: Delete\nPreferences: local JSON",FontFamily=new FontFamily("Consolas"),FontSize=21,Foreground=Cream,Margin=new Thickness(0,30,0,0)});}
 
@@ -498,10 +548,34 @@ public sealed class MenuWindow : Window
 
     public void FinishLoading(){if(loading!=null){layer.Children.Remove(loading);loading=null;}layer.Children[0].Visibility=Visibility.Visible;}
 
+    void ProfileSmokeCheck()
+    {
+        var originalValues=new Dictionary<string,string>(values);var originalStore=gameProfiles;var originalPlace=activePlace;
+        var temporary=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"latte-menu-profiles-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            gameProfiles=new GameProfiles(temporary);activePlace=0;
+            SwitchGame(111);Set("move.flight","True");Set("esp.enabled","True");
+            if(!On("move.enabled")||!On("esp.players")||!On("esp.box"))throw new Exception("Arming a feature did not enable its required parent controls");
+            SwitchGame(222);
+            if(On("move.flight")||On("esp.enabled"))throw new Exception("New game inherited another game's features");
+            Set("aim.enabled","True");SwitchGame(111);
+            if(!On("move.flight")||!On("move.enabled")||On("aim.enabled"))throw new Exception("Game switch did not restore isolated profiles");
+            gameProfiles=new GameProfiles(temporary);activePlace=0;ReplaceSettings(ControlCatalog.AllOff(values),"test");SwitchGame(222);
+            if(!On("aim.enabled")||On("move.flight"))throw new Exception("Menu restart did not restore a saved game profile");
+        }
+        finally
+        {
+            activePlace=originalPlace;gameProfiles=originalStore;ReplaceSettings(originalValues,"test");Save("preferences.json");
+            if(Directory.Exists(temporary)){foreach(var file in Directory.EnumerateFiles(temporary))File.Delete(file);Directory.Delete(temporary);}
+        }
+    }
+
     public async Task SmokeTest()
 
     {
         if(ControlCatalog.All.Values.Where(d=>d.Kind==ControlKind.Toggle).Any(d=>CurrentSettings.Toggle(d.Key)))throw new Exception("A toggle started enabled");
+        ProfileSmokeCheck();
 
         foreach(var name in navigation.Keys){ShowPage(name);UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);if(content.Children.Count==0)throw new Exception("Empty page "+name);if(name is "Visuals" or "Aimbot")Capture("preview-"+name.ToLowerInvariant()+".png");}
 

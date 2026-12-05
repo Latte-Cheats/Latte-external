@@ -1,14 +1,13 @@
 # Release notes
 
-This update replaces the earlier cosmetic-only External build with the current external gameplay modules.
+This update adds per-game settings and fixes action-key and jump/trigger behavior.
 
-- Adds live player ESP and camera aim, external movement controls, and free camera.
-- Fixes fly using Humanoid state suspension/restoration, root-velocity control, and a dedicated high-resolution worker clock.
-- Updates paired walk-speed fields gradually and restores them on disable. Server kick prevention is not guaranteed.
-- Fixes brief action-key input capture and the startup notice that could block menu interaction.
-- Repairs three corrupted PNG resources in the repository and checks all 17 PNG resources before publishing.
-- Retains existing account, licensing, remembered-device, and update checks. All gameplay toggles start off.
+- Saves feature toggles, sliders and bindings automatically under data/games/<PlaceId>.json. The matching profile restores on rejoin/restart; other games retain their own settings. Initial migration preserves prior preferences. Transient flight/aim toggles and held inputs are not automatically activated.
+- Uses one key-edge source while native capture is running, avoiding duplicate toggles when polling and hook notifications land in different frames. Hiding the menu returns focus to Roblox when the menu owned focus. Arming a movement feature enables its Movement parent; enabling basic ESP supplies its required player controls.
+- Adds a bounded jump controller with Humanoid-state ownership and restoration. A measured mid-air test requested the second jump while falling and observed another 8.427 studs of rise.
+- Holds trigger presses across game frames instead of submitting down/up in the same instant, with cancellation, physical-button ownership and failure cleanup checks.
+- Preserves current camera aim, ESP, free camera, flight, licensing and update integrations.
 
-Live Baseplate checks covered bounded flight, camera aim, free-camera rendering, combined flight/noclip, speed-field changes, and restoration. Full results and reproducible checks are attached in GAMEPLAY-INTEGRATION.md.
+Verification: standalone module/gameplay/profile/trigger tests and GUI profile-switch/restart smoke checks passed locally. The native hook/GameplayModule key path captured exactly three F edges with its isolated test menu hidden. A live Baseplate flight check measured 2.846 studs ascent, 0.114 studs hover drift and 1.002 studs lateral displacement, with state restored. The complete production menu-to-flight path has not been rechecked. Trigger weapon behavior is unverified in this weaponless Baseplate.
 
-Known limits: silent aim is unimplemented; time-of-day rendering is unresolved; Terrain geometry is unsupported. Surface click TP, weapon firing/hit registration, actual walking speed, rendered lighting, and every game-specific behavior are not fully verified. This release does not claim that all advertised controls work in every Roblox experience.
+Known limits remain: silent aim is not implemented without a measured weapon shot/hit-registration path; rendered time-of-day changes and Terrain geometry remain unresolved. This release does not claim every control works in every Roblox experience.

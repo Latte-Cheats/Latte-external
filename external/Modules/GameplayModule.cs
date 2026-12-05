@@ -34,7 +34,9 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     readonly Dictionary<int,bool> held=new();
     readonly Dictionary<ulong,(ulong Primitive,bool Collidable)> collision=new();
     readonly FlightPath flightPath=new();
+    readonly JumpOverride jump=new();
     readonly TriggerSequence trigger=new();
+    readonly TriggerPulse clickPulse=new(TriggerInput.Button);
     readonly WorldOverrides world=new();
     readonly SceneSampler scene=new();
     readonly UtilityActions utilities=new(new DesktopUtilityInput());
@@ -58,6 +60,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     bool preciseTiming,timingUnavailable;
     string status="";
     ulong stickyTarget;
+    ulong profilePlace;
     [DllImport("user32.dll")]static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]static extern bool GetCursorPos(out CursorPoint p);
@@ -119,7 +122,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     }
     void ApplyCore(SettingsChange change)
     {
-        settings=change.Settings;writeBlocked=false;speedRejected=false;
+        settings=change.Settings;profilePlace=change.PlaceId;writeBlocked=false;speedRejected=false;
         ConfigureInput();
         if(settings.Toggle("silent.enabled"))context?.Log("Silent aim cannot start: no measured weapon shot-direction/hit-registration integration is configured");
         SafeRestore();scene.Dispose();aimLatched=false;stickyTarget=0;held.Clear();trigger.Reset();inputPrimed=false;
@@ -182,6 +185,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             var frame=reader.ReadFrame(settings!.Toggle("esp.skeleton")||settings.Toggle("aim.enabled"));
             double readMilliseconds=(clock.Elapsed.TotalSeconds-now)*1000;
             if(frame==null){GameState.Frame=null;SafeRestore();Report(reader.Status);return;}
+            if(profilePlace!=0&&profilePlace!=frame.PlaceId){SafeRestore();GameState.Frame=null;Report("Waiting for this game's saved settings");return;}
             if(previous!=null&&(previous.Local.Character!=frame.Local.Character||previous.Model!=frame.Model||previous.Camera!=frame.Camera)){SafeRestore();aimLatched=false;stickyTarget=0;trigger.Reset();held.Clear();}
             previous=frame;
             if(WantsScene(settings))frame=frame with{Scene=scene.Update(frame,memory.Id,now)};else scene.Dispose();
@@ -199,7 +203,8 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             else
             {
                 Aim(frame,(float)dt);Trigger(frame,now);
-                if(settings!.Toggle("move.enabled"))Move(frame,(float)dt);else Restore(frame);
+                if(settings!.Toggle("move.enabled"))Move(frame,(float)dt);
+                else{if(settings.Toggle("move.flight")&&Pressed(settings.Text("move.fly")))context?.Log("Flight key received · enable Movement to use armed flight");Restore(frame);}
             }
             utilities.Tick(frame,settings!,now,UtilityActions.IdleMilliseconds(),Down,!freeCamera.Active,()=>GetForegroundWindow()==memory.Window);
             if(WantsWorld(settings))world.Apply(memory,frame,settings);
@@ -260,17 +265,20 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     void Trigger(GameFrame frame,double now)
     {
         if(settings==null||memory==null)return;
-        bool active=settings.Toggle("trigger.enabled")&&Down(KeyCode(settings.Text("trigger.key")))&&!Down(1);
+        bool physical=PhysicalLeftDown();clickPulse.Tick(false,physical,now);
+        bool active=settings.Toggle("trigger.enabled")&&Down(KeyCode(settings.Text("trigger.key")))&&!physical;
         ulong target=0;
         if(active&&GetClientRect(memory.Window,out var bounds))
             target=Targeting.UnderCrosshair(frame,bounds.Right,bounds.Bottom,settings.Toggle("aim.team"),
                 settings.Toggle("trigger.visible")?avatar=>frame.Scene!=null&&SceneGeometry.Visible(frame.Scene,frame.CameraPosition,avatar.Position):null)?.Player??0;
         if(trigger.Step(target,active,now,settings.Number("trigger.delay")/1000,(int)settings.Number("trigger.burst")))
         {
-            if(GetForegroundWindow()==memory.Window&&reader!.StillCurrent(frame))TriggerInput.Click();
+            if(GetForegroundWindow()==memory.Window&&reader!.StillCurrent(frame))clickPulse.Tick(true,physical,now);
             else trigger.Reset();
         }
+        if(!active||target==0)clickPulse.Reset(physical);
     }
+    bool PhysicalLeftDown()=>input?.Running==true?input.LeftPhysicalDown:Down(1)&&!clickPulse.Held;
     bool Down(int key)=>(GetAsyncKeyState(key)&0x8000)!=0;
     void Timing(bool enabled)
     {
@@ -293,7 +301,11 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     bool Pressed(string binding)
     {
         int key=KeyCode(binding);if(key==0)return false;
-        bool current=Down(key),previous=held.TryGetValue(key,out var old)&&old;held[key]=current;return input?.Pressed(key)==true||current&&!previous;
+        // Hook edges and asynchronous polling can arrive in different frames.
+        // Combining them toggled a single physical press twice. Poll only when
+        // event capture failed to start.
+        if(input?.Running==true)return input.Pressed(key);
+        bool current=Down(key),previous=held.TryGetValue(key,out var old)&&old;held[key]=current;return current&&!previous;
     }
     internal static int KeyCode(string binding)
     {
@@ -305,11 +317,12 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     {
         if(settings==null||memory==null)return;
         bool wasFlying=flying;
-        if(Pressed(settings.Text("move.fly"))&&settings.Toggle("move.flight")){flying=!flying;flightPath.Reset();}
+        if(Pressed(settings.Text("move.fly"))&&settings.Toggle("move.flight")){flying=!flying;flightPath.Reset();context?.Log("Flight key received · "+(flying?"on":"off"));}
         if(!settings.Toggle("move.flight")){flying=false;flightPath.Reset();}
         if(wasFlying&&!flying)RestoreFlight(f);
         if(flying)
         {
+            jump.Restore(memory,reader!,f);
             var velocity=FlightVelocity(f.CameraRotation,(ActiveKey(0x57)?1:0)-(ActiveKey(0x53)?1:0),
                 (ActiveKey(0x44)?1:0)-(ActiveKey(0x41)?1:0),(ActiveKey(0x20)?1:0)-(ActiveKey(0xa2)?1:0),(float)settings.Number("move.flight.speed"));
             FlightStep(f,velocity,dt);
@@ -338,13 +351,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             }
         }
         else if(walkSpeed.HasValue)RestoreSpeed(f);
-        if(!flying&&settings.Toggle("move.infinitejump")&&Pressed(settings.Text("move.jump")))
-        {
-            var velocity=memory.Read<Vector3>(f.Local.Primitive+GameLayout.Velocity);
-            float power=memory.Read<float>(f.Local.Humanoid+GameLayout.JumpPower);
-            if(!GameState.Finite(velocity)||!float.IsFinite(power)||power is <0 or >500)throw new InvalidOperationException("Jump data validation failed");
-            velocity.Y=power;memory.Write(f.Local.Primitive+GameLayout.Velocity,velocity);
-        }
+        jump.Tick(memory,reader!,f,!flying&&settings.Toggle("move.infinitejump")&&Pressed(settings.Text("move.jump")),!flying&&settings.Toggle("move.infinitejump"),clock.Elapsed.TotalSeconds);
         if(Pressed(settings.Text("move.tp"))&&settings.Toggle("move.teleport"))TeleportSurface(f);
     }
     IEnumerable<(ulong Part,ulong Primitive)> Parts(GameFrame f)
@@ -494,6 +501,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         Try(()=>RestoreCollisions(frame));
         Try(()=>RestoreSpeed(frame));
         Try(()=>RestoreFlight(frame));
+        Try(()=>jump.Restore(memory!,reader!,frame));
         if(failure!=null)throw new InvalidOperationException("Some movement properties could not be restored",failure);
     }
     void RestoreFlight(GameFrame frame)
@@ -539,6 +547,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             {context?.Log(component+" restoration unavailable: "+e.Message);}
         }
         Attempt(utilities.Reset,"Input");
+        Attempt(()=>clickPulse.Reset(PhysicalLeftDown()),"Trigger input");
         if(reader!=null&&memory!=null)
         {
             Attempt(()=>freeCamera.Stop(memory,reader),"Camera");
@@ -548,7 +557,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 Attempt(()=>world.Restore(memory,reader,previous),"World");
             }
         }
-        rawMouse.Dispose();flying=false;flightPath.Reset();flightEvaluate=null;flightPlatform=null;flightHumanoid=0;flightPrimitive=0;collision.Clear();walkSpeed=null;walkSpeedMirror=null;lastSpeedWrite=null;world.Clear();
+        rawMouse.Dispose();jump.Clear();flying=false;flightPath.Reset();flightEvaluate=null;flightPlatform=null;flightHumanoid=0;flightPrimitive=0;collision.Clear();walkSpeed=null;walkSpeedMirror=null;lastSpeedWrite=null;world.Clear();
     }
     public void Dispose()
     {

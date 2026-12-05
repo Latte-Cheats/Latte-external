@@ -39,4 +39,4 @@ Project fgvsdkgmwhbqticvyppm, named latte, owns the website's products, releases
 
 ## Feature settings
 
-The 67 gameplay/HUD/menu controls live in external/Modules/ControlSettings.cs and local preferences/profile files. They do not grant licensing access. Toggles reset off at startup; an explicit profile load may enable saved values. Runtime module registration is explicit in ModuleRegistration.cs and must be included with source updates. The release retains disabled silent-aim/time-of-day controls and documents the remaining unverified behavior.
+The 67 gameplay/HUD/menu controls live in external/Modules/ControlSettings.cs and local preferences/profile files. They do not grant licensing access. The matching data/games/<PlaceId>.json profile restores toggles, values and bindings when the game is detected. New games default off; a read-only monitor discovers PlaceId even when gameplay is disabled. Runtime module registration is explicit in ModuleRegistration.cs and must be included with source updates. The release retains disabled silent-aim/time-of-day controls and documents the remaining unverified behavior.

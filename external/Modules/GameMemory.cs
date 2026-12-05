@@ -36,6 +36,8 @@ internal static class GameLayout
     internal const ulong WorkspaceGravity=0x9f8;
     internal const ulong EvaluateStateMachine=0x1d1;
     internal const ulong PlatformStand=0x1d5;
+    internal const ulong Jump=0x1d4;
+    internal const ulong HumanoidState=0x8a8,HumanoidStateId=0x20;
     // Integer microseconds since midnight: the live 14 h baseline was 50,400,000,000.
     internal const ulong ClockTime=0xb0;
     internal const ulong PromptHold=0x108, PromptKey=0x10c, PromptRange=0x110, PromptEnabled=0x11e, PromptLineOfSight=0x11f;

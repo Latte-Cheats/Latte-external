@@ -9,7 +9,7 @@ From the repository root, with .NET SDK 10.0.404 installed:
     .\external\Build.ps1
     .\external\Latte.exe
 
-The published EXE is self-contained. Release startup uses the existing license and update checks. Delete toggles the menu; End pauses/resumes gameplay and HUD features. Toggles start off at launch. Explicit profile loads can enable their saved settings.
+The published EXE is self-contained. Release startup uses the existing license and update checks. Delete toggles the menu; End pauses/resumes gameplay and HUD features. Settings auto-save separately for each Roblox PlaceId and restore on rejoin/restart. New games begin with features off. Flight remains armed until F is pressed; held inputs and runtime latches do not auto-resume.
 
 ## Modules
 
@@ -22,7 +22,7 @@ The published EXE is self-contained. Release startup uses the existing license a
 - UtilityActions: standard prompt key/hold-duration input and a focused-window idle nudge after 60 seconds without input. Custom interaction systems are not automatically supported. Prompt key mapping currently supports letters, digits and basic control keys; unsupported enum values are skipped.
 - LocalHudModule / EspDrawing: player and dropped-Tool ESP, FOV circle, crosshair, watermark, HUD FPS, configured keys and pause indicator.
 
-Version 3.1.19 includes live Baseplate checks for flight ascent/hover/sideways movement and restoration, camera aim, free-camera projection, combined flight/noclip, and speed-field consistency/restoration. Actual walking speed and prevention of server kicks remain unverified. Silent aim lacks a measured weapon integration. Time storage is measured, but rendered lighting invalidation is unresolved; its control remains disabled. See ../docs/GAMEPLAY-INTEGRATION.md for exact results and remaining limits.
+Version 3.1.20 adds per-game profile persistence, single-source action keys, timed trigger input and a bounded mid-air jump controller. Version 3.1.19 included live Baseplate checks for flight ascent/hover/sideways movement and restoration, camera aim, free-camera projection, combined flight/noclip, and speed-field consistency/restoration. Actual walking speed and prevention of server kicks remain unverified. Silent aim lacks a measured weapon integration. Time storage is measured, but rendered lighting invalidation is unresolved; its control remains disabled. See ../docs/GAMEPLAY-INTEGRATION.md for exact results and remaining limits.
 
 ## Standalone checks
 

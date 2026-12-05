@@ -19,5 +19,7 @@
     <Compile Include="../../external/Modules/RawMouse.cs" Link="RawMouse.cs"/>
     <Compile Include="../../external/Modules/InputEdges.cs" Link="InputEdges.cs"/>
     <Compile Include="../../external/Modules/HighResolutionTicker.cs" Link="HighResolutionTicker.cs"/>
+    <Compile Include="../../external/Modules/GameProfiles.cs" Link="GameProfiles.cs"/>
+    <Compile Include="../../external/Modules/JumpOverride.cs" Link="JumpOverride.cs"/>
   </ItemGroup>
 </Project>

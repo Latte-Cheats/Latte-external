@@ -103,3 +103,8 @@ explicitly loaded named profile can enable controls for that session. The first
 reset keeps a local backup in `data/preferences.before-all-off-v2.json`.
 
 
+
+
+## Per-game profile lifecycle (3.1.20)
+
+MenuWindow now uses GameProfiles and a read-only GameContextMonitor to save/load complete settings by PlaceId. New games default off; known games restore their saved settings. SettingsChange carries an optional PlaceId so GameplayModule can reject actions against another game during transitions. Earlier all-off startup instructions are superseded for known game profiles. Runtime flight/aim latches and held input are not persisted.

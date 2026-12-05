@@ -35,7 +35,7 @@ internal static class LayoutChecks
             ("Workspace","ReadOnlyGravity",GameLayout.WorkspaceGravity),
             ("Humanoid","WalkspeedCheck",GameLayout.WalkSpeedMirror),
             ("Humanoid","EvaluateStateMachine",GameLayout.EvaluateStateMachine),("Humanoid","PlatformStand",GameLayout.PlatformStand),
-            ("Lighting","ClockTime",GameLayout.ClockTime)};
+            ("Lighting","ClockTime",GameLayout.ClockTime),("Humanoid","Jump",GameLayout.Jump)};
         foreach(var field in fields)
             if(offsets.GetProperty(field.Group).GetProperty(field.Field).GetUInt64()!=field.Value)throw new Exception("Layout differs for "+field.Group+"."+field.Field);
         Console.WriteLine($"PASS: {fields.Length} compiled fields agree with the supplied pinned layout (not a runtime validation)");
