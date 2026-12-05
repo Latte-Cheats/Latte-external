@@ -49,7 +49,7 @@ Terrain and exact mesh/union geometry are unsupported. Incomplete/stale scenes c
 
 ## Unfinished features
 
-Silent aim is not implemented. No measured RIVALS/Hypershot shot-direction or hit-registration path is available. Its toggle remains disabled. Camera aim is a separate feature.
+Silent aim: see the Silent aim section below. Camera aim is a separate feature.
 
 Time of day remains disabled. The supplied Lighting+0xb0 value is an integer number of microseconds since midnight, not a float/double: 50,400,000,000 represented 14 h. A controlled 22 h write read back 79,200,000,000 but left the measured sun vector and visible lighting unchanged; renderer invalidation remains unresolved. The original value was restored. No guessed renderer flag was written.
 
@@ -95,4 +95,18 @@ Trigger now uses a 25 ms owned press rather than sending both button edges in on
 
 GUI smoke now covers movement/ESP parent activation, game switching, isolated settings and simulated restart. Profile storage tests cover restart, disabled-state persistence, bindings, numeric values, corruption backup and atomic temporary-file cleanup. After the user restored the desktop, the isolated native-hook test passed: captureRunning=True, menuHidden=True, keyEdges=3, with three separately submitted F presses through the actual GameplayModule.Pressed path. This verifies the hidden-menu hook path, not the full production overlay-to-flight integration. A new bounded live flight check passed: ascent=2.846, hover drift=0.114, sideways displacement=1.002, samples=710; original Humanoid state and root velocity restored. A repeat bounded jump check passed: second request 7.899 studs above start while falling at -17.035 studs/s, added rise=8.427, peak rise=16.326, all owned state restored.
 
-Silent aim still needs a measured RIVALS/Hypershot weapon path. Baseplate supplies no such weapon. Time-of-day renderer invalidation and the previously listed target-specific limits remain unresolved. Publication is of the implemented, tested changes with these limits stated.
+Silent aim is implemented behind a runtime gate but has no live result; see below. Time-of-day renderer invalidation and the previously listed target-specific limits remain unresolved. Publication is of the implemented, tested changes with these limits stated.
+
+## Silent aim (3.1.21)
+
+Mechanism: while the user holds physical Mouse 1 (or Auto Shot's own 25 ms click pulse is down), the module writes the projected screen position of the chosen target into MouseService.MousePosition, so a game that aims from the cursor leaves toward the target. On release it writes the physical cursor back. Games that aim from the camera look vector, or validate on the server from other state, are not affected by this write. No weapon or hit-registration path was measured.
+
+Layout source: MouseService.MousePosition = 188 (0xBC) from reference/memory-layout-a6be0dc9d0dd480e.json, a composed dump; not verified live. Class is found by name among DataModel children. InputObject (232/248) and Player.Mouse (4912) are listed in the dump but unused; InputObject has no Position field in the dump.
+
+Gate: nothing is written until MouseCalibration sees the field track the desktop cursor: settled samples (12 ticks), a constant stored-minus-cursor offset within 1.5 px (x within 4 px, y within 0 to 80 px for a top-bar inset), and at least 40 px of travel. The measured offset is applied to writes. A constant or wild field never calibrates; 60 consecutive mismatches return it to gated. In a mouse-locked game the cursor does not move, so calibration needs one pass with the mouse unlocked (Esc menu) over the game window.
+
+Controls: existing silent.* keys plus new silent.key (Auto Shot hold key, default Mouse 2). Team check reuses aim.team. FOV is measured from the client centre. Hit Scan falls back through head, torso, lower torso and root until the filters pass; Closest tests only the chosen bone. Wall Check needs a complete scene snapshot and cannot see Terrain or exact mesh/union geometry. Visible Check requires the aim point inside the client area. Hit chance is rolled once per hold. Prediction adds root velocity times 0.06 s, an uncalibrated constant; latency and interpolation are not modelled.
+
+Verified by standalone tests only (tests/GameplayChecks/SilentChecks.cs): calibration accept/reject cases, selection, filters, bone and mode behaviour, prediction, non-finite rejection. Built clean with SDK 10.0.404. Not run against Roblox. Unknown until measured in a target game: whether its scripts read this field, whether the engine rewrites it between ticks, and whether the server accepts the shot.
+
+To measure on a build: open a target game, enable only Silent Aim, move the cursor until the status line reports a calibrated offset, fire at a stationary avatar inside the FOV, and read the hit result in the game. If the field calibrates but shots do not follow, the game aims from another source; xref the weapon script's raycast origin and direction inputs (Mouse.Hit, GetMouseLocation, or camera look vector) in ReClass/Dumper-7 and record the measured path here.
