@@ -40,6 +40,10 @@ internal static class GameLayout
     internal const ulong HumanoidState=0x8a8,HumanoidStateId=0x20;
     // Integer microseconds since midnight: the live 14 h baseline was 50,400,000,000.
     internal const ulong ClockTime=0xb0;
+    // [offset 188 = 0xBC | build version-a6be0dc9d0dd480e | reference/memory-layout-a6be0dc9d0dd480e.json MouseService.MousePosition | NOT verified live]
+    // Treated as a hypothesis: SilentAim refuses to write until MouseCalibration shows the field tracks the physical cursor.
+    internal const ulong MouseServicePosition=0xbc;
+    internal const string MouseServiceClass="MouseService";
     internal const ulong PromptHold=0x108, PromptKey=0x10c, PromptRange=0x110, PromptEnabled=0x11e, PromptLineOfSight=0x11f;
 }
 
