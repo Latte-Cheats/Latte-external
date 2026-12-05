@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using LatteLauncher;
 using LatteLicensing;
+if(args.Length==2&&args[0]=="--release-feed-check"){await ReleaseFeedCheck.Run(args[1]);return;}
 if(args.Contains("--security-api")){await SecurityApi.Run();return;}
 if(args.Contains("--security-local")){SecurityLocal.Run();return;}
 if(args.Contains("--setup-shortcuts")){Installer.SetupLauncher(@"C:\Users\Jayden Pan\Latte - Codex\launcher\LatteLauncher.exe");foreach(var folder in new[]{Environment.SpecialFolder.DesktopDirectory,Environment.SpecialFolder.Programs}){var path=Path.Combine(Environment.GetFolderPath(folder),"Latte External.lnk");if(!File.Exists(path))throw new Exception("Missing app shortcut");Console.WriteLine("PASS app shortcut: "+path);}return;}

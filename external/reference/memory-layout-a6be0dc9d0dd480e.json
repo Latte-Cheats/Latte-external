@@ -1,0 +1,2601 @@
+{
+ "Source": "rbxoffsets",
+ "Roblox Version": "version-a6be0dc9d0dd480e",
+ "Client Version": "0.749.0.7491426",
+ "Composed At": "2026-12-01T18:02:50.934Z",
+ "Composition": {
+  "note": "Composed from a verified dump by this project and a mirrored dump from another. Where both name an offset and disagree, the mirrored value is served; the verified one wins only where the mirrored dump has no value or a zero. See the diff endpoint for where every value came from.",
+  "ours": 1452,
+  "theirs": 236,
+  "agreed": 122,
+  "disputed": 11,
+  "repaired": 7,
+  "filled": 0,
+  "unknown": 19,
+  "total": 1847
+ },
+ "Total Offsets": 1847,
+ "Offsets": {
+  "AccessoryDescription": {
+   "AssetId": 168,
+   "IsLayered": 224,
+   "Order": 216,
+   "Puffiness": 220,
+   "Scale": 200
+  },
+  "Accoutrement": {
+   "AttachmentPoint": 160
+  },
+  "AdPlacement": {
+   "PlacementId": 280,
+   "Visible": 292
+  },
+  "AdPortal": {
+   "PortalVersion": 192
+  },
+  "AirController": {
+   "BalanceSpeed": 216,
+   "LinearImpulse": 200,
+   "MaintainAngularMomentum": 232,
+   "MaintainLinearMomentum": 233,
+   "MoveMaxForce": 220,
+   "TurnMaxTorque": 224,
+   "TurnSpeedFactor": 228
+  },
+  "AirProperties": {
+   "AirDensity": 24,
+   "GlobalWind": 60
+  },
+  "AlignOrientation": {
+   "CFrame": 344,
+   "MaxAngularVelocity": 396,
+   "MaxTorque": 400,
+   "PrimaryAxisOnly": 412,
+   "ReactionTorqueEnabled": 413,
+   "Responsiveness": 408,
+   "RigidityEnabled": 414
+  },
+  "AlignPosition": {
+   "ApplyAtCenterOfMass": 392,
+   "MaxAxesForce": 344,
+   "MaxForce": 376,
+   "MaxVelocity": 380,
+   "Position": 356,
+   "ReactionForceEnabled": 393,
+   "Responsiveness": 388,
+   "RigidityEnabled": 394
+  },
+  "AngularVelocity": {
+   "AngularVelocity": 344,
+   "ReactionTorqueEnabled": 364
+  },
+  "AnimationClip": {
+   "Guid": 168,
+   "Loop": 180
+  },
+  "AnimationConstraint": {
+   "AngularDamping": 344,
+   "AngularStrength": 348,
+   "EnableSkinning": 368,
+   "LinearDamping": 352,
+   "MaxForce": 360,
+   "MaxTorque": 364
+  },
+  "AnimationPlayer": {
+   "AutoPlay": 320,
+   "CurrentFrame": 312,
+   "Enabled": 321,
+   "IsPlaying": 322,
+   "Loop": 323,
+   "Speed": 316,
+   "TimePosition": 304
+  },
+  "AnimationStreamTrack": {
+   "WeightTarget": 168
+  },
+  "AnimationTrack": {
+   "Animation": 160,
+   "Animator": 248,
+   "IsPlaying": 2632,
+   "Looped": 205,
+   "Speed": 188,
+   "TimePosition": 192,
+   "WeightTarget": 200
+  },
+  "Animator": {
+   "ActiveAnimations": 2336,
+   "AnimTrackMetadata0": 908,
+   "AnimTrackMetadata1": 912,
+   "AnimTrackMetadata10": 916,
+   "AnimTrackMetadata11": 920,
+   "AnimTrackMetadata12": 924,
+   "AnimTrackMetadata13": 928,
+   "AnimTrackMetadata14": 932,
+   "AnimTrackMetadata15": 936,
+   "AnimTrackMetadata2": 940,
+   "AnimTrackMetadata3": 944,
+   "AnimTrackMetadata4": 948,
+   "AnimTrackMetadata5": 952,
+   "AnimTrackMetadata6": 956,
+   "AnimTrackMetadata7": 960,
+   "AnimTrackMetadata8": 964,
+   "AnimTrackMetadata9": 968,
+   "AnimTrackPlayState0": 216,
+   "AnimTrackPlayState1": 232,
+   "AnimTrackPlayState10": 248,
+   "AnimTrackPlayState11": 264,
+   "AnimTrackPlayState12": 280,
+   "AnimTrackPlayState13": 296,
+   "AnimTrackPlayState14": 312,
+   "AnimTrackPlayState15": 328,
+   "AnimTrackPlayState2": 344,
+   "AnimTrackPlayState3": 360,
+   "AnimTrackPlayState4": 376,
+   "AnimTrackPlayState5": 392,
+   "AnimTrackPlayState6": 408,
+   "AnimTrackPlayState7": 424,
+   "AnimTrackPlayState8": 440,
+   "AnimTrackPlayState9": 456,
+   "AnimTrackWeight0": 472,
+   "AnimTrackWeight1": 488,
+   "AnimTrackWeight10": 504,
+   "AnimTrackWeight11": 520,
+   "AnimTrackWeight12": 536,
+   "AnimTrackWeight13": 552,
+   "AnimTrackWeight14": 568,
+   "AnimTrackWeight15": 584,
+   "AnimTrackWeight2": 600,
+   "AnimTrackWeight3": 616,
+   "AnimTrackWeight4": 632,
+   "AnimTrackWeight5": 648,
+   "AnimTrackWeight6": 664,
+   "AnimTrackWeight7": 680,
+   "AnimTrackWeight8": 696,
+   "AnimTrackWeight9": 712,
+   "AnimationId0": 728,
+   "AnimationId1": 736,
+   "AnimationId10": 744,
+   "AnimationId11": 752,
+   "AnimationId12": 760,
+   "AnimationId13": 768,
+   "AnimationId14": 776,
+   "AnimationId15": 784,
+   "AnimationId2": 792,
+   "AnimationId3": 800,
+   "AnimationId4": 808,
+   "AnimationId5": 816,
+   "AnimationId6": 824,
+   "AnimationId7": 832,
+   "AnimationId8": 840,
+   "AnimationId9": 848,
+   "PreferLodEnabled": 972,
+   "RootMotion": 856,
+   "RootMotionWeight": 904
+  },
+  "ArcHandles": {
+   "MouseButton1DownConnectionCount": 268,
+   "MouseButton1UpConnectionCount": 272,
+   "MouseDragConnectionCount": 276,
+   "MouseEnterConnectionCount": 280,
+   "MouseLeaveConnectionCount": 284
+  },
+  "AssetDeliveryProxy": {
+   "Interface": 176
+  },
+  "AssetService": {
+   "AllowInsertFreeAssets": 168
+  },
+  "Atmosphere": {
+   "Color": 160,
+   "Decay": 172,
+   "Density": 184,
+   "Glare": 188,
+   "Haze": 192,
+   "Offset": 196,
+   "StartDistance": 200
+  },
+  "Attachment": {
+   "Axis": 160,
+   "Position": 172,
+   "SecondaryAxis": 184
+  },
+  "AudioAnalyzer": {
+   "SpectrumEnabled": 292
+  },
+  "AudioChorus": {
+   "Depth": 288,
+   "Mix": 292,
+   "Rate": 296
+  },
+  "AudioCompressor": {
+   "Attack": 288,
+   "Bypass": 308,
+   "MakeupGain": 292,
+   "Ratio": 296,
+   "Threshold": 304
+  },
+  "AudioDeviceInput": {
+   "Active": 352,
+   "Muted": 356,
+   "MutedByLocalUser": 357,
+   "NoiseSuppression": 358,
+   "Volume": 348
+  },
+  "AudioDistortion": {
+   "Bypass": 292,
+   "Level": 288
+  },
+  "AudioEcho": {
+   "Bypass": 308,
+   "DelayTime": 288,
+   "DryLevel": 292,
+   "Feedback": 296,
+   "WetLevel": 304
+  },
+  "AudioEmitter": {
+   "AcousticSimulationEnabled": 360,
+   "AudioInteractionGroup": 312
+  },
+  "AudioEqualizer": {
+   "Bypass": 308,
+   "HighGain": 296,
+   "MidGain": 304,
+   "MidRange": 288
+  },
+  "AudioFader": {
+   "Bypass": 292,
+   "Volume": 288
+  },
+  "AudioFilter": {
+   "Bypass": 304,
+   "Frequency": 292,
+   "Gain": 296
+  },
+  "AudioFlanger": {
+   "Depth": 288,
+   "Mix": 292,
+   "Rate": 296
+  },
+  "AudioGate": {
+   "Attack": 296,
+   "Bypass": 304,
+   "Threshold": 288
+  },
+  "AudioLimiter": {
+   "Bypass": 296,
+   "MaxLevel": 288,
+   "Release": 292
+  },
+  "AudioListener": {
+   "AudioInteractionGroup": 312
+  },
+  "AudioPitchShifter": {
+   "Bypass": 296,
+   "Pitch": 288
+  },
+  "AudioPlayer": {
+   "Asset": 296,
+   "AutoLoad": 344,
+   "AutoPlay": 345,
+   "IsPlaying": 346,
+   "LoopRegion": 320,
+   "Volume": 340
+  },
+  "AudioRecorder": {
+   "IsRecording": 292
+  },
+  "AudioReverb": {
+   "Bypass": 336,
+   "DecayRatio": 288,
+   "DecayTime": 292,
+   "Density": 296,
+   "DryLevel": 304,
+   "EarlyDelayTime": 308,
+   "HighCutFrequency": 312,
+   "LateDelayTime": 316,
+   "LowShelfFrequency": 320,
+   "LowShelfGain": 324,
+   "ReferenceFrequency": 328,
+   "WetLevel": 332
+  },
+  "AudioSearchParams": {
+   "MaxDuration": 324,
+   "MaxPageSize": 328,
+   "MinDuration": 332
+  },
+  "AudioStreamReader": {
+   "SampleRate": 288
+  },
+  "AudioStreamWriter": {
+   "SampleRate": 288
+  },
+  "AudioTextToSpeech": {
+   "AutoLocalize": 376,
+   "IsPlaying": 377,
+   "Pitch": 360,
+   "PlaybackSpeed": 364,
+   "Speed": 368,
+   "Volume": 372
+  },
+  "AudioTremolo": {
+   "Bypass": 312,
+   "Depth": 288,
+   "Duty": 292,
+   "Frequency": 296,
+   "Skew": 304,
+   "Square": 308
+  },
+  "AudioWindSynthesizer": {
+   "Enabled": 308,
+   "Volume": 304
+  },
+  "AuroraScript": {
+   "Priority": 292,
+   "Source": 240
+  },
+  "AuroraScriptObject": {
+   "FrameId": 184,
+   "LODLevel": 188,
+   "MaxFrequency": 192,
+   "PriorFrameInvoked": 196
+  },
+  "AuroraService": {
+   "BufferFullInputCount": 200,
+   "InputDropRate": 204,
+   "LockStepIdOffset": 221,
+   "OutOfOrderInputCount": 208,
+   "RollbackOffset": 212,
+   "TooOldInputCount": 216
+  },
+  "AvatarAbilityRules": {
+   "EnableClimbing": 156,
+   "EnableCrouching": 157,
+   "EnableFallingDown": 158,
+   "EnableHolding": 160,
+   "EnableSitting": 164,
+   "EnableSprinting": 165,
+   "HighFidelityMotionEnabled": 168
+  },
+  "AvatarAccessoryRules": {
+   "CustomBackAccessoryEnabled": 304,
+   "CustomBackAccessoryId": 160,
+   "CustomFaceAccessoryId": 168,
+   "CustomFrontAccessoryId": 176,
+   "CustomHairAccessoryId": 184,
+   "CustomHeadAccessoryId": 192,
+   "CustomNeckAccessoryId": 200,
+   "CustomShoulderAccessoryId": 208,
+   "CustomWaistAccessoryId": 216,
+   "EnableEmissives": 312
+  },
+  "AvatarAnimationRules": {
+   "CustomClimbAnimationEnabled": 320,
+   "CustomClimbAnimationId": 160,
+   "CustomFallAnimationEnabled": 321,
+   "CustomFallAnimationId": 168,
+   "CustomIdleAlt1AnimationEnabled": 322,
+   "CustomIdleAlt1AnimationId": 176,
+   "CustomIdleAlt2AnimationEnabled": 323,
+   "CustomIdleAlt2AnimationId": 184,
+   "CustomIdleAnimationEnabled": 324,
+   "CustomIdleAnimationId": 192,
+   "CustomJumpAnimationEnabled": 325,
+   "CustomJumpAnimationId": 200,
+   "CustomRunAnimationEnabled": 326,
+   "CustomRunAnimationId": 208,
+   "CustomSwimAnimationEnabled": 327,
+   "CustomSwimAnimationId": 216,
+   "CustomSwimIdleAnimationId": 224,
+   "CustomWalkAnimationId": 232
+  },
+  "AvatarBodyRules": {
+   "CustomBodyBundleId": 152,
+   "CustomEyebrowEnabled": 356,
+   "CustomEyebrowId": 160,
+   "CustomEyelashEnabled": 357,
+   "CustomEyelashId": 168,
+   "CustomFaceEnabled": 358,
+   "CustomFaceId": 176,
+   "CustomHeadEnabled": 359,
+   "CustomHeadId": 184,
+   "CustomLeftArmEnabled": 360,
+   "CustomLeftArmId": 192,
+   "CustomLeftLegId": 200,
+   "CustomMoodEnabled": 362,
+   "CustomMoodId": 208,
+   "CustomRightArmEnabled": 363,
+   "CustomRightArmId": 216,
+   "CustomRightLegEnabled": 364,
+   "CustomRightLegId": 224,
+   "CustomTorsoEnabled": 365,
+   "CustomTorsoId": 232,
+   "KeepPlayerHead": 366
+  },
+  "AvatarClothingRules": {
+   "CustomClassicPantsAccessoryEnabled": 364,
+   "CustomClassicPantsAccessoryId": 176,
+   "CustomClassicShirtsAccessoryEnabled": 365,
+   "CustomClassicShirtsAccessoryId": 184,
+   "CustomClassicTShirtsAccessoryEnabled": 366,
+   "CustomClassicTShirtsAccessoryId": 192,
+   "CustomDressSkirtAccessoryEnabled": 367,
+   "CustomDressSkirtAccessoryId": 200,
+   "CustomJacketAccessoryEnabled": 368,
+   "CustomJacketAccessoryId": 208,
+   "CustomLeftShoesAccessoryEnabled": 369,
+   "CustomLeftShoesAccessoryId": 216,
+   "CustomPantsAccessoryEnabled": 370,
+   "CustomPantsAccessoryId": 224,
+   "CustomRightShoesAccessoryEnabled": 371,
+   "CustomRightShoesAccessoryId": 232,
+   "CustomShirtAccessoryEnabled": 372,
+   "CustomShirtAccessoryId": 240,
+   "CustomShortsAccessoryEnabled": 373,
+   "CustomShortsAccessoryId": 248,
+   "CustomSweaterAccessoryEnabled": 374,
+   "CustomSweaterAccessoryId": 256,
+   "CustomTShirtAccessoryEnabled": 375,
+   "CustomTShirtAccessoryId": 264,
+   "LimitBounds": 344
+  },
+  "AvatarCollisionRules": {
+   "BodyPartsCollidableOnDeath": 188,
+   "HitboxSize": 152
+  },
+  "AvatarEffectDescription": {
+   "AssetId": 152
+  },
+  "AvatarSettings": {
+   "Loaded": 204,
+   "RulesSchemaVersion": 200
+  },
+  "BallSocketConstraint": {
+   "EnableSkinning": 368,
+   "MaxFrictionTorque": 344,
+   "Radius": 348,
+   "Restitution": 352,
+   "TwistUpperAngle": 360,
+   "UpperAngle": 364
+  },
+  "BaseCoreGuiConfiguration": {
+   "Enabled": 152
+  },
+  "BasePart": {
+   "AudioCanCollide": 287,
+   "BackParamA": 176,
+   "BackParamB": 180,
+   "BottomParamA": 192,
+   "BottomParamB": 196,
+   "CastShadow": 288,
+   "CollisionGroupReplicate": 184,
+   "Color3": 284,
+   "LocalTransparencyModifier": 240,
+   "Locked": 289,
+   "Massless": 290,
+   "Primitive": 376,
+   "Reflectance": 244,
+   "RightParamA": 248,
+   "RightParamB": 252,
+   "Shape": 448,
+   "TopParamA": 264,
+   "TopParamB": 268,
+   "Transparency": 280
+  },
+  "BaseScript": {
+   "LinkedSource": 240
+  },
+  "BaseWrap": {
+   "CageMeshContent": 160,
+   "CageOrigin": 328,
+   "HSRData": 312,
+   "HSRMeshIdData": 320,
+   "ImportInProcess": 424,
+   "ImportOrigin": 376
+  },
+  "Beam": {
+   "Attachment0": 328,
+   "Attachment1": 344,
+   "Brightness": 360,
+   "CurveSize0": 364,
+   "CurveSize1": 368,
+   "Enabled": 412,
+   "FaceCamera": 413,
+   "LightEmission": 372,
+   "LightInfluence": 376,
+   "LocalTransparencyModifier": 380,
+   "Segments": 384,
+   "Texture": 296,
+   "TextureLength": 388,
+   "TextureSpeed": 396,
+   "Transparency": 160,
+   "Width0": 400,
+   "Width1": 404,
+   "ZOffset": 408
+  },
+  "BevelMesh": {
+   "Bevel": 200,
+   "Bulge": 208,
+   "Data": 204
+  },
+  "BillboardGui": {
+   "Active": 1420,
+   "AlwaysOnTop": 1421,
+   "Brightness": 1392,
+   "ClipsDescendants": 1422,
+   "CurrentDistance": 1396,
+   "DistanceLowerLimit": 1400,
+   "DistanceStep": 1404,
+   "DistanceUpperLimit": 1408,
+   "ExtentsOffset": 1336,
+   "ExtentsOffsetWorldSpace": 1348,
+   "LightInfluence": 1412,
+   "MaxDistance": 1416,
+   "Size": 1320,
+   "SizeOffset": 1384,
+   "StudsOffset": 1360,
+   "StudsOffsetWorldSpace": 1372
+  },
+  "BloomEffect": {
+   "Enabled": 152,
+   "Intensity": 160,
+   "Size": 164,
+   "Threshold": 168
+  },
+  "BlurEffect": {
+   "Enabled": 152,
+   "Size": 160
+  },
+  "BodyAngularVelocity": {
+   "AngularVelocity": 624,
+   "MaxTorque": 636,
+   "P": 648
+  },
+  "BodyColors": {
+   "HeadColor": 168,
+   "LeftArmColor3": 188,
+   "RightLegColor3": 236
+  },
+  "BodyForce": {
+   "Force": 616
+  },
+  "BodyGyro": {
+   "D": 684,
+   "P": 688
+  },
+  "BodyPartDescription": {
+   "AssetId": 200
+  },
+  "BodyPosition": {
+   "D": 648,
+   "MaxForce": 624,
+   "P": 652,
+   "Position": 636
+  },
+  "BodyThrust": {
+   "Force": 616,
+   "Location": 628
+  },
+  "BodyVelocity": {
+   "MaxForce": 624,
+   "P": 648,
+   "Velocity": 636
+  },
+  "Bone": {
+   "Transform": 360
+  },
+  "BoolValue": {
+   "Value": 160
+  },
+  "BoxHandleAdornment": {
+   "DoubleSided": 416,
+   "Size": 400
+  },
+  "BrickColorValue": {
+   "Value": 160
+  },
+  "BubbleChatConfiguration": {
+   "BackgroundColor3": 216,
+   "BubbleDuration": 252,
+   "BubblesSpacing": 256,
+   "Enabled": 276,
+   "LocalPlayerStudsOffset": 228,
+   "MaxBubbles": 260,
+   "MaxDistance": 264,
+   "MinimizeDistance": 268,
+   "TailVisible": 277,
+   "TextSize": 208,
+   "VerticalStudsOffset": 272
+  },
+  "BubbleChatMessageProperties": {
+   "TailVisible": 296,
+   "TextSize": 264
+  },
+  "ByteCode": {
+   "Pointer": 24,
+   "Size": 40
+  },
+  "CachedItem": {
+   "FileMeshData": 40
+  },
+  "Camera": {
+   "CameraSubject": 176,
+   "CameraType": 288,
+   "FieldOfView": 296,
+   "HeadLocked": 332,
+   "HeadScale": 304,
+   "ImagePlaneDepth": 724,
+   "NearPlaneZ": 312,
+   "OrthographicSize": 320,
+   "Position": 228,
+   "Rotation": 192,
+   "VRTiltAndRollEnabled": 333,
+   "ViewStretch": 328,
+   "Viewport": 644,
+   "ViewportSize": 708,
+   "focus": 240
+  },
+  "CanvasGroup": {
+   "GroupTransparency": 1644,
+   "ResolutionScale": 1648
+  },
+  "CapturesViewConfiguration": {
+   "Open": 160
+  },
+  "ChannelSelectorSoundEffect": {
+   "Channel": 232
+  },
+  "ChannelTabsConfiguration": {
+   "BackgroundColor3": 192,
+   "BackgroundTransparency": 160,
+   "Enabled": 268,
+   "HoverBackgroundColor3": 204,
+   "SelectedTabTextColor3": 216,
+   "TextColor3": 228,
+   "TextSize": 176
+  },
+  "CharacterMesh": {
+   "BaseTextureId": 176,
+   "BodyPart": 304,
+   "MeshId": 224,
+   "OverlayTextureId": 272
+  },
+  "ChatInputBarConfiguration": {
+   "AbsolutePosition": 272,
+   "AutocompleteEnabled": 292,
+   "Enabled": 293,
+   "IsFocused": 294,
+   "TextSize": 208,
+   "TextStrokeTransparency": 216
+  },
+  "ChatWindowConfiguration": {
+   "BackgroundColor3": 192,
+   "BackgroundTransparency": 160,
+   "Enabled": 264,
+   "HeightScale": 244,
+   "TextColor3": 204,
+   "TextSize": 176,
+   "TextStrokeColor3": 216,
+   "WidthScale": 260
+  },
+  "ChatWindowMessageProperties": {
+   "TextColor3": 280
+  },
+  "ChorusSoundEffect": {
+   "Depth": 224,
+   "Mix": 228,
+   "Rate": 232
+  },
+  "ClickDetector": {
+   "MaxActivationDistance": 208,
+   "MouseIcon": 176
+  },
+  "ClimbController": {
+   "AccelerationTime": 200,
+   "BalanceMaxTorque": 204,
+   "BalanceSpeed": 208
+  },
+  "Clothing": {
+   "Color3": 264,
+   "Template": 232
+  },
+  "CloudClientService": {
+   "IsCloudClient": 184,
+   "RobloxRealityFilterEnabled": 186,
+   "SessionTimeLimit": 176
+  },
+  "Clouds": {
+   "Cover": 164,
+   "Density": 168
+  },
+  "Color3Value": {
+   "Value": 160
+  },
+  "ColorCorrectionEffect": {
+   "Brightness": 220,
+   "ColorLutIntensity": 224,
+   "Contrast": 228,
+   "Enabled": 152,
+   "Saturation": 232,
+   "TintColor": 208
+  },
+  "ColorGradingEffect": {
+   "Enabled": 152,
+   "TonemapperPreset": 160
+  },
+  "CompressorSoundEffect": {
+   "Attack": 240,
+   "GainMakeup": 244,
+   "Ratio": 248,
+   "Release": 252,
+   "Threshold": 256
+  },
+  "ConeHandleAdornment": {
+   "DoubleSided": 412,
+   "Height": 400,
+   "Hollow": 413,
+   "Radius": 404
+  },
+  "ControllerBase": {
+   "Active": 164,
+   "BalanceRigidityEnabled": 165,
+   "MoveSpeedFactor": 160
+  },
+  "ControllerManager": {
+   "BaseMoveSpeed": 260,
+   "BaseTurnSpeed": 264,
+   "MovingDirection": 236,
+   "UpDirection": 248
+  },
+  "ControllerPartSensor": {
+   "LadderSearchHeight": 652,
+   "LadderSearchOffset": 656,
+   "SearchDistance": 660
+  },
+  "CustomEvent": {
+   "PersistedCurrentValue": 152
+  },
+  "CylinderHandleAdornment": {
+   "Angle": 400,
+   "Height": 404,
+   "InnerRadius": 408,
+   "Radius": 412
+  },
+  "CylindricalConstraint": {
+   "AngularLimitsEnabled": 488,
+   "AngularResponsiveness": 444,
+   "AngularRestitution": 448,
+   "AngularVelocity": 456,
+   "InclinationAngle": 460,
+   "LowerAngle": 464,
+   "MotorMaxAngularAcceleration": 468,
+   "MotorMaxTorque": 472,
+   "RotationAxisVisible": 489,
+   "ServoMaxTorque": 476,
+   "SoftlockAngularServoUponReachingTarget": 490,
+   "TargetAngle": 480,
+   "UpperAngle": 484
+  },
+  "DataModel": {
+   "CreatorId": 400,
+   "ForceR15": 448,
+   "GameId": 408,
+   "GameLoaded": 1464,
+   "JobId": 264,
+   "PlaceId": 416,
+   "PlaceVersion": 444,
+   "PrimitiveCount": 421,
+   "ScriptContext": 1088,
+   "ServerIP": 1440,
+   "ToRenderView1": 472,
+   "ToRenderView2": 8,
+   "ToRenderView3": 40,
+   "Workspace": 360
+  },
+  "DataModelMesh": {
+   "Offset": 160,
+   "Scale": 172,
+   "VertexColor": 184
+  },
+  "DataStoreGetOptions": {
+   "UseCache": 152
+  },
+  "DataStoreInfo": {
+   "CreatedTime": 184,
+   "UpdatedTime": 192
+  },
+  "DataStoreKeyInfo": {
+   "CreatedTime": 184,
+   "UpdatedTime": 192
+  },
+  "DataStoreObjectVersionInfo": {
+   "CreatedTime": 184,
+   "IsDeleted": 192
+  },
+  "DataStoreOptions": {
+   "AllScopes": 152
+  },
+  "DataStoreService": {
+   "AutomaticRetry": 176
+  },
+  "Debris": {
+   "MaxItems": 176
+  },
+  "DebuggerBreakpoint": {
+   "ContinueExecution": 164,
+   "IsEnabled": 165,
+   "Line": 160
+  },
+  "DebuggerManager": {
+   "DebuggingEnabled": 168
+  },
+  "Decal": {
+   "AutoLocalize": 640,
+   "Color3": 568,
+   "EmissiveMaskContent": 200,
+   "EmissiveTint": 580,
+   "LocalTransparencyModifier": 612,
+   "MetalnessMapContent": 296,
+   "NormalMapContent": 344,
+   "Rotation": 620,
+   "RoughnessMapContent": 392,
+   "Shiny": 624,
+   "Specular": 628,
+   "TextureContent": 440,
+   "TexturePackContent": 488,
+   "Transparency": 632,
+   "UVOffset": 592,
+   "UVScale": 600,
+   "ZIndex": 636
+  },
+  "DeferredAssetManagerService": {
+   "JoiningPlaceId": 176,
+   "JoiningUniverseId": 184,
+   "PregameLoadingScreenOnly": 192
+  },
+  "DepthOfFieldEffect": {
+   "Enabled": 152,
+   "FarIntensity": 160,
+   "FocusDistance": 164,
+   "InFocusRadius": 168,
+   "NearIntensity": 172
+  },
+  "Dialog": {
+   "ConversationDistance": 232,
+   "GoodbyeChoiceActive": 248,
+   "InUse": 249,
+   "TriggerDistance": 244,
+   "TriggerOffset": 216
+  },
+  "DistortionSoundEffect": {
+   "Level": 224
+  },
+  "DockWidgetPluginGui": {
+   "HostWidgetWasRestored": 1592
+  },
+  "DoubleConstrainedValue": {
+   "MaxValue": 160
+  },
+  "DragDetector": {
+   "ActivatedCursorIcon": 392,
+   "Axis": 552,
+   "CursorIcon": 176,
+   "Enabled": 665,
+   "MaxActivationDistance": 208,
+   "MaxDragAngle": 624,
+   "MaxDragTranslation": 564,
+   "MaxForce": 628,
+   "MaxTorque": 632,
+   "MinDragAngle": 636,
+   "MinDragTranslation": 576,
+   "PhysicalDragHitPoint": 588,
+   "PhysicalDragIsInVR": 666,
+   "PhysicalDragTargetFrame": 504,
+   "ReferenceInstance": 440,
+   "Responsiveness": 648,
+   "RunLocally": 667,
+   "SecondaryAxis": 600
+  },
+  "EchoSoundEffect": {
+   "Delay": 224,
+   "DryLevel": 228,
+   "Feedback": 232
+  },
+  "EqualizerSoundEffect": {
+   "HighGain": 224,
+   "LowGain": 228,
+   "MidGain": 232
+  },
+  "ExperienceInviteOptions": {
+   "InviteUser": 248
+  },
+  "ExperienceStateCaptureService": {
+   "HiddenSelectionEnabled": 172,
+   "IsInBackground": 173,
+   "IsInCaptureMode": 174
+  },
+  "ExperienceStateRecordingService": {
+   "IsServerDataModelRecorderActive": 184
+  },
+  "Explosion": {
+   "BlastPressure": 228,
+   "BlastRadius": 232,
+   "LocalTransparencyModifier": 244,
+   "TimeScale": 248,
+   "Visible": 252
+  },
+  "FaceControls": {
+   "ChinRaiser": 200,
+   "ChinRaiserUpperLip": 204,
+   "Corrugator": 208,
+   "EyesLookDown": 212,
+   "EyesLookLeft": 216,
+   "EyesLookRight": 220,
+   "EyesLookUp": 224,
+   "FlatPucker": 228,
+   "Funneler": 232,
+   "InternalOverrideFACSData": 160,
+   "JawDrop": 236,
+   "JawLeft": 240,
+   "JawRight": 244,
+   "LeftBrowLowerer": 248,
+   "LeftCheekPuff": 252,
+   "LeftCheekRaiser": 256,
+   "LeftDimpler": 260,
+   "LeftEyeClosed": 264,
+   "LeftEyeUpperLidRaiser": 268,
+   "LeftInnerBrowRaiser": 272,
+   "LeftLipCornerDown": 276,
+   "LeftLipCornerPuller": 280,
+   "LeftLipStretcher": 284,
+   "LeftLowerLipDepressor": 288,
+   "LeftNoseWrinkler": 292,
+   "LeftOuterBrowRaiser": 296,
+   "LeftUpperLipRaiser": 300,
+   "LipPresser": 304,
+   "LipsTogether": 308,
+   "LowerLipSuck": 312,
+   "MouthLeft": 316,
+   "MouthRight": 320,
+   "Pucker": 324,
+   "RightBrowLowerer": 328,
+   "RightCheekPuff": 332,
+   "RightCheekRaiser": 336,
+   "RightDimpler": 340,
+   "RightEyeClosed": 344,
+   "RightEyeUpperLidRaiser": 348,
+   "RightInnerBrowRaiser": 352,
+   "RightLipCornerDown": 356,
+   "RightLipCornerPuller": 360,
+   "RightLipStretcher": 364,
+   "RightLowerLipDepressor": 368,
+   "RightNoseWrinkler": 372,
+   "RightOuterBrowRaiser": 376,
+   "RightUpperLipRaiser": 380,
+   "TongueDown": 384,
+   "TongueOut": 388,
+   "TongueUp": 392,
+   "UpperLipSuck": 396
+  },
+  "FakeDataModel": {
+   "Pointer": 150359824,
+   "RealDataModel": 504
+  },
+  "FeatureMatchingTable": {
+   "Data": 192
+  },
+  "FeatureSearchParams": {
+   "AnchorCostScale": 104,
+   "AnchorIgnoresTagFilters": 128,
+   "AnchorRow": 108,
+   "MaxDistance": 112,
+   "MaxResults": 116,
+   "NormalizationKey": 88,
+   "ReturnChannelCosts": 129,
+   "SelectionSeed": 96,
+   "SelectionTemperature": 124
+  },
+  "FileMeshData": {
+   "AABBMax": 396,
+   "AABBMin": 384,
+   "Faces": 48,
+   "FacesEnd": 56,
+   "Vertices": 0,
+   "VerticesEnd": 8
+  },
+  "Fire": {
+   "Color": 160,
+   "Enabled": 200,
+   "Heat": 192,
+   "LocalTransparencyModifier": 184,
+   "SecondaryColor": 172,
+   "Size": 196,
+   "TimeScale": 188
+  },
+  "FlangeSoundEffect": {
+   "Depth": 224,
+   "Mix": 228,
+   "Rate": 232
+  },
+  "FloorWire": {
+   "CycleOffset": 304,
+   "StudsBetweenTextures": 308,
+   "TextureSize": 296,
+   "Velocity": 312,
+   "WireRadius": 316
+  },
+  "FollowRotationBoneBehavior": {
+   "Weight": 176
+  },
+  "FollowTwistBoneBehavior": {
+   "Weight": 216
+  },
+  "ForceField": {
+   "Visible": 160
+  },
+  "FriendsCallingInstance": {
+   "InitiatorUserId": 216,
+   "Volume": 232
+  },
+  "FriendsCallingParticipant": {
+   "IsLocalMuted": 176,
+   "IsSpeaking": 177,
+   "UserId": 152
+  },
+  "FunctionalTest": {
+   "AllowSleep": 192,
+   "HasMigratedSettingsToTestService": 193
+  },
+  "GamepadService": {
+   "GamepadCursorEnabled": 176
+  },
+  "GetTextBoundsParams": {
+   "Font": 192,
+   "RichText": 208,
+   "Text": 160,
+   "Width": 204
+  },
+  "Glue": {
+   "F0": 368,
+   "F1": 380
+  },
+  "GroundController": {
+   "AccelerationLean": 200,
+   "AccelerationTime": 204,
+   "BalanceMaxTorque": 208,
+   "DecelerationTime": 216,
+   "Friction": 220,
+   "FrictionWeight": 224,
+   "GroundOffset": 228,
+   "StandForce": 232,
+   "StandSpeed": 236,
+   "TurnSpeedFactor": 240
+  },
+  "GuiBase2D": {
+   "AbsolutePosition": 244,
+   "AbsoluteRotation": 208,
+   "AbsoluteSize": 252,
+   "IsNotOccluded": 285,
+   "ReplicatedInsertionOrder": 260,
+   "SelectionGroup": 286,
+   "TotalGroupScale": 280
+  },
+  "GuiBase3d": {
+   "Color3": 192,
+   "Visible": 208
+  },
+  "GuiButton": {
+   "AutoButtonColor": 1708,
+   "Modal": 1709,
+   "MouseButton1ClickConnectionCount": 1680,
+   "MouseButton1DownConnectionCount": 1684,
+   "MouseButton2ClickConnectionCount": 1692,
+   "MouseButton2DownConnectionCount": 1696,
+   "Selected": 1710
+  },
+  "GuiObject": {
+   "Active": 832,
+   "BackgroundColor3": 728,
+   "BackgroundTransparency": 740,
+   "BorderColor3": 740,
+   "BorderSizePixel": 772,
+   "ClipsDescendants": 833,
+   "DragBeginConnectionCount": 776,
+   "DragStoppedConnectionCount": 780,
+   "Draggable": 834,
+   "Image": 1648,
+   "Interactable": 835,
+   "LayoutOrder": 788,
+   "MouseEnterConnectionCount": 792,
+   "MouseLeaveConnectionCount": 796,
+   "MouseMovedConnectionCount": 800,
+   "MouseWheelBackwardConnectionCount": 804,
+   "MouseWheelForwardConnectionCount": 808,
+   "Position": 680,
+   "RichText": 1992,
+   "Rotation": 208,
+   "ScreenGui_Enabled": 0,
+   "Selectable": 836,
+   "Size": 712,
+   "Text": 2608,
+   "TextColor3": 2784,
+   "Visible": 1837,
+   "ZIndex": 828
+  },
+  "GuiService": {
+   "CoreUISafeAreaInsetBottomRight": 256,
+   "CoreUISafeAreaInsetTopLeft": 264,
+   "FullscreenViewport": 208,
+   "GuiNavigationEnabled": 308,
+   "HardwareSafeAreaInsetBottomRight": 272,
+   "HardwareSafeAreaInsetTopLeft": 280,
+   "MenuIsOpen": 309,
+   "ScreenContextRawScreenScale": 300,
+   "ScreenContextTopbarInset": 224,
+   "TouchControlsEnabled": 310,
+   "ViewportSizeInMM": 288
+  },
+  "HandleAdornment": {
+   "AlwaysOnTop": 324,
+   "CFrame": 256,
+   "ZIndex": 320
+  },
+  "Handles": {
+   "MouseButton1DownConnectionCount": 268,
+   "MouseButton1UpConnectionCount": 272,
+   "MouseDragConnectionCount": 276,
+   "MouseEnterConnectionCount": 280,
+   "MouseLeaveConnectionCount": 284
+  },
+  "HapticEffect": {
+   "Position": 192,
+   "Radius": 204
+  },
+  "HiddenSurfaceRemovalAsset": {
+   "HSRMeshIdData": 184
+  },
+  "Highlight": {
+   "FillTransparency": 204,
+   "OutlineTransparency": 212
+  },
+  "HingeConstraint": {
+   "AngularResponsiveness": 348,
+   "AngularSpeed": 352,
+   "LimitsEnabled": 392,
+   "LowerAngle": 360,
+   "MotorMaxAcceleration": 364,
+   "MotorMaxTorque": 368,
+   "Radius": 372,
+   "Restitution": 376,
+   "ServoMaxTorque": 380,
+   "SoftlockServoUponReachingTarget": 393,
+   "TargetAngle": 384,
+   "UpperAngle": 388
+  },
+  "HopperBin": {
+   "Active": 1116
+  },
+  "HttpService": {
+   "HttpEnabled": 168
+  },
+  "Humanoid": {
+   "AutoJumpEnabled": 460,
+   "AutoRotate": 461,
+   "AutomaticScalingEnabled": 462,
+   "BodyPartsCollidableOnDeath": 463,
+   "BreakJointsOnDeath": 464,
+   "CameraMaxDistance": 356,
+   "CameraMinDistance": 360,
+   "CameraOffset": 272,
+   "DisplayDistanceType": 372,
+   "DisplayName": 160,
+   "EvaluateStateMachine": 465,
+   "FinishedState": 466,
+   "FloorMaterial": 376,
+   "Health": 388,
+   "HealthDisplayDistance": 380,
+   "HealthDisplayType": 384,
+   "Health_XML": 388,
+   "HipHeight": 392,
+   "HumanoidRootPart": 1120,
+   "HumanoidState": 2216,
+   "HumanoidStateID": 32,
+   "InternalAnimationHipHeight": 396,
+   "InternalAvatarRulesRootPartSize": 284,
+   "InternalAvatarRulesRootPartSizeScalesWithBody": 467,
+   "InternalBodyScale": 296,
+   "InternalHeadScale": 400,
+   "InternalOriginalHipHeight": 404,
+   "IsWalking": 2622,
+   "Jump": 468,
+   "JumpHeight": 408,
+   "JumpPower": 412,
+   "MaxHealth": 416,
+   "MaxSlopeAngle": 420,
+   "MoveDirection": 308,
+   "MoveToPart": 256,
+   "MoveToPoint": 344,
+   "NameDisplayDistance": 424,
+   "NameOcclusion": 428,
+   "PlatformStand": 469,
+   "PlatformStatePointer": 0,
+   "RequiresNeck": 470,
+   "RigType": 440,
+   "SeatPart": 240,
+   "Sit": 470,
+   "Strafe": 472,
+   "TargetPoint": 320,
+   "UseJumpPower": 473,
+   "WalkDirection": 332,
+   "WalkSpeed": 456,
+   "WalkTimer": 0,
+   "WalkToPoint": 344,
+   "Walkspeed": 456,
+   "WalkspeedCheck": 924
+  },
+  "HumanoidDescription": {
+   "BodyTypeScale": 288,
+   "ClimbAnimation": 192,
+   "DepthScale": 292,
+   "Face": 200,
+   "FallAnimation": 208,
+   "GraphicTShirt": 216,
+   "HeadScale": 296,
+   "HeightScale": 300,
+   "IdleAnimation": 224,
+   "JumpAnimation": 232,
+   "MoodAnimation": 240,
+   "NumberEmotesLoaded": 304,
+   "Pants": 248,
+   "ProportionScale": 308,
+   "ResetIncludesBodyParts": 316,
+   "RunAnimation": 256,
+   "Shirt": 264,
+   "StaticFacialAnimation": 317,
+   "SwimAnimation": 272,
+   "UseAvatarSettings": 318,
+   "WalkAnimation": 280,
+   "WidthScale": 312
+  },
+  "HumanoidRigDescription": {
+   "ChestRangeMax": 1640,
+   "ChestRangeMin": 1652,
+   "ChestSize": 2168,
+   "ChestTposeAdjustment": 536,
+   "HeadBaseRangeMax": 1664,
+   "HeadBaseRangeMin": 1676,
+   "HeadBaseSize": 2172,
+   "HeadBaseTposeAdjustment": 584,
+   "LeftAnkleRangeMax": 1688,
+   "LeftAnkleRangeMin": 1700,
+   "LeftAnkleSize": 2176,
+   "LeftAnkleTposeAdjustment": 632,
+   "LeftClavicleRangeMax": 1712,
+   "LeftClavicleRangeMin": 1724,
+   "LeftClavicleSize": 2180,
+   "LeftClavicleTposeAdjustment": 680,
+   "LeftElbowRangeMax": 1736,
+   "LeftElbowRangeMin": 1748,
+   "LeftElbowSize": 2184,
+   "LeftElbowTposeAdjustment": 728,
+   "LeftHipRangeMax": 1760,
+   "LeftHipRangeMin": 1772,
+   "LeftHipSize": 2188,
+   "LeftHipTposeAdjustment": 776,
+   "LeftKneeRangeMax": 1784,
+   "LeftKneeRangeMin": 1796,
+   "LeftKneeSize": 2192,
+   "LeftKneeTposeAdjustment": 824,
+   "LeftShoulderRangeMax": 1808,
+   "LeftShoulderRangeMin": 1820,
+   "LeftShoulderSize": 2196,
+   "LeftShoulderTposeAdjustment": 872,
+   "LeftToeBaseRangeMax": 1832,
+   "LeftToeBaseRangeMin": 1844,
+   "LeftToeBaseSize": 2200,
+   "LeftToeBaseTposeAdjustment": 920,
+   "LeftWristRangeMax": 1856,
+   "LeftWristRangeMin": 1868,
+   "LeftWristSize": 2204,
+   "LeftWristTposeAdjustment": 968,
+   "NeckRangeMax": 1880,
+   "NeckRangeMin": 1892,
+   "NeckSize": 2208,
+   "NeckTposeAdjustment": 1016,
+   "OriginOffset": 1064,
+   "RightAnkleRangeMax": 1904,
+   "RightAnkleRangeMin": 1916,
+   "RightAnkleSize": 2212,
+   "RightAnkleTposeAdjustment": 1112,
+   "RightClavicleRangeMax": 1928,
+   "RightClavicleRangeMin": 1940,
+   "RightClavicleSize": 2216,
+   "RightClavicleTposeAdjustment": 1160,
+   "RightElbowRangeMax": 1952,
+   "RightElbowRangeMin": 1964,
+   "RightElbowSize": 2220,
+   "RightElbowTposeAdjustment": 1208,
+   "RightHipRangeMax": 1976,
+   "RightHipRangeMin": 1988,
+   "RightHipSize": 2224,
+   "RightHipTposeAdjustment": 1256,
+   "RightKneeRangeMax": 2000,
+   "RightKneeRangeMin": 2012,
+   "RightKneeSize": 2228,
+   "RightKneeTposeAdjustment": 1304,
+   "RightShoulderRangeMax": 2024,
+   "RightShoulderRangeMin": 2036,
+   "RightShoulderSize": 2232,
+   "RightShoulderTposeAdjustment": 1352,
+   "RightToeBaseRangeMax": 2048,
+   "RightToeBaseRangeMin": 2060,
+   "RightToeBaseSize": 2236,
+   "RightToeBaseTposeAdjustment": 1400,
+   "RightWristRangeMax": 2072,
+   "RightWristRangeMin": 2084,
+   "RightWristSize": 2240,
+   "RightWristTposeAdjustment": 1448,
+   "RootRangeMax": 2096,
+   "RootRangeMin": 2108,
+   "RootSize": 2244,
+   "RootTposeAdjustment": 1496,
+   "SpineRangeMax": 2120,
+   "SpineRangeMin": 2132,
+   "SpineSize": 2248,
+   "SpineTposeAdjustment": 1544,
+   "WaistRangeMax": 2144,
+   "WaistRangeMin": 2156,
+   "WaistSize": 2252,
+   "WaistTposeAdjustment": 1592
+  },
+  "IKControl": {
+   "Enabled": 336,
+   "EndEffectorOffset": 224,
+   "Offset": 272,
+   "Priority": 320,
+   "SmoothTime": 324,
+   "Weight": 332
+  },
+  "ImageButton": {
+   "ContentImageSize": 2716,
+   "Image": 2496,
+   "ImageRectOffset": 2724,
+   "ImageRectSize": 2732,
+   "SliceScale": 2752
+  },
+  "ImageHandleAdornment": {
+   "DoubleSided": 456
+  },
+  "ImageLabel": {
+   "Image": 1856,
+   "ImageRectOffset": 1988,
+   "ImageRectSize": 1996,
+   "ImageTransparency": 2004,
+   "SliceCenter": 1936,
+   "SliceScale": 2016,
+   "TileSize": 1952
+  },
+  "IncrementalPatchBuilder": {
+   "AddPathsToBundle": 176,
+   "ZstdCompression": 180
+  },
+  "InputAction": {
+   "Enabled": 244
+  },
+  "InputActionLabel": {
+   "TextSize": 1772
+  },
+  "InputBinding": {
+   "ClampMagnitudeToOne": 360,
+   "Deadzone": 284,
+   "PointerIndex": 320,
+   "PressedThreshold": 324,
+   "ReleasedThresholdStorage": 332,
+   "ResponseCurve": 336,
+   "Scale": 344,
+   "Vector2Scale": 292,
+   "Vector3Scale": 272
+  },
+  "InputContext": {
+   "Enabled": 164,
+   "Priority": 160,
+   "Sink": 165
+  },
+  "InputObject": {
+   "Delta": 160
+  },
+  "InsertService": {
+   "AllowInsertFreeModels": 168
+  },
+  "Instance": {
+   "ChildrenEnd": 8,
+   "ChildrenLayout": 1,
+   "ChildrenStart": 112,
+   "ClassBase": 440,
+   "ClassDescriptor": 24,
+   "ClassName": 8,
+   "Name": 0,
+   "NameContainer": 104,
+   "Parent": 96,
+   "This": 8
+  },
+  "IntConstrainedValue": {
+   "MaxValue": 160,
+   "MinValue": 168,
+   "value": 176
+  },
+  "IntValue": {
+   "Value": 160
+  },
+  "InternalSyncItem": {
+   "AutoSync": 200,
+   "Enabled": 201
+  },
+  "JointInstance": {
+   "Enabled": 160,
+   "Part0": 256,
+   "Part1": 272
+  },
+  "Keyframe": {
+   "Time": 160
+  },
+  "KeyframeSequence": {
+   "AuthoredHipHeight": 200
+  },
+  "LRUHolder": {
+   "MemEnforcedLRUCache": 32
+  },
+  "LRUNode": {
+   "AssetID": 16,
+   "CachedItem": 56,
+   "Next": 0
+  },
+  "LayerCollector": {
+   "Enabled": 608,
+   "TabKeyboardNavigation": 610
+  },
+  "Light": {
+   "Color": 168,
+   "Enabled": 184,
+   "Shadows": 185
+  },
+  "Lighting": {
+   "Ambient": 184,
+   "Brightness": 256,
+   "ClockTime": 176,
+   "ColorShift_Bottom": 196,
+   "ColorShift_Top": 208,
+   "EnvironmentDiffuseScale": 260,
+   "EnvironmentSpecularScale": 264,
+   "ExposureCompensation": 268,
+   "FogColor": 220,
+   "FogEnd": 276,
+   "FogStart": 280,
+   "GeographicLatitude": 284,
+   "GlobalShadows": 306,
+   "GradientBottom": 384,
+   "GradientTop": 320,
+   "LightColor": 332,
+   "LightDirection": 344,
+   "MoonPosition": 372,
+   "OutdoorAmbient": 232,
+   "Outlines": 305,
+   "PrioritizeLightingQuality": 306,
+   "ShadowColor": 244,
+   "ShadowSoftness": 296,
+   "Sky": 440,
+   "Source": 356,
+   "SunPosition": 360
+  },
+  "LineForce": {
+   "ApplyAtCenterOfMass": 352,
+   "Magnitude": 344,
+   "MaxForce": 348,
+   "ReactionForceEnabled": 354
+  },
+  "LineHandleAdornment": {
+   "Length": 400,
+   "Thickness": 404
+  },
+  "LinearVelocity": {
+   "ReactionForceEnabled": 348
+  },
+  "LocalScript": {
+   "ByteCode": 0,
+   "GUID": 184,
+   "Hash": 392
+  },
+  "LocalizationService": {
+   "IsImageCaptureEnabled": 288,
+   "LocaleManifest": 184,
+   "ShouldUseCloudTable": 289,
+   "ShouldUseImageLocalizationTable": 290
+  },
+  "LocalizationTable": {
+   "IsExemptFromUGCAnalytics": 208,
+   "SourceLocaleId": 160
+  },
+  "LuaSourceContainer": {
+   "CachedRemoteSource": 160,
+   "CachedRemoteSourceLoadState": 216,
+   "ScriptGuid": 184
+  },
+  "MakeupDescription": {
+   "AssetId": 168,
+   "Order": 180
+  },
+  "MaterialColors": {
+   "Asphalt": 48,
+   "Basalt": 39,
+   "Brick": 15,
+   "Cobblestone": 51,
+   "Concrete": 12,
+   "CrackedLava": 45,
+   "Glacier": 27,
+   "Grass": 6,
+   "Ground": 42,
+   "Ice": 54,
+   "LeafyGrass": 57,
+   "Limestone": 63,
+   "Mud": 36,
+   "Pavement": 66,
+   "Rock": 24,
+   "Salt": 60,
+   "Sand": 18,
+   "Sandstone": 33,
+   "Slate": 9,
+   "Snow": 30,
+   "WoodPlanks": 21
+  },
+  "MaterialVariant": {
+   "ColorMapContent": 160,
+   "EmissiveMaskContent": 208,
+   "MetalnessMapContent": 256,
+   "NormalMapContent": 304,
+   "RoughnessMapContent": 352
+  },
+  "MemEnforcedLRUCache": {
+   "Head": 8
+  },
+  "MeshContentProvider": {
+   "LRUHolder": 192
+  },
+  "MeshPart": {
+   "HasSkinnedMesh": 894,
+   "JointOffset": 872,
+   "MeshId": 784,
+   "MeshSize": 520,
+   "Texture": 832,
+   "TextureContent": 816,
+   "VertexCount": 888
+  },
+  "Message": {
+   "Text": 160
+  },
+  "Misc": {
+   "Adornee": 216,
+   "AnimationId": 168,
+   "StringLength": 16,
+   "Value": 160
+  },
+  "Model": {
+   "ModelMeshData": 208,
+   "ModelMeshSize": 288,
+   "PrimaryPart": 584,
+   "Scale": 308,
+   "ScaleFactor": 308,
+   "SlimHash": 216,
+   "SlimNormalizationData": 224,
+   "WorldPivotData": 232
+  },
+  "ModuleScript": {
+   "ByteCode": 0,
+   "GUID": 184,
+   "Hash": 0,
+   "IsCoreScript": 0,
+   "LinkedSource": 240,
+   "Source": 280
+  },
+  "Motor6D": {
+   "EnableSkinning": 408
+  },
+  "MouseService": {
+   "InputObject": 232,
+   "InputObject2": 248,
+   "MousePosition": 188,
+   "SensitivityPointer": 0
+  },
+  "NoCollisionConstraint": {
+   "Enabled": 192
+  },
+  "Noise": {
+   "Seed": 156
+  },
+  "NotificationService": {
+   "IsConnected": 200
+  },
+  "NumberPose": {
+   "Value": 184
+  },
+  "NumberValue": {
+   "Value": 160
+  },
+  "PackageLink": {
+   "AutoUpdate": 292,
+   "CanAutoUpdate": 293,
+   "HasNewVersion": 294,
+   "ModifiedState": 288,
+   "PackageContentSerialize": 160,
+   "PackageGuid": 272
+  },
+  "Packages": {
+   "IsDehydrated": 176,
+   "ShellPackagesCount": 168,
+   "SkippedInstancesCount": 172
+  },
+  "Pages": {
+   "IsFinished": 152
+  },
+  "ParabolaAdornment": {
+   "A": 232,
+   "B": 236,
+   "C": 240,
+   "Range": 244,
+   "Thickness": 248
+  },
+  "PartOperation": {
+   "ChildData": 816,
+   "ChildData2": 912,
+   "DCDPropertyData": 848,
+   "MeshData": 872,
+   "MeshData2": 928,
+   "OffCentered": 956,
+   "SmoothingAngle": 948,
+   "UsePartColor": 957
+  },
+  "PartOperationAsset": {
+   "MeshData": 184
+  },
+  "ParticleEmitter": {
+   "Acceleration": 1256,
+   "Brightness": 1348,
+   "Drag": 1352,
+   "Lifetime": 1292,
+   "LightEmission": 1376,
+   "LightInfluence": 1380,
+   "Rate": 1392,
+   "RotSpeed": 1300,
+   "Rotation": 1308,
+   "Speed": 1316,
+   "SpreadAngle": 1324,
+   "Texture": 1176,
+   "TimeScale": 1412,
+   "VelocityInheritance": 1416,
+   "ZOffset": 1420
+  },
+  "ParticleEmitter2D": {
+   "Acceleration": 1288,
+   "Blend": 1384,
+   "Brightness": 1388,
+   "DetailEnabled": 1440,
+   "DetailRotSpeed": 1296,
+   "DetailRotation": 1304,
+   "Drag": 1392,
+   "EmissionAngle": 1396,
+   "EmissionOffset": 1312,
+   "EmissionSpread": 1320,
+   "Enabled": 1441,
+   "FlipbookBlendFrames": 1442,
+   "FlipbookFramerate": 1328,
+   "FlipbookSizeX": 1412,
+   "FlipbookSizeY": 1416,
+   "FlipbookStartRandom": 1443,
+   "Lifetime": 1336,
+   "LightInfluence": 1420,
+   "LockedToParent": 1444,
+   "Rate": 1424,
+   "RotSpeed": 1344,
+   "Rotation": 1352,
+   "Speed": 1360,
+   "SpreadAngle": 1428,
+   "TimeScale": 1432,
+   "WarpEnabled": 1445,
+   "WarpRotSpeed": 1368,
+   "WarpRotation": 1376,
+   "ZIndex": 1436
+  },
+  "Path2D": {
+   "SelectedControlPoint": 212,
+   "Transparency": 220
+  },
+  "PathfindingLink": {
+   "IsBidirectional": 224,
+   "Label": 160
+  },
+  "PathfindingModifier": {
+   "Label": 160,
+   "PassThrough": 192
+  },
+  "PhysicsActivitySensor": {
+   "Active": 592,
+   "Position": 568,
+   "Size": 580
+  },
+  "PitchShiftSoundEffect": {
+   "Octave": 224
+  },
+  "Player": {
+   "AccountAge": 900,
+   "AppearanceDidLoad": 1000,
+   "AutoJumpEnabled": 1001,
+   "BanningEnabled": 308,
+   "CameraFieldOfView": 908,
+   "CameraFrustumRequested": 1002,
+   "CameraMaxZoomDistance": 912,
+   "CameraMinZoomDistance": 916,
+   "CameraMode": 920,
+   "CameraViewportSize": 892,
+   "CanLoadCharacterAppearance": 1003,
+   "CharacterAppearanceId": 808,
+   "CharacterAutoLoads": 309,
+   "ChararacterRegionId": 880,
+   "CloudEditCameraCoordinateFrame": 832,
+   "CloudEditPlayerActive": 1004,
+   "DataComplexityLimit": 928,
+   "DataReady": 1005,
+   "DevEnableMouseLock": 1006,
+   "DisplayName": 288,
+   "FollowUserId": 816,
+   "GameplayPaused": 1007,
+   "HasRobloxSubscription": 1008,
+   "HasVerifiedBadge": 1009,
+   "HealthDisplayDistance": 960,
+   "InputLatency": 964,
+   "InternalCharacterAppearanceLoaded": 1010,
+   "InternalSpawnEffectPlayed": 1011,
+   "LocalPlayer": 280,
+   "LocaleId": 0,
+   "MaxPlayers": 296,
+   "MaxZoomDistance": 912,
+   "MaximumSimulationRadius": 968,
+   "MinZoomDistance": 916,
+   "ModelInstance": 704,
+   "Mouse": 4912,
+   "NameDisplayDistance": 976,
+   "NeedRegionalFallback": 1012,
+   "Neutral": 1013,
+   "PreferredPlayers": 300,
+   "RawJoinData": 416,
+   "RespawnTime": 304,
+   "SimulationRadius": 980,
+   "Team": 768,
+   "TeamColor": 984,
+   "Teleported": 1014,
+   "TeleportedIn": 1015,
+   "UseStrafingAnimations": 310,
+   "User": 160,
+   "UserId": 184,
+   "VREnabled": 1017,
+   "VoiceChatVolume": 996
+  },
+  "PlayerConfigurer": {
+   "Pointer": 0
+  },
+  "PlayerEmulatorService": {
+   "TextElongationFactor": 272
+  },
+  "PlayerListConfiguration": {
+   "Open": 160
+  },
+  "PlayerMouse": {
+   "Icon": 176,
+   "Workspace": 312
+  },
+  "PluginToolbarButton": {
+   "ClickableWhenViewportHidden": 272,
+   "Enabled": 273
+  },
+  "PointLight": {
+   "Range": 192
+  },
+  "Pose": {
+   "CFrame": 184
+  },
+  "PoseBase": {
+   "Weight": 168
+  },
+  "PostEffect": {
+   "Enabled": 152
+  },
+  "Primitive": {
+   "AssemblyAngularVelocity": 236,
+   "AssemblyLinearVelocity": 224,
+   "Flags": 446,
+   "Material": 598,
+   "Owner": 544,
+   "Position": 212,
+   "Rotation": 176,
+   "Size": 452,
+   "Validate": 6
+  },
+  "PrimitiveFlags": {
+   "Anchored": 2,
+   "CanCollide": 8,
+   "CanQuery": 32,
+   "CanTouch": 16
+  },
+  "ProceduralModel": {
+   "Size": 872
+  },
+  "ProximityPrompt": {
+   "ActionText": 152,
+   "Enabled": 286,
+   "GamepadKeyCode": 260,
+   "HoldDuration": 264,
+   "KeyCode": 268,
+   "MaxActivationDistance": 272,
+   "MaxIndicatorDistance": 276,
+   "ObjectText": 184,
+   "RequiresLineOfSight": 287,
+   "UIOffset": 248
+  },
+  "ProximityPromptService": {
+   "Enabled": 208,
+   "MaxIndicatorsVisible": 200,
+   "MaxPromptsVisible": 204
+  },
+  "PyramidHandleAdornment": {
+   "DoubleSided": 416,
+   "Height": 400,
+   "Sides": 408,
+   "Size": 412
+  },
+  "QWidgetPluginGui": {
+   "CloseButtonEnabled": 1592
+  },
+  "QueueMessage": {
+   "PublishedAt": 216
+  },
+  "RealtimeMedia": {
+   "AudioInputActive": 768,
+   "ForwardInput": 769,
+   "IsConnected": 770,
+   "IsConnectionWeak": 771
+  },
+  "RenderJob": {
+   "FakeDataModel": 56,
+   "RealDataModel": 496,
+   "RenderView": 480
+  },
+  "RenderView": {
+   "DeviceD3D11": 0,
+   "LightingValid": 0,
+   "SkyValid": 0,
+   "VisualEngine": 0
+  },
+  "RenderingTest": {
+   "Description": 160,
+   "PerfTest": 292,
+   "RenderingTestFrameCount": 284,
+   "ShouldSkip": 293,
+   "Ticket": 192
+  },
+  "ReverbSoundEffect": {
+   "DecayTime": 224,
+   "Density": 228,
+   "Diffusion": 232,
+   "WetLevel": 240
+  },
+  "RigidConstraint": {
+   "EnableSkinning": 336
+  },
+  "RocketPropulsion": {
+   "Active": 696,
+   "CartoonFactor": 664,
+   "MaxSpeed": 668,
+   "MaxThrust": 672,
+   "TargetRadius": 676,
+   "ThrustD": 680,
+   "ThrustP": 684,
+   "TurnD": 688,
+   "TurnP": 692
+  },
+  "RodConstraint": {
+   "Length": 344,
+   "LimitAngle0": 348,
+   "LimitAngle1": 352,
+   "LimitsEnabled": 360
+  },
+  "RolloutValidation": {
+   "AdditionalFluffOne": 464,
+   "AdditionalFluffThree": 468,
+   "AdditionalFluffTwo": 912,
+   "CreationVersion": 472,
+   "FirstBinaryString": 184,
+   "FirstSharedExpectedValue": 216,
+   "FirstSharedString": 440,
+   "GenerationStrategy": 476,
+   "SecondBinaryExpectedValue": 248,
+   "SecondBinaryString": 280,
+   "SecondSharedExpectedValue": 312,
+   "SecondSharedString": 448,
+   "ThirdBinaryExpectedValue": 344,
+   "ThirdBinaryString": 376,
+   "ThirdSharedExpectedValue": 408,
+   "ThirdSharedString": 456
+  },
+  "RopeConstraint": {
+   "Length": 344,
+   "Restitution": 348,
+   "Thickness": 352,
+   "WinchEnabled": 372,
+   "WinchResponsiveness": 360,
+   "WinchSpeed": 364,
+   "WinchTarget": 368
+  },
+  "RunService": {
+   "HeartbeatFPS": 220,
+   "HeartbeatTask": 504
+  },
+  "SafetyService": {
+   "IsCaptureModeForReport": 168
+  },
+  "ScreenGui": {
+   "DisplayOrder": 1288,
+   "IgnoresTitleBarReservation": 1301,
+   "OnTopOfCoreBlur": 1302
+  },
+  "ScreenshotHud": {
+   "CloseButtonPosition": 216,
+   "UsernameOverlayEnabled": 240,
+   "Visible": 241
+  },
+  "Script": {
+   "ByteCode": 0,
+   "GUID": 184,
+   "Hash": 392,
+   "Source": 368
+  },
+  "ScriptContext": {
+   "RequireBypass": 0,
+   "ScriptsDisabled": 176
+  },
+  "ScriptDebugger": {
+   "CurrentLine": 176
+  },
+  "ScrollingFrame": {
+   "CanvasPosition": 1852,
+   "ScrollBarImageTransparency": 1892,
+   "ScrollBarThickness": 1896,
+   "ScrollRate": 1900,
+   "ScrollVelocity": 1868,
+   "SmoothScroll": 1917
+  },
+  "Seat": {
+   "Occupant": 512
+  },
+  "Selection": {
+   "ShowActiveInstanceHighlight": 180
+  },
+  "SelectionBox": {
+   "StudioSelectionBox": 260,
+   "SurfaceColor3": 240,
+   "SurfaceTransparency": 256
+  },
+  "SelectionPointLasso": {
+   "Point": 240
+  },
+  "SelectionSphere": {
+   "SurfaceColor3": 240
+  },
+  "SelfViewConfiguration": {
+   "Open": 160
+  },
+  "ServerScriptService": {
+   "LoadStringEnabled": 176
+  },
+  "SkateboardController": {
+   "Steer": 256,
+   "Throttle": 260
+  },
+  "SkateboardPlatform": {
+   "Steer": 532,
+   "Throttle": 536
+  },
+  "Skin": {
+   "SkinColor": 168
+  },
+  "Sky": {
+   "CelestialBodiesShown": 568,
+   "MoonAngularSize": 556,
+   "MoonTextureId": 176,
+   "SkyboxBk": 224,
+   "SkyboxDn": 272,
+   "SkyboxFt": 320,
+   "SkyboxLf": 368,
+   "SkyboxOrientation": 544,
+   "SkyboxRt": 416,
+   "SkyboxUp": 464,
+   "StarCount": 560,
+   "SunAngularSize": 548,
+   "SunTextureId": 512
+  },
+  "SlidingBallConstraint": {
+   "LimitsEnabled": 392,
+   "LinearResponsiveness": 348,
+   "LowerLimit": 352,
+   "MotorMaxForce": 360,
+   "Restitution": 364,
+   "ServoMaxForce": 368,
+   "Size": 372,
+   "SoftlockServoUponReachingTarget": 393,
+   "Speed": 376,
+   "TargetPosition": 380,
+   "UpperLimit": 384,
+   "Velocity": 388
+  },
+  "SlimAnimationDataEntity": {
+   "Handle": 248,
+   "NumBones": 252,
+   "RootIndex": 256,
+   "SlimReplicationTimestampSec": 240
+  },
+  "Smoke": {
+   "Color": 160,
+   "Enabled": 192,
+   "Opacity": 180,
+   "RiseVelocity": 184,
+   "Size": 188,
+   "TimeScale": 176
+  },
+  "Sound": {
+   "AcousticSimulationEnabled": 276,
+   "IsPlaying": 280,
+   "LoopRegion": 232,
+   "Looped": 277,
+   "PlayOnRemove": 278,
+   "PlaybackRegion": 240,
+   "PlaybackRegionsEnabled": 279,
+   "PlaybackSpeed": 252,
+   "RollOffMaxDistance": 256,
+   "RollOffMinDistance": 260,
+   "SoundGroup": 208,
+   "SoundId": 176,
+   "TimePositionReplicator": 224,
+   "Volume": 272
+  },
+  "SoundEffect": {
+   "Enabled": 164,
+   "Priority": 160
+  },
+  "SoundGroup": {
+   "Volume": 160
+  },
+  "SoundService": {
+   "AcousticSimulationEnabled": 352,
+   "DiffractionEnabled": 353,
+   "DistanceFactor": 332,
+   "DopplerScale": 336,
+   "IsNewExpForAudioApiByDefault": 354,
+   "ListenerCFrame": 264,
+   "OcclusionEnabled": 355,
+   "RespectFilteringEnabled": 356,
+   "ReverbEnabled": 357,
+   "RolloffScale": 344
+  },
+  "Sparkles": {
+   "Enabled": 180,
+   "SparkleColor": 160,
+   "TimeScale": 176
+  },
+  "SpawnLocation": {
+   "AllowTeamChangeOnTouch": 61,
+   "Duration": 464,
+   "Enabled": 473,
+   "ForcefieldDuration": 464,
+   "Neutral": 474,
+   "TeamColor": 468
+  },
+  "SpecialMesh": {
+   "MeshId": 224,
+   "Scale": 172
+  },
+  "SphereHandleAdornment": {
+   "DoubleSided": 408,
+   "Radius": 400
+  },
+  "SpotLight": {
+   "Angle": 192,
+   "Range": 200
+  },
+  "SpringConstraint": {
+   "Coils": 344,
+   "Damping": 348,
+   "FreeLength": 352,
+   "MaxLength": 360,
+   "MinLength": 364,
+   "Radius": 368,
+   "Stiffness": 372,
+   "Thickness": 376
+  },
+  "StarterGear": {
+   "Loaded": 152
+  },
+  "StarterPlayer": {
+   "AllowCustomAnimations": 280,
+   "AutoJumpEnabled": 281,
+   "CameraMaxZoomDistance": 196,
+   "CameraMinZoomDistance": 200,
+   "CharacterBreakJointsOnDeath": 282,
+   "CharacterJumpHeight": 208,
+   "CharacterJumpPower": 212,
+   "CharacterMaxSlopeAngle": 216,
+   "CharacterUseJumpPower": 283,
+   "CharacterWalkSpeed": 220,
+   "ClassicDeath": 284,
+   "CreateDefaultPlayerModule": 285,
+   "EnableMouseLockOption": 286,
+   "HealthDisplayDistance": 256,
+   "LoadCharacterAppearance": 287,
+   "NameDisplayDistance": 268,
+   "PlayerModuleStatus": 272,
+   "UserEmotesEnabled": 288
+  },
+  "StateMachineTransitionDefinition": {
+   "Priority": 216
+  },
+  "StatsItem": {
+   "Value": 152
+  },
+  "StudioData": {
+   "EnableScriptCollabByDefaultOnLoad": 176
+  },
+  "StyleDerive": {
+   "Index": 176,
+   "Priority": 180
+  },
+  "StyleQuery": {
+   "IsActive": 152
+  },
+  "StyleRule": {
+   "Index": 344,
+   "Priority": 348
+  },
+  "SunRaysEffect": {
+   "Enabled": 152,
+   "Intensity": 160,
+   "Spread": 164
+  },
+  "SurfaceAppearance": {
+   "AlphaMode": 472,
+   "Color": 448,
+   "ColorMap": 176,
+   "ColorMapContent": 160,
+   "EmissiveMaskContent": 224,
+   "EmissiveStrength": 476,
+   "EmissiveTint": 460,
+   "MetalnessMap": 272,
+   "MetalnessMapContent": 256,
+   "NormalMap": 320,
+   "NormalMapContent": 304,
+   "RoughnessMap": 368,
+   "RoughnessMapContent": 352
+  },
+  "SurfaceGui": {
+   "ClipsDescendants": 1589,
+   "MaxDistance": 1564
+  },
+  "SurfaceGuiBase": {
+   "Active": 1308
+  },
+  "SurfaceLight": {
+   "Angle": 192,
+   "Range": 200
+  },
+  "SwimController": {
+   "AccelerationTime": 200,
+   "PitchMaxTorque": 204,
+   "PitchSpeedFactor": 208,
+   "RollSpeedFactor": 216
+  },
+  "TaskScheduler": {
+   "JobEnd": 208,
+   "JobName": 24,
+   "JobStart": 200,
+   "MaxFPS": 4096,
+   "Pointer": 150043224
+  },
+  "Team": {
+   "AutoAssignable": 164,
+   "AutoColorCharacters": 165,
+   "BrickColor": 160,
+   "ChildOrder": 152,
+   "Score": 156,
+   "TeamColor": 160
+  },
+  "TeleportOptions": {
+   "ForcePublicServer": 280,
+   "ShouldReserveServer": 281
+  },
+  "TeleportService": {
+   "CustomizedTeleportUI": 176
+  },
+  "Terrain": {
+   "Decoration": 496,
+   "ExpandedTerrainResolved": 497,
+   "GrassLength": 472,
+   "MaterialColors": 1192,
+   "SmoothVoxelsUpgraded": 498,
+   "WaterColor": 456,
+   "WaterReflectance": 480,
+   "WaterTransparency": 484,
+   "WaterWaveSize": 488,
+   "WaterWaveSpeed": 492
+  },
+  "TerrainDetail": {
+   "ColorMapContent": 160,
+   "EmissiveMaskContent": 208,
+   "EmissiveStrength": 460,
+   "EmissiveTint": 448,
+   "MetalnessMapContent": 256,
+   "NormalMapContent": 304,
+   "RoughnessMapContent": 352,
+   "StudsPerTile": 472
+  },
+  "TerrainRegion": {
+   "ExtentsMax": 160,
+   "ExtentsMin": 166
+  },
+  "TestFailure": {
+   "Line": 184
+  },
+  "TestResult": {
+   "FailedChecks": 256,
+   "PassedChecks": 260
+  },
+  "TestRunResult": {
+   "Failed": 128,
+   "Passed": 132,
+   "Skipped": 136
+  },
+  "TestService": {
+   "AutoRuns": 248,
+   "NumberOfPlayers": 236,
+   "TestCount": 240
+  },
+  "TextBox": {
+   "ClearTextOnFocus": 2896,
+   "Confidential": 2897,
+   "ContentText": 2600,
+   "HasFocus": 2898,
+   "LocalizationMatchIdentifier": 2632,
+   "LocalizedPlaceholderText": 2696,
+   "ManualFocusRelease": 2899,
+   "OverlayNativeInput": 2901,
+   "PlaceholderText": 2608,
+   "ShouldEmitReturnEvents": 2903,
+   "ShouldEmitTabEvents": 2904,
+   "ShouldEmitUpAndDownArrowEvents": 2905,
+   "TextScaled": 2909,
+   "TextStrokeTransparency": 2876
+  },
+  "TextButton": {
+   "ContentText": 3248,
+   "LocalizationMatchIdentifier": 3280,
+   "OpenTypeFeatures": 3416,
+   "RichText": 3485,
+   "Text": 3256,
+   "TextScaled": 3487,
+   "TextTransparency": 3468,
+   "TextWrapped": 3488
+  },
+  "TextChannel": {
+   "AddPlayersOnJoin": 168
+  },
+  "TextChannelWindow": {
+   "IsRendering": 1656,
+   "UseDefaultFont": 1657
+  },
+  "TextChatMessage": {
+   "ForModeration": 692,
+   "IsHiddenMessage": 693,
+   "IsHistorical": 694,
+   "Timestamp": 672,
+   "Verified": 695,
+   "WasRewritten": 696
+  },
+  "TextChatService": {
+   "CreateDefaultCommands": 491,
+   "CreateDefaultTextChannels": 492,
+   "HasSeenDeprecationDialog": 493,
+   "IsLegacyChatDisabled": 494
+  },
+  "TextGenerator": {
+   "Seed": 184,
+   "Temperature": 188,
+   "TopP": 192
+  },
+  "TextLabel": {
+   "ContentText": 2608,
+   "LineHeight": 2808,
+   "LocalizationMatchIdentifier": 2640,
+   "OpenTypeFeatures": 2776,
+   "Text": 2616,
+   "TextScaled": 2847,
+   "TextTransparency": 2828,
+   "TextWrapped": 2848
+  },
+  "TextSource": {
+   "CanSend": 224,
+   "UserId": 216
+  },
+  "Texture": {
+   "OffsetStudsU": 720,
+   "OffsetStudsV": 724,
+   "StudsPerTileU": 728
+  },
+  "Textures": {
+   "Decal_Texture": 456,
+   "Texture_Texture": 456
+  },
+  "ThirdPartyUserService": {
+   "HasActiveUser": 176
+  },
+  "Tool": {
+   "CanBeDropped": 1192,
+   "Enabled": 1193,
+   "Grip": 1180,
+   "ManualActivationOnly": 1194,
+   "RequiresHandle": 149,
+   "TextureId": 848,
+   "ToolTip": 1112,
+   "Tooltip": 1112
+  },
+  "Torque": {
+   "Torque": 344
+  },
+  "TorsionSpringConstraint": {
+   "Coils": 344,
+   "Damping": 348,
+   "MaxAngle": 352,
+   "Radius": 360,
+   "Restitution": 364,
+   "Stiffness": 368
+  },
+  "Trail": {
+   "FaceCamera": 461,
+   "Transparency": 160
+  },
+  "TremoloSoundEffect": {
+   "Depth": 224,
+   "Duty": 228,
+   "Frequency": 232
+  },
+  "TriangleMeshPart": {
+   "InertiaMigrated": 576,
+   "MeshSize": 520,
+   "PCDRequestId": 568,
+   "UnscaledVolume": 572
+  },
+  "UIAspectRatioConstraint": {
+   "AspectRatio": 184
+  },
+  "UIBlur": {
+   "Enabled": 196
+  },
+  "UICorner": {
+   "BottomLeftRadius": 184,
+   "BottomRightRadius": 192,
+   "TopLeftRadius": 200,
+   "TopRightRadius": 208
+  },
+  "UIDragDetector": {
+   "DragAxis": 400,
+   "DragRotation": 416,
+   "DragUDim2": 336,
+   "Enabled": 448,
+   "MaxDragAngle": 428,
+   "MaxDragTranslation": 352,
+   "MinDragAngle": 432,
+   "MinDragTranslation": 368,
+   "Selectable": 449,
+   "SelectionModeDragSpeed": 384,
+   "SelectionModeRotateSpeed": 440
+  },
+  "UIGradient": {
+   "Enabled": 320,
+   "Offset": 296,
+   "Rotation": 304,
+   "Scale": 308
+  },
+  "UIPadding": {
+   "PaddingLeft": 184,
+   "PaddingRight": 192,
+   "PaddingTop": 200
+  },
+  "UIPageLayout": {
+   "Animated": 356,
+   "TouchInputEnabled": 360,
+   "TweenTime": 352
+  },
+  "UIShadow": {
+   "BlurRadius": 220,
+   "Enabled": 240,
+   "ShowBehindParent": 242,
+   "Spread": 192
+  },
+  "UIStroke": {
+   "BorderOffset": 196,
+   "Enabled": 232,
+   "Thickness": 220,
+   "ZIndex": 228
+  },
+  "UITableLayout": {
+   "FillEmptySpaceColumns": 348,
+   "FillEmptySpaceRows": 349,
+   "Padding": 328
+  },
+  "UITextSizeConstraint": {
+   "MinTextSize": 180
+  },
+  "UnionOperation": {
+   "AssetId": 784
+  },
+  "UniversalConstraint": {
+   "MaxAngle": 344,
+   "Radius": 348,
+   "Restitution": 352
+  },
+  "UserInputService": {
+   "BottomBarSize": 176,
+   "LegacyInputEventsEnabled": 216,
+   "NavBarSize": 184,
+   "RightBarSize": 192,
+   "StatusBarSize": 200,
+   "TouchScreenEnabled": 219,
+   "WindowInputState": 648
+  },
+  "VRService": {
+   "AvatarGestures": 284,
+   "DidPointerHit": 285,
+   "FadeOutViewOnCollision": 286,
+   "PointerHitCFrame": 208,
+   "QuestASWState": 287,
+   "QuestDisplayRefreshRate": 276,
+   "VRDeviceAvailable": 288,
+   "VRDeviceName": 176,
+   "VREnabled": 289,
+   "VRSessionActive": 290
+  },
+  "Vector3Value": {
+   "Value": 160
+  },
+  "VectorForce": {
+   "ApplyAtCenterOfMass": 360,
+   "Force": 344
+  },
+  "VehicleSeat": {
+   "HeadsUpDisplay": 549,
+   "MaxSpeed": 528,
+   "SteerFloat": 532,
+   "ThrottleFloat": 536,
+   "Torque": 540,
+   "TurnSpeed": 544
+  },
+  "VersionControlService": {
+   "ScriptCollabEnabled": 256
+  },
+  "VideoDisplay": {
+   "TileSize": 1832,
+   "VideoRectOffset": 1860,
+   "VideoRectSize": 1868,
+   "VideoTransparency": 1884
+  },
+  "VideoFrame": {
+   "Looped": 1728,
+   "RollOffMaxDistance": 1712,
+   "RollOffMinDistance": 1716,
+   "VideoContent": 1640,
+   "Volume": 1724
+  },
+  "VideoPlayer": {
+   "AutoLoadInStudio": 360,
+   "AutoPlayInStudio": 361,
+   "IsPlaying": 362,
+   "Looping": 363,
+   "PlaybackSpeed": 352,
+   "TimePosition": 336,
+   "VideoContent": 288,
+   "Volume": 356
+  },
+  "ViewportFrame": {
+   "CameraCFrame": 1656,
+   "CameraFieldOfView": 1752,
+   "IsMirrored": 1760
+  },
+  "VisualEngine": {
+   "Dimensions": 2832,
+   "FakeDataModel": 2800,
+   "Pointer": 144733464,
+   "RenderView": 3152,
+   "ViewMatrix": 432
+  },
+  "VisualizationModeCategory": {
+   "Enabled": 184
+  },
+  "VoiceChatService": {
+   "EnableDefaultVoice": 492,
+   "UseNewAudioApi": 493,
+   "UseNewControlPaths": 494,
+   "UseNewJoinFlow": 495,
+   "UseStreamSwitching": 496,
+   "VoiceChatEnabledForPlaceOnRcc": 497,
+   "VoiceChatEnabledForUniverseOnRcc": 498
+  },
+  "Weld": {
+   "EnableSkinning": 368
+  },
+  "WeldConstraint": {
+   "Enabled": 192,
+   "Part0": 160,
+   "Part1": 176
+  },
+  "WindowInputState": {
+   "CapsLock": 64,
+   "CurrentTextBox": 72
+  },
+  "Wire": {
+   "SourceName": 160,
+   "TargetName": 192
+  },
+  "WireframeHandleAdornment": {
+   "Scale": 400,
+   "Thickness": 412
+  },
+  "Workspace": {
+   "CurrentCamera": 1192,
+   "DistributedGameTime": 1224,
+   "ReadOnlyGravity": 2552,
+   "World": 1032
+  },
+  "World": {
+   "AirProperties": 552,
+   "FallenPartsDestroyHeight": 516,
+   "Gravity": 528,
+   "Primitives": 664,
+   "worldStepsPerSec": 2160
+  },
+  "WorldModel": {
+   "UseWorkspaceCollisionGroups": 1136
+  },
+  "WorldRoot": {
+   "GravityDirection": 888,
+   "SimulationRate": 916,
+   "Wind": 920,
+   "WindDirection": 900
+  },
+  "WrapLayer": {
+   "BindOffset": 904,
+   "Color": 1000,
+   "Enabled": 1060,
+   "MaxSize": 1012,
+   "NonUniformScaleContent": 664,
+   "Offset": 1024,
+   "Order": 1044,
+   "Puffiness": 1048,
+   "ReferenceMeshContent": 712,
+   "ReferenceOrigin": 952,
+   "RotateUniformScaleContent": 760,
+   "ShrinkFactor": 1052,
+   "TargetShaping": 1056,
+   "UniformScaleContent": 856
+  },
+  "WrapTarget": {
+   "Color": 664,
+   "Stiffness": 680
+  },
+  "WrapTextureTransfer": {
+   "UVMaxBound": 200,
+   "UVMinBound": 208
+  }
+ }
+}

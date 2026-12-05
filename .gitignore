@@ -16,3 +16,8 @@ archive/
 .vs/
 **/publish-hud-check/
 **/runtime.log
+
+# Build diagnostics and private scratch material
+work/
+**/*-diagnostics.csv
+**/overlay-diagnostics.txt

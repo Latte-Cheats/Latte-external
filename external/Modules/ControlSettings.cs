@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -37,40 +37,51 @@ public sealed record ControlDefinition(string Key, ControlKind Kind, string Defa
 // Stable IDs shared by the menu, profiles, local preview, and compiled modules.
 public static class ControlCatalog
 {
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
     public static readonly IReadOnlyDictionary<string, ControlDefinition> All = Build();
 
     static IReadOnlyDictionary<string, ControlDefinition> Build()
     {
         var d = new Dictionary<string, ControlDefinition>(StringComparer.Ordinal);
-        void Toggle(string key, bool value = false) => d.Add(key, new(key, ControlKind.Toggle, value.ToString()));
+        void Toggle(string key) => d.Add(key, new(key, ControlKind.Toggle, bool.FalseString));
         void Number(string key, double value, double min, double max) => d.Add(key, new(key, ControlKind.Number, value.ToString(CultureInfo.InvariantCulture), min, max));
         void Choice(string key, params string[] options) => d.Add(key, new(key, ControlKind.Choice, options[0], Choices: options));
         void Key(string key, string value) => d.Add(key, new(key, ControlKind.Keybind, value));
-        Toggle("aim.enabled", true); Choice("aim.type", "Smooth", "Linear", "Instant");
+        Toggle("aim.enabled"); Choice("aim.type", "Smooth", "Linear", "Instant");
         Number("aim.fov", 120, 10, 250); Number("aim.smooth", 35, 0, 100);
         Choice("aim.bone", "Head", "Torso", "Nearest"); Key("aim.key", "Mouse 5");
-        Toggle("aim.team", true); Toggle("aim.visible", true); Toggle("aim.circle", true); Toggle("aim.sticky"); Key("aim.toggle", "Q");
-        Toggle("silent.enabled", true); Choice("silent.mode", "Hit Scan", "Closest");
+        Toggle("aim.team"); Toggle("aim.visible"); Toggle("aim.circle"); Toggle("aim.sticky"); Key("aim.toggle", "Q");
+        Toggle("silent.enabled"); Choice("silent.mode", "Hit Scan", "Closest");
         Number("silent.fov", 180, 10, 250); Number("silent.chance", 100, 0, 100);
-        Choice("silent.bone", "Head", "Torso", "Random"); Toggle("silent.wall", true);
-        Toggle("silent.visible", true); Toggle("silent.predict"); Toggle("silent.auto", true);
-        Toggle("trigger.enabled", true); Number("trigger.delay", 35, 0, 100);
+        Choice("silent.bone", "Head", "Torso", "Random"); Toggle("silent.wall");
+        Toggle("silent.visible"); Toggle("silent.predict"); Toggle("silent.auto");
+        Toggle("trigger.enabled"); Number("trigger.delay", 35, 0, 100);
+        Toggle("trigger.visible");
         Number("trigger.burst", 3, 1, 10); Key("trigger.key", "Mouse 4");
-        Toggle("move.enabled", true); Key("move.fly", "F"); Key("move.jump", "Space");
+        Toggle("move.enabled"); Key("move.fly", "F"); Key("move.jump", "Space");
         Key("move.tp", "Mouse 3"); Number("move.speed", 1.25, 1, 3);
-        Toggle("esp.enabled", true);
-        foreach (var key in new[] { "players", "box", "names", "health", "weapons" }) Toggle("esp." + key, true);
+        Toggle("move.flight"); Number("move.flight.speed",32,1,150);
+        Toggle("move.noclip"); Toggle("move.teleport"); Toggle("move.infinitejump"); Toggle("move.speed.enabled");
+        Toggle("esp.enabled");
+        foreach (var key in new[] { "players", "box", "names", "health", "weapons" }) Toggle("esp." + key);
         foreach (var key in new[] { "skeleton", "distance", "items" }) Toggle("esp." + key);
         Choice("esp.style", "Corner", "Full", "Filled"); Number("esp.range", 500, 50, 2000);
         Choice("esp.enemy", "Rose", "Cream", "Mint", "Copper", "Lavender");
         Choice("esp.team", "Cream", "Rose", "Mint", "Copper", "Lavender");
-        Toggle("world.bright"); Toggle("world.fog"); Toggle("world.shadow");
+        Toggle("world.bright"); Toggle("world.fog"); Toggle("world.shadow"); Toggle("world.camera.enabled");
         Number("world.fov", 90, 40, 120); Number("world.time", 14, 0, 24); Key("world.free", "V");
-        Toggle("misc.cross", true); Toggle("misc.watermark", true);
+        Toggle("world.free.enabled");Number("world.free.speed",32,1,150);
+        Toggle("misc.cross"); Toggle("misc.watermark");
         foreach (var key in new[] { "fps", "keys", "interact", "afk" }) Toggle("misc." + key);
         Number("misc.size", 7, 2, 25); Key("misc.key", "End"); Toggle("ui.streamproof");
         return new ReadOnlyDictionary<string, ControlDefinition>(d);
+    }
+
+    public static Dictionary<string,string> AllOff(IReadOnlyDictionary<string,string> source)
+    {
+        var result=Normalize(source);
+        foreach(var definition in All.Values)if(definition.Kind==ControlKind.Toggle)result[definition.Key]=bool.FalseString;
+        return result;
     }
 
     public static Dictionary<string, string> Normalize(IReadOnlyDictionary<string, string> source)

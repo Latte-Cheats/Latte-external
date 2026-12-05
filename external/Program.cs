@@ -20,11 +20,18 @@ public static class Program
             File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "error.log"), e.Exception.ToString());
             e.Handled = true; app.Shutdown(1);
         };
-        if (false
 #if DEBUG
-            || args.Contains("--smoke-test") || args.Contains("--preview")
+        // Development-only lifecycle check; not compiled into distributed builds.
+        if(args.Contains("--overlay-test"))
+        {
+            _host=new OverlayHost(app,true);
+            var end=new System.Windows.Threading.DispatcherTimer {Interval=TimeSpan.FromSeconds(45)};
+            end.Tick+=(_,_)=>{end.Stop();app.Shutdown();};end.Start();
+            app.Run();return;
+        }
 #endif
-            )
+#if DEBUG
+        if (args.Contains("--smoke-test") || args.Contains("--preview"))
         {
             var window = new MenuWindow();
             window.ShowInTaskbar = true; window.Width = 1440; window.Height = 900;
@@ -32,11 +39,13 @@ public static class Program
             window.CloseRequested += () => app.Shutdown();
             if (args.Contains("--smoke-test")) window.Loaded += async (_, _) =>
             {
-                await window.SmokeTest(); OverlayHost.TestPolicy(); app.Shutdown();
+                await window.SmokeTest(); await Latte.Modules.LocalHudModule.SmokeTest(); OverlayHost.TestPolicy(); app.Shutdown();
             };
             window.Show();
         }
-        else app.Startup += async (_, _) =>
+        else
+#endif
+        app.Startup += async (_, _) =>
         {
             if(LatteLicensing.InstallBinding.Inactive()){LatteLicensing.InstallBinding.RequestInactiveCleanup();app.Shutdown();return;}
             if (!LatteLicensing.UpdateScreen.Run("app")) { app.Shutdown(); return; }

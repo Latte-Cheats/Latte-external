@@ -1,50 +1,36 @@
-# Latte External — Coffee & Copper
+# Latte External
 
-Launch `Latte.exe` from this folder. All source files, theme resources, build scripts, test sources, and the finished executable are included here. The previous version is preserved in `backup-v1/`.
+Latte is a Windows x64 C#/.NET 10 application with a WPF menu and a native click-through HUD. Gameplay modules use external Win32 process reads/writes and desktop input. The adapter accepts only Roblox client version-a6be0dc9d0dd480e.
 
-## Normal use
+## Build and run
 
-1. Start `Latte.exe`. It waits quietly in the system tray; it has no taskbar or Alt+Tab window.
-2. Open Roblox **Player** and bring its game window to the foreground. Studio does not activate this overlay.
-3. A Latte loading card appears, followed by the menu over the Roblox client area.
-4. **Delete** hides or restores the menu. The title-bar minus button hides it too. The tray menu provides an alternative if Delete is reserved by another program.
-5. Switching to another app, minimizing Roblox, or closing Roblox hides the overlay. Returning to Roblox restores it unless you manually hid the menu. After Roblox closes, Latte waits for the next session.
-6. Exit using the menu's **×** or **Exit Latte** in the system tray.
+From the repository root, with .NET SDK 10.0.404 installed:
 
-This is a separate transparent Windows overlay above Roblox. It is not embedded in the Roblox process. It uses public process names and window metadata to find the client area; it does not access game memory, inject code, hook graphics, or implement gameplay features. All cheat-labelled controls are cosmetic and change only local UI preferences. The character preview is a local 3D classic block avatar. Drag to rotate, scroll to zoom, or use the buttons. ESP player, box, name, health, skeleton, distance, weapon label, style and enemy-color controls update this local model preview. The sample enemy has a fixed demo health of 82 and distance of 42 m.
+    .\external\Build.ps1
+    .\external\Latte.exe
 
-Use Roblox in windowed or borderless fullscreen mode. Windows compositing may not show this overlay over exclusive fullscreen. The menu scales to the Roblox client area; small game windows make the controls smaller. While the menu is open, it receives mouse input; hide it with Delete to interact with the game normally.
+The published EXE is self-contained. Release startup uses the existing license and update checks. Delete toggles the menu; End pauses/resumes gameplay and HUD features. Toggles start off at launch. Explicit profile loads can enable their saved settings.
 
-## Design
+## Modules
 
-The native menu follows the supplied reference: coffee background, copper outlines and gradients, dashboard cards, left navigation, cup artwork, character preview, and live log. Only discrete logo/cup artwork is cropped from `reference/theme.png`; all controls and labels are native editable WPF elements. Log messages describe actual UI lifecycle events.
+- GameplayModule: state acquisition, aim hold/toggle, trigger scheduling, movement, cleanup and feature dispatch.
+- HighResolutionTicker / InputEdges: coalesced gameplay updates on a dedicated STA worker, a native 4 ms clock, and buffered configured key/mouse edges. Fly suspends/restores Humanoid state and controls root velocity rather than rewriting body transforms.
+- GameMemory / GameLayout: pinned fields, bounded reads/writes, instance and camera validation.
+- SceneReader / SceneSampler: bounded, cancellable background acquisition of part bounds, dropped Tools and standard ProximityPrompts. Snapshots expire after 350 ms. Incomplete scans cannot establish visibility or authorize a teleport.
+- SceneGeometry: oriented-box casts, conservative part-bound occlusion and landing clearance. Mesh/union bounds are not accepted as exact teleport surfaces. Terrain geometry is unsupported.
+- FreeCamera / RawMouse: detached camera pose, relative mouse input, mode/transform restoration. Arm free camera, press V, move with I/K (forward/back), J/L (left/right), U/O (up/down); hold RMB to look, or use arrow keys. These bindings avoid the default WASD avatar controls.
+- UtilityActions: standard prompt key/hold-duration input and a focused-window idle nudge after 60 seconds without input. Custom interaction systems are not automatically supported. Prompt key mapping currently supports letters, digits and basic control keys; unsupported enum values are skipped.
+- LocalHudModule / EspDrawing: player and dropped-Tool ESP, FOV circle, crosshair, watermark, HUD FPS, configured keys and pause indicator.
 
-Figma layout study: https://www.figma.com/design/ssa1uegnO9XxcHl9QgbNaD
+Version 3.1.19 includes live Baseplate checks for flight ascent/hover/sideways movement and restoration, camera aim, free-camera projection, combined flight/noclip, and speed-field consistency/restoration. Actual walking speed and prevention of server kicks remain unverified. Silent aim lacks a measured weapon integration. Time storage is measured, but rendered lighting invalidation is unresolved; its control remains disabled. See ../docs/GAMEPLAY-INTEGRATION.md for exact results and remaining limits.
 
-The editable Figma layout uses local reusable module and navigation components and copper color tokens. Figma did not offer Segoe UI, so the study uses Inter as a substitute; the Windows application uses Segoe UI. `reference/figma-layout.png` is the study export. The native application includes the detailed interactive controls and source artwork.
+## Standalone checks
 
-## Files and rebuild
+    dotnet run --project tests/ModuleChecks/ModuleChecks.csproj
+    dotnet run --project tests/GameplayChecks/GameplayChecks.csproj
+    dotnet build external/Latte.csproj -c Debug
+    .\external\bin\Debug\net10.0-windows\Latte.exe --smoke-test
 
-- `Program.cs` — application entry point and single-instance handling.
-- `MenuWindow.cs` — menu layout, cosmetic controls, loading card, profiles, artwork preview, UI verification.
-- `Theme.xaml` — native WPF templates for copper buttons, toggles, sliders, checkboxes, and dropdowns.
-- `OverlayHost.cs` — Roblox window detection, foreground policy, client-area tracking, tray icon, and Delete hotkey.
-- `Latte.csproj`, `app.manifest`, `Build.ps1` — build configuration.
-- `data/preferences.json` — automatically saved settings; `data/profile.json` — manually saved profile.
-- `tests/OverlayLifecycle/` — simulated game window and integration test source.
+The gameplay checks use self-owned process memory, constructed instance trees, synthetic cameras and an input test double. They do not prove target compatibility or actual Windows input delivery. GUI checks use a standalone menu and HUD. --smoke-test and --preview are Debug-only; they are not available in the published Release binary.
 
-Run `Build.ps1` with the .NET 10 SDK installed to rebuild. It publishes a self-contained Windows x64 executable and copies it to `Latte.exe` in this folder. No .NET installation is needed to run the finished executable. Close Latte before rebuilding.
-
-## Verification
-
-`Latte.exe --smoke-test` verifies all six pages, local toggle/slider/dropdown updates, profile roundtrip, loading/dashboard rendering, and 32 visibility policy combinations. It restores existing preferences and exits, writing `smoke-test.txt`, `preview.png`, and `loading-preview.png`.
-
-`Latte.exe --preview` opens the menu without Roblox for design review only. Normal double-click launch uses Roblox detection.
-
-For the lifecycle integration test, build `tests/OverlayLifecycle/OverlayLifecycle.csproj`, then run the resulting `RobloxPlayerBeta.exe` with the full path to Latte.exe as its argument. The harness is explicitly a simulated Roblox-named process. It checks invisible waiting, taskbar exclusion, detection, client-area tracking, the Delete message handler, focus loss/return, minimize/restore, and game closure. See `lifecycle-test.txt` for the result. It briefly shows test windows and closes them afterward. This verifies Windows lifecycle behavior, not compatibility with the actual Roblox Player or physical keyboard input.
-
-Live Roblox verification remains outstanding because Roblox was not running during this build.
-
-3D preview source: `CharacterPreview.cs`. Example screenshots: `preview-3d-clean.png`, `preview-3d-esp.png`, and `preview-3d-rotated.png`. The avatar is a locally constructed classic block model, not an imported Roblox account avatar.
-
-The menu is centered and capped at 1100 × 644 Windows display units, shrinking further for smaller game windows. The avatar uses classic head/body meshes from the locally installed Roblox client, with a local hoodie outfit and custom hair. Mesh files are in `assets/avatar/`; Roblox retains ownership of these character assets. No online avatar login is needed at runtime.
+The local 3D avatar is a menu preview and is separate from live gameplay state.

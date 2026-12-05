@@ -27,4 +27,4 @@
 
 The projects use .NET 10 and target Windows. Run `./Build.ps1` to build both. Each app's build script writes its executable into its own folder. Installed application locations and GitHub release asset names remain unchanged.
 
-The local External source contains unpublished experimental changes. The GitHub folder reorganization preserves the repository's existing source; it does not publish those local changes or create a new app release.
+Code changes on main use the verified release workflow to build both applications and publish the private release consumed by the launcher's Supabase update endpoint. See docs/DISTRIBUTION.md for the service map and AGENTS.md for the ongoing publication workflow. Feature verification and unresolved behavior are recorded in docs/GAMEPLAY-INTEGRATION.md.

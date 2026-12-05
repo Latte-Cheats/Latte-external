@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup><Compile Include="../../external/Modules/ControlSettings.cs" Link="ControlSettings.cs"/><Compile Include="../../external/Modules/ModuleHost.cs" Link="ModuleHost.cs"/></ItemGroup>
 </Project>

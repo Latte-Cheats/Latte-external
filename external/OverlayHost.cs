@@ -24,6 +24,9 @@ public sealed class OverlayHost : IDisposable
     double loadingProgress;
     double desiredWidth=1280,desiredHeight=800,offsetX=double.NaN,offsetY=double.NaN;
     bool fitted;
+    readonly bool diagnosticMode;
+    readonly Latte.Modules.ControlSettings? diagnosticSnapshot;
+    bool disposed;
     readonly string placementFile=Path.Combine(AppContext.BaseDirectory,"data","window.json");
     [DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr h,out Rect rect);
     DateTime nextScan=DateTime.MinValue;
@@ -43,13 +46,17 @@ public sealed class OverlayHost : IDisposable
     [DllImport("user32.dll", EntryPoint="GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h,int index);
     [DllImport("user32.dll", EntryPoint="SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr h,int index,IntPtr value);
 
-    public OverlayHost(Application app)
+    public OverlayHost(Application app,bool diagnosticWindow=false)
     {
         this.app=app;menu=new MenuWindow();
+        diagnosticMode=diagnosticWindow;
+        bool inspectable=diagnosticWindow||Array.IndexOf(Environment.GetCommandLineArgs(),"--diagnostics")>=0;
+        if(diagnosticWindow)diagnosticSnapshot=menu.CurrentSettings;
+        if(inspectable){menu.ShowInTaskbar=true;menu.ShowActivated=true;}
         try{if(File.Exists(placementFile)){var a=JsonSerializer.Deserialize<double[]>(File.ReadAllText(placementFile));if(a?.Length==4){desiredWidth=Math.Clamp(a[0],1000,2400);desiredHeight=Math.Clamp(a[1],640,1600);offsetX=a[2];offsetY=a[3];}}}catch(Exception e)when(e is IOException or JsonException or UnauthorizedAccessException){}
         overlay=new WindowInteropHelper(menu).EnsureHandle();
         // Tool window: no taskbar button or Alt+Tab tile; no visible startup window.
-        var ex=GetWindowLongPtr(overlay,-20).ToInt64();SetWindowLongPtr(overlay,-20,new IntPtr((ex|0x80)&~0x40000));
+        var ex=GetWindowLongPtr(overlay,-20).ToInt64();SetWindowLongPtr(overlay,-20,new IntPtr(inspectable?(ex|0x40000)&~0x80:(ex|0x80)&~0x40000));
         HwndSource.FromHwnd(overlay)?.AddHook(Message);
         hotkey=RegisterHotKey(overlay,71,0x4000,0x2E);
         if(!hotkey)menu.AddLog("Delete is reserved by another app; use the tray toggle");
@@ -63,9 +70,12 @@ public sealed class OverlayHost : IDisposable
         menu.CloseRequested+=()=>app.Shutdown();menu.HideRequested+=()=>{requested=false;menu.Hide();};
         timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(120)};timer.Tick+=(_,_)=>Tick();timer.Start();
         app.Exit+=(_,_)=>Dispose();Tick();
-        app.Dispatcher.BeginInvoke(new Action(()=>LaunchNotice.Show(
-            target==IntPtr.Zero?"Roblox is not open":"Your Latte is ready",
-            target==IntPtr.Zero?"Latte is waiting in your system tray. Open Roblox Player to continue.":"Roblox Player is detected. Press Delete to show or hide your Latte menu.")));
+        if(diagnosticWindow){menu.Show();menu.Activate();}
+        if(!diagnosticWindow)app.Dispatcher.BeginInvoke(new Action(()=>
+        {
+            if(target==IntPtr.Zero)new LaunchNotice("Roblox is not open","Latte is waiting in your system tray. Open Roblox Player to continue.").Show();
+            else menu.AddLog("Roblox Player is ready · Delete shows/hides the menu");
+        }));
     }
     IntPtr Message(IntPtr h,int message,IntPtr w,IntPtr l,ref bool handled){if(message==0x0312&&w.ToInt32()==71){Toggle();handled=true;}return IntPtr.Zero;}
     void Toggle(){requested=!requested;Tick();}
@@ -98,13 +108,22 @@ public sealed class OverlayHost : IDisposable
         if(target==IntPtr.Zero&&DateTime.UtcNow>=nextScan)
         {
             nextScan=DateTime.UtcNow.AddSeconds(1);target=FindRoblox();
-            if(target!=IntPtr.Zero){requested=true;menu.AddLog("Roblox Player window detected");menu.SetStatus("v2.0  •  Overlay mode");}
+            if(target!=IntPtr.Zero){requested=true;menu.AddLog("Roblox Player window detected");menu.SetStatus("v"+System.Reflection.Assembly.GetEntryAssembly()!.GetName().Version!.ToString(3)+" · live Player adapter");}
         }
-        if(target==IntPtr.Zero){state.Text="Waiting for Roblox Player";tray.Text="Latte · waiting for Roblox";menu.Hide();return;}
+        if(target==IntPtr.Zero){menu.SetOverlayViewport(default);state.Text="Waiting for Roblox Player";tray.Text="Latte · waiting for Roblox";menu.Hide();return;}
         var foreground=GetForegroundWindow();
+        // HUD visibility follows game focus independently of the menu's Delete toggle.
+        if(!IsIconic(target)&&(foreground==target||foreground==overlay)&&GetClientRect(target,out var hudRect))
+        {
+            var hudOrigin=new Point();
+            if(ClientToScreen(target,ref hudOrigin)&&hudRect.Right>200&&hudRect.Bottom>150)
+                menu.SetOverlayViewport(new(hudOrigin.X,hudOrigin.Y,hudRect.Right,hudRect.Bottom,true));
+            else menu.SetOverlayViewport(default);
+        }
+        else menu.SetOverlayViewport(default);
         if(Environment.GetCommandLineArgs().Length>1&&Array.IndexOf(Environment.GetCommandLineArgs(),"--diagnostics")>=0)
             File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"overlay-diagnostics.txt"),$"target={target} foreground={foreground} overlay={overlay} requested={requested} minimized={IsIconic(target)}\n");
-        if(!ShouldShow(true,IsIconic(target),foreground==target,foreground==overlay,requested)) {menu.Hide();state.Text=requested?"Roblox detected · menu waiting for focus":"Roblox detected · menu hidden";return;}
+        if(!diagnosticMode&&!ShouldShow(true,IsIconic(target),foreground==target,foreground==overlay,requested)) {menu.Hide();state.Text=requested?"Roblox detected · menu waiting for focus":"Roblox detected · menu hidden";return;}
         if(!GetClientRect(target,out var rect))return;
         var p=new Point();if(!ClientToScreen(target,ref p))return;
         int width=rect.Right-rect.Left,height=rect.Bottom-rect.Top;if(width<200||height<150){menu.Hide();return;}
@@ -134,5 +153,5 @@ public sealed class OverlayHost : IDisposable
         if(!ShouldShow(true,false,true,false,true)||!ShouldShow(true,false,false,true,true))throw new Exception("Overlay foreground policy failed");
         File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"smoke-test.txt"),"PASS: all 32 overlay visibility combinations. Live Roblox verification requires the Player to be running.\n");
     }
-    public void Dispose(){timer.Stop();if(hotkey)UnregisterHotKey(overlay,71);tray.Visible=false;tray.Dispose();menu.Close();}
+    public void Dispose(){if(disposed)return;disposed=true;timer.Stop();if(hotkey)UnregisterHotKey(overlay,71);tray.Visible=false;tray.Dispose();if(diagnosticSnapshot!=null)menu.RestoreDiagnosticPreferences(diagnosticSnapshot);menu.Close();}
 }

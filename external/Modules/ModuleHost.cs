@@ -14,6 +14,13 @@ public interface IExternalModule : IDisposable
 public sealed record ModuleContext(ControlSettings InitialSettings, string Username,
     CancellationToken Lifetime, Action<string> Log);
 
+public readonly record struct OverlayViewport(int Left, int Top, int Width, int Height, bool Visible);
+
+public interface IOverlayModule
+{
+    void SetViewport(OverlayViewport viewport);
+}
+
 // Runs on the menu's UI thread. Modules must return promptly and own their cleanup.
 public sealed class ModuleHost : IDisposable
 {
@@ -36,6 +43,14 @@ public sealed class ModuleHost : IDisposable
         foreach (var module in active.ToArray())
             try { module.ApplySettings(change); }
             catch (Exception) { active.Remove(module); log(module.Name + ": settings update failed; module disabled"); Release(module); }
+    }
+    public void SetViewport(OverlayViewport viewport)
+    {
+        if (disposed) return;
+        foreach (var module in active.ToArray())
+            if (module is IOverlayModule overlay)
+                try { overlay.SetViewport(viewport); }
+                catch (Exception e) { active.Remove(module); log(module.Name + ": overlay update failed; module disabled (" + e.GetType().Name + ": " + e.Message + ")"); Release(module); }
     }
     void Release(IExternalModule module)
     {

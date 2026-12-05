@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Latte.Modules;
 
 using System.Collections.Generic;
@@ -50,6 +50,10 @@ public sealed class MenuWindow : Window
     readonly Canvas root = new() { Width = 1670, Height = 940 };
 
     readonly Grid content = new();
+    readonly ScrollViewer scroller = new();
+    readonly ScrollViewer logScroll = new();
+    readonly Dictionary<UIElement,(int Column,int Row,int ColumnSpan,int RowSpan)> cardPlacements=new();
+    bool? narrowLayout;
 
     readonly Dictionary<string, Button> navigation = new();
 
@@ -90,6 +94,9 @@ public sealed class MenuWindow : Window
     public ControlSettings CurrentSettings => new(values);
 
     public event Action<SettingsChange>? SettingsChanged;
+    internal void RestoreDiagnosticPreferences(ControlSettings snapshot){values=ControlCatalog.Normalize(snapshot.Values);Save("preferences.json");}
+
+    public void SetOverlayViewport(OverlayViewport viewport) => modules?.SetViewport(viewport);
 
     string page = "Dashboard";
 
@@ -114,6 +121,7 @@ public sealed class MenuWindow : Window
         Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(new Uri("/Latte;component/Theme.xaml", UriKind.Relative)));
 
         Load("preferences.json");
+        ApplyAllOffStartup();
 
         UseLayoutRounding=true;SnapsToDevicePixels=true;
 
@@ -124,6 +132,7 @@ public sealed class MenuWindow : Window
         Content=layer;
 
         BuildShell(); ShowPage("Dashboard");
+        scroller.SizeChanged+=(_,_)=>ApplyContentLayout();
 
         SourceInitialized+=(_,_)=>UpdateCapturePreference(On("ui.streamproof"),false);
 
@@ -135,7 +144,7 @@ public sealed class MenuWindow : Window
 
         Closing += (_, _) => Save("preferences.json");
 
-        AddLog("Latte External v2.0 • UI initialized"); AddLog("Cosmetic controls ready");
+        AddLog("Latte External • interface ready"); AddLog("Feature status appears in this log");
 
     }
 
@@ -195,11 +204,11 @@ public sealed class MenuWindow : Window
 
         var main=new Grid{Margin=new Thickness(16,18,12,14)};main.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});main.RowDefinitions.Add(new RowDefinition());var headingStack=new StackPanel{Margin=new Thickness(0,0,0,18)};heading.FontSize=25;subtitle.FontSize=12;subtitle.TextWrapping=TextWrapping.Wrap;subtitle.Margin=new Thickness(0,5,0,0);headingStack.Children.Add(heading);headingStack.Children.Add(subtitle);main.Children.Add(headingStack);
 
-        content.ColumnDefinitions.Add(new ColumnDefinition());content.ColumnDefinitions.Add(new ColumnDefinition());for(int i=0;i<3;i++)content.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});var scroller=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};Grid.SetRow(scroller,1);main.Children.Add(scroller);Grid.SetColumn(main,1);body.Children.Add(main);
+        content.ColumnDefinitions.Add(new ColumnDefinition());content.ColumnDefinitions.Add(new ColumnDefinition());for(int i=0;i<3;i++)content.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});scroller.Content=content;scroller.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;scroller.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;Grid.SetRow(scroller,1);main.Children.Add(scroller);Grid.SetColumn(main,1);body.Children.Add(main);
 
         var right=new Grid{Margin=new Thickness(0,18,14,14)};right.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});right.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});right.RowDefinitions.Add(new RowDefinition{Height=new GridLength(180)});
 
-        var profile=new Border{Background=Surface,BorderBrush=Color("#80552F"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(14,10,14,10),Margin=new Thickness(0,0,0,12)};profile.Child=Label(LicenseGate.Username+"  /  Preview",17,true);right.Children.Add(profile);
+        var profile=new Border{Background=Surface,BorderBrush=Color("#80552F"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(14,10,14,10),Margin=new Thickness(0,0,0,12)};profile.Child=Label(LicenseGate.Username+"  /  v"+System.Reflection.Assembly.GetEntryAssembly()!.GetName().Version!.ToString(3),17,true);right.Children.Add(profile);
 
         characterPreview=new CharacterPreview(Get);characterPreview.Width=double.NaN;characterPreview.Height=double.NaN;characterPreview.MinHeight=230;
 
@@ -207,7 +216,7 @@ public sealed class MenuWindow : Window
 
         var controls=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};foreach(var (symbol,tip,action) in new (string,string,Action)[]{("↻","Rotate",characterPreview.Rotate),("+","Zoom in",()=>characterPreview.Zoom(.9)),("−","Zoom out",()=>characterPreview.Zoom(1.1)),("⛶","Reset",characterPreview.Reset)}){var button=Button(symbol,action);button.ToolTip=tip;button.Width=48;button.Height=30;button.Padding=new Thickness(0);button.Margin=new Thickness(5,5,5,0);controls.Children.Add(button);}Grid.SetRow(controls,2);previewCard.Children.Add(controls);Grid.SetRow(previewCard,1);right.Children.Add(previewCard);
 
-        var logGrid=new Grid();logGrid.RowDefinitions.Add(new RowDefinition{Height=new GridLength(32)});logGrid.RowDefinitions.Add(new RowDefinition());var clear=Button("Clear",()=>log.Text="");clear.FontSize=11;clear.Height=26;clear.HorizontalAlignment=HorizontalAlignment.Right;logGrid.Children.Add(Label("Live Log",16,true));logGrid.Children.Add(clear);log.FontFamily=new FontFamily("Consolas");log.FontSize=11;log.VerticalAlignment=VerticalAlignment.Top;log.Foreground=Cream;log.TextWrapping=TextWrapping.Wrap;var logScroll=new ScrollViewer{Content=log,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Color("#090807"),Padding=new Thickness(8)};Grid.SetRow(logScroll,1);logGrid.Children.Add(logScroll);Grid.SetRow(logGrid,2);right.Children.Add(logGrid);Grid.SetColumn(right,2);body.Children.Add(right);
+        var logGrid=new Grid();logGrid.RowDefinitions.Add(new RowDefinition{Height=new GridLength(32)});logGrid.RowDefinitions.Add(new RowDefinition());var clear=Button("Clear",()=>log.Text="");clear.FontSize=11;clear.Height=26;clear.HorizontalAlignment=HorizontalAlignment.Right;logGrid.Children.Add(Label("Live Log",16,true));logGrid.Children.Add(clear);log.FontFamily=new FontFamily("Consolas");log.FontSize=11;log.VerticalAlignment=VerticalAlignment.Top;log.Foreground=Cream;log.TextWrapping=TextWrapping.Wrap;logScroll.Content=log;logScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;logScroll.Background=Color("#090807");logScroll.Padding=new Thickness(8);Grid.SetRow(logScroll,1);logGrid.Children.Add(logScroll);Grid.SetRow(logGrid,2);right.Children.Add(logGrid);Grid.SetColumn(right,2);body.Children.Add(right);
 
         // Resize handles are outside the content, including every edge and corner.
 
@@ -249,7 +258,53 @@ public sealed class MenuWindow : Window
 
     void Load(string name) {try {var path=System.IO.Path.Combine(folder,name);if(File.Exists(path))ReplaceSettings(JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(path))??new(),"profile");}catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){AddLog("Using default preferences");} }
 
-    public void AddLog(string message) { var lines=(log.Text+ $"[{DateTime.Now:HH:mm:ss}] {message}\n").Split('\n');log.Text=string.Join("\n",lines.TakeLast(16)); }
+    void ApplyAllOffStartup()
+    {
+        var marker=System.IO.Path.Combine(folder,"all-off-defaults-v2.flag");
+        values=ControlCatalog.AllOff(values);
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var path=System.IO.Path.Combine(folder,"preferences.json");
+            var backup=System.IO.Path.Combine(folder,"preferences.before-all-off-v2.json");
+            if(File.Exists(path)&&!File.Exists(backup))File.Copy(path,backup);
+            File.WriteAllText(path,JsonSerializer.Serialize(values,new JsonSerializerOptions{WriteIndented=true}));
+            File.WriteAllText(marker,"All toggles start off on every launch. Sliders and bindings are preserved; named profiles can be loaded explicitly.");
+        }
+        catch(Exception e)when(e is IOException or UnauthorizedAccessException){AddLog("Toggles reset to off; preferences could not be persisted");}
+    }
+
+    void ApplyContentLayout(bool force=false)
+    {
+        if(cardPlacements.Count==0)return;
+        bool narrow=scroller.ActualWidth>0?scroller.ActualWidth<700:ActualWidth<1280;
+        if(!force&&narrowLayout==narrow)return;
+        narrowLayout=narrow;content.ColumnDefinitions.Clear();content.RowDefinitions.Clear();
+        for(int i=0;i<(narrow?1:2);i++)content.ColumnDefinitions.Add(new ColumnDefinition());
+        int rows=narrow?cardPlacements.Count:Math.Max(3,cardPlacements.Values.Max(p=>p.Row+p.RowSpan));
+        for(int i=0;i<rows;i++)content.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        int row=0;
+        foreach(var (element,placement) in cardPlacements)
+        {
+            Grid.SetColumn(element,narrow?0:placement.Column);Grid.SetRow(element,narrow?row++:placement.Row);
+            Grid.SetColumnSpan(element,narrow?1:placement.ColumnSpan);Grid.SetRowSpan(element,narrow?1:placement.RowSpan);
+        }
+    }
+
+    public void AddLog(string message) {
+        var line=$"[{DateTime.Now:HH:mm:ss}] {message}\n";
+        var lines=(log.Text+line).Split('\n');log.Text=string.Join("\n",lines.TakeLast(16));
+        logScroll.ScrollToEnd();
+        try
+        {
+            Directory.CreateDirectory(folder);var path=System.IO.Path.Combine(folder,"runtime.log");
+            var history=File.Exists(path)?File.ReadAllLines(path):Array.Empty<string>();
+            File.WriteAllLines(path,history.Append(line.TrimEnd()).TakeLast(200));
+        }
+        catch(Exception e)when(e is IOException or UnauthorizedAccessException){}
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"--diagnostics")>=0)
+            try{File.AppendAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"module-diagnostics.txt"),line);}catch(IOException){}catch(UnauthorizedAccessException){}
+    }
 
     public void SetStatus(string value)=>status.Text=value;
 
@@ -261,9 +316,9 @@ public sealed class MenuWindow : Window
 
         var row=new Grid();row.ColumnDefinitions.Add(new ColumnDefinition());row.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});var t=Label(title,18,true);row.Children.Add(t);
 
-        if(key!=null){var on=new ToggleButton {IsChecked=On(key,true)};AutomationProperties.SetName(on,title+" enabled");on.Checked+=(_,_)=>Set(key,"True");on.Unchecked+=(_,_)=>Set(key,"False");Grid.SetColumn(on,1);row.Children.Add(on);}
+        if(key!=null){var on=new ToggleButton {IsChecked=key!="silent.enabled"&&On(key,true),IsEnabled=key!="silent.enabled",ToolTip=key=="silent.enabled"?"No verified external weapon integration is available":null};AutomationProperties.SetName(on,title+" enabled");on.Checked+=(_,_)=>Set(key,"True");on.Unchecked+=(_,_)=>Set(key,"False");Grid.SetColumn(on,1);row.Children.Add(on);}
 
-        s.Children.Add(row);if(caption!="")s.Children.Add(new TextBlock {Text=caption,FontSize=12,Foreground=White,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,8)});Grid.SetColumn(panel,x>0?1:0);Grid.SetRow(panel,y>=498?2:y>=280?1:0);if(w>700)Grid.SetColumnSpan(panel,2);if(h>400)Grid.SetRowSpan(panel,2);content.Children.Add(panel);return s;
+        s.Children.Add(row);if(caption!="")s.Children.Add(new TextBlock {Text=caption,FontSize=12,Foreground=White,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,8)});Grid.SetColumn(panel,x>0?1:0);Grid.SetRow(panel,y>=498?2:y>=280?1:0);if(w>700)Grid.SetColumnSpan(panel,2);if(key=="esp.enabled"&&h>400)Grid.SetRowSpan(panel,2);content.Children.Add(panel);return s;
 
     }
 
@@ -299,7 +354,9 @@ public sealed class MenuWindow : Window
 
     {
 
-        var check=new CheckBox {Content=label,IsChecked=On(key,fallback),Margin=new Thickness(0,8,0,0)};AutomationProperties.SetName(check,label);check.Checked+=(_,_)=>Set(key,"True");check.Unchecked+=(_,_)=>Set(key,"False");card.Children.Add(check);
+        var check=new CheckBox {Content=label,IsChecked=On(key,fallback),Margin=new Thickness(0,8,0,0)};
+        
+        AutomationProperties.SetName(check,label);check.Checked+=(_,_)=>Set(key,"True");check.Unchecked+=(_,_)=>Set(key,"False");card.Children.Add(check);
 
     }
 
@@ -317,13 +374,13 @@ public sealed class MenuWindow : Window
 
     }
 
-    void Aim(double x=0,double y=0,double h=268){var c=Card("⌖   Aim Assist","Adjust your cosmetic aim controls.",x,y,508,h,"aim.enabled");Select(c,"Aim Type","aim.type","Smooth","Linear","Instant");Range(c,"FOV","aim.fov",10,250,120," px");Range(c,"Smoothing","aim.smooth",0,100,35," %");Select(c,"Target Bone","aim.bone","Head","Torso","Nearest");Bind(c,"Keybind","aim.key","Mouse 5");}
+    void Aim(double x=0,double y=0,double h=268){var c=Card("⌖   Aim Assist","External camera aim · hold key or use toggle. Visibility uses conservative part bounds.",x,y,508,h,"aim.enabled");Select(c,"Aim Type","aim.type","Smooth","Linear","Instant");Range(c,"FOV","aim.fov",10,250,120," px");Range(c,"Smoothing","aim.smooth",0,100,35," %");Select(c,"Target Bone","aim.bone","Head","Torso","Nearest");Bind(c,"Keybind","aim.key","Mouse 5");}
 
-    void Silent(double x=524,double y=0){var c=Card("⌖   Silent Aim","Targeting options · interface only.",x,y,508,268,"silent.enabled");Select(c,"Mode","silent.mode","Hit Scan","Closest");Range(c,"FOV","silent.fov",10,250,180," px");Range(c,"Hit Chance","silent.chance",0,100,100," %");Select(c,"Target Bone","silent.bone","Head","Torso","Random");var g=new Grid();g.ColumnDefinitions.Add(new ColumnDefinition());g.ColumnDefinitions.Add(new ColumnDefinition());var a=new StackPanel();var b=new StackPanel();Grid.SetColumn(b,1);Check(a,"Wall Check","silent.wall",true);Check(a,"Visible Check","silent.visible",true);Check(b,"Prediction","silent.predict");Check(b,"Auto Shot","silent.auto",true);g.Children.Add(a);g.Children.Add(b);c.Children.Add(g);}
+    void Silent(double x=524,double y=0){var c=Card("⌖   Silent Aim","Unavailable: no verified weapon integration.",x,y,508,268,"silent.enabled");Select(c,"Mode","silent.mode","Hit Scan","Closest");Range(c,"FOV","silent.fov",10,250,180," px");Range(c,"Hit Chance","silent.chance",0,100,100," %");Select(c,"Target Bone","silent.bone","Head","Torso","Random");var g=new Grid();g.ColumnDefinitions.Add(new ColumnDefinition());g.ColumnDefinitions.Add(new ColumnDefinition());var a=new StackPanel();var b=new StackPanel();Grid.SetColumn(b,1);Check(a,"Wall Check","silent.wall",true);Check(a,"Visible Check","silent.visible",true);Check(b,"Prediction","silent.predict");Check(b,"Auto Shot","silent.auto",true);g.Children.Add(a);g.Children.Add(b);c.Children.Add(g);}
 
-    void Trigger(){var c=Card("ϟ   Trigger","Configure your trigger interface settings.",0,280,508,205,"trigger.enabled");Range(c,"Delay","trigger.delay",0,100,35," ms");Range(c,"Burst","trigger.burst",1,10,3," shots");Bind(c,"Keybind","trigger.key","Mouse 4");}
+    void Trigger(){var c=Card("ϟ   Trigger","Hold key to fire over a projected avatar box. Optional part-bound occlusion check.",0,280,508,245,"trigger.enabled");Range(c,"Delay","trigger.delay",0,100,35," ms");Range(c,"Burst","trigger.burst",1,10,3," shots");Bind(c,"Keybind","trigger.key","Mouse 4");Check(c,"Check part occlusion","trigger.visible");}
 
-    void Movement(double y=498){var c=Card("↗   Movement","Movement and traversal options · UI only.",0,y,508,254,"move.enabled");Bind(c,"Flight","move.fly","F");Bind(c,"Infinite Jump","move.jump","Space");Bind(c,"Click TP","move.tp","Mouse 3");Range(c,"Speed","move.speed",1,3,1.25," ×");}
+    void Movement(double y=498){var c=Card("↗   Movement","Pinned client · all experiences. Arm each feature; server corrections may override it.",0,y,508,420,"move.enabled");Check(c,"Arm Flight · press bound key to toggle","move.flight");Bind(c,"Flight key","move.fly","F");Range(c,"Flight speed","move.flight.speed",1,150,32," studs/s");Check(c,"Noclip","move.noclip");Check(c,"Infinite Jump","move.infinitejump");Bind(c,"Jump key","move.jump","Space");Check(c,"Surface Click TP","move.teleport");Bind(c,"Teleport key","move.tp","Mouse 3");Check(c,"Modify walk speed","move.speed.enabled");Range(c,"Speed","move.speed",1,3,1.25," ×");}
 
     bool ApplyCaptureAffinity(bool enabled)
 
@@ -402,7 +459,7 @@ public sealed class MenuWindow : Window
 
     }
 
-    void Esp(double x=524,double y=280,double h=472){var c=Card("◇   ESP","Player visualization options · interface only.",x,y,508,h,"esp.enabled");var g=new Grid {Margin=new Thickness(0,12,0,0)};g.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(145)});g.ColumnDefinitions.Add(new ColumnDefinition());var a=new StackPanel();foreach(var (name,key,on) in new[]{("Players","players",true),("Boxes","box",true),("Names","names",true),("Health Bars","health",true),("Skeleton","skeleton",false),("Distance","distance",false),("Items","items",false),("Weapons","weapons",true)})Check(a,name,"esp."+key,on);g.Children.Add(a);var b=new StackPanel {Margin=new Thickness(14,0,0,0)};Grid.SetColumn(b,1);b.Children.Add(Label("Box Type",15));var combo=new ComboBox {ItemsSource=new[]{"Corner","Full","Filled"},SelectedItem=Get("esp.style","Corner"),Margin=new Thickness(0,10,0,20)};combo.SelectionChanged+=(_,_)=>Set("esp.style",combo.SelectedItem?.ToString()??"Corner");b.Children.Add(combo);b.Children.Add(Label("Max Distance",15));var range=new Slider {Minimum=50,Maximum=2000,Value=double.TryParse(Get("esp.range","500"),out var v)?v:500,Margin=new Thickness(0,12,0,0)};var read=Label(range.Value+" m",14);range.ValueChanged+=(_,e)=>{read.Text=$"{e.NewValue:0} m";Set("esp.range",e.NewValue.ToString(CultureInfo.InvariantCulture));};b.Children.Add(range);b.Children.Add(read);foreach(var (name,key,defaultColor) in new[]{("Color (Enemy)","esp.enemy","Rose"),("Color (Team)","esp.team","Cream")}){b.Children.Add(new TextBlock {Text=name,FontSize=15,Margin=new Thickness(0,24,0,10),Foreground=White});var pick=new ComboBox {ItemsSource=new[]{"Rose","Cream","Mint","Copper","Lavender"},SelectedItem=Get(key,defaultColor)};pick.SelectionChanged+=(_,_)=>Set(key,pick.SelectedItem?.ToString()??defaultColor);b.Children.Add(pick);}g.Children.Add(b);c.Children.Add(g);}
+    void Esp(double x=524,double y=280,double h=472){var c=Card("◇   ESP","Live-data renderer · requires a supported client and a spawned character.",x,y,508,h,"esp.enabled");var g=new Grid {Margin=new Thickness(0,12,0,0)};g.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(145)});g.ColumnDefinitions.Add(new ColumnDefinition());var a=new StackPanel();foreach(var (name,key,on) in new[]{("Players","players",true),("Boxes","box",true),("Names","names",true),("Health Bars","health",true),("Skeleton","skeleton",false),("Distance","distance",false),("Items","items",false),("Weapons","weapons",true)})Check(a,name,"esp."+key,on);g.Children.Add(a);var b=new StackPanel {Margin=new Thickness(14,0,0,0)};Grid.SetColumn(b,1);b.Children.Add(Label("Box Type",15));var combo=new ComboBox {ItemsSource=new[]{"Corner","Full","Filled"},SelectedItem=Get("esp.style","Corner"),Margin=new Thickness(0,10,0,20)};combo.SelectionChanged+=(_,_)=>Set("esp.style",combo.SelectedItem?.ToString()??"Corner");b.Children.Add(combo);b.Children.Add(Label("Max Distance",15));var range=new Slider {Minimum=50,Maximum=2000,Value=double.TryParse(Get("esp.range","500"),out var v)?v:500,Margin=new Thickness(0,12,0,0)};var read=Label(range.Value+" m",14);range.ValueChanged+=(_,e)=>{read.Text=$"{e.NewValue:0} m";Set("esp.range",e.NewValue.ToString(CultureInfo.InvariantCulture));};b.Children.Add(range);b.Children.Add(read);foreach(var (name,key,defaultColor) in new[]{("Color (Enemy)","esp.enemy","Rose"),("Color (Team)","esp.team","Cream")}){b.Children.Add(new TextBlock {Text=name,FontSize=15,Margin=new Thickness(0,24,0,10),Foreground=White});var pick=new ComboBox {ItemsSource=new[]{"Rose","Cream","Mint","Copper","Lavender"},SelectedItem=Get(key,defaultColor)};pick.SelectionChanged+=(_,_)=>Set(key,pick.SelectedItem?.ToString()??defaultColor);b.Children.Add(pick);}g.Children.Add(b);c.Children.Add(g);}
 
     public void ShowPage(string name)
 
@@ -414,16 +471,19 @@ public sealed class MenuWindow : Window
 
         if(name=="Dashboard"){Aim();Silent();Trigger();Movement();Esp();}
 
-        else if(name=="Aimbot"){Aim();Silent();Trigger();var c=Card("Target filters","Additional cosmetic options.",524,280,508,300);Check(c,"Team Check","aim.team",true);Check(c,"Visible Only","aim.visible",true);Check(c,"Draw FOV","aim.circle",true);Check(c,"Sticky Target","aim.sticky");Bind(c,"Toggle key","aim.toggle","Q");}
+        else if(name=="Aimbot"){Aim();Silent();Trigger();var c=Card("Target filters","Team/sticky filters. Visibility uses conservative part bounds; Terrain is unsupported.",524,280,508,300);Check(c,"Team Check","aim.team",true);Check(c,"Part visibility (no Terrain)","aim.visible",true);Check(c,"Draw FOV","aim.circle",true);Check(c,"Sticky Target","aim.sticky");Bind(c,"Toggle key","aim.toggle","Q");}
 
-        else if(name=="Visuals"){Esp(0,0,600);var c=Card("World & Camera","Environment interface options.",524,0,508,380);Check(c,"Fullbright","world.bright");Check(c,"Remove Fog","world.fog");Check(c,"Disable Shadows","world.shadow");Range(c,"Camera FOV","world.fov",40,120,90,"°");Range(c,"Time of Day","world.time",0,24,14," h");Bind(c,"Free Camera","world.free","V");}
+        else if(name=="Visuals"){Esp(0,0,600);var c=Card("World & Camera","External lighting and camera overrides; restored on disable/focus loss.",524,0,508,490);Check(c,"Fullbright","world.bright");Check(c,"Remove Fog","world.fog");Check(c,"Disable Shadows","world.shadow");Check(c,"Override camera FOV","world.camera.enabled");Range(c,"Camera FOV","world.fov",40,120,90,"°");Check(c,"Arm free camera · IJKL / UO / arrows / RMB","world.free.enabled");Bind(c,"Camera toggle","world.free","V");Range(c,"Camera speed","world.free.speed",1,150,32," studs/s");var unavailable=new StackPanel{IsEnabled=false,Opacity=.45,ToolTip="No validated time-of-day layout"};Range(unavailable,"Time of Day","world.time",0,24,14," h");c.Children.Add(unavailable);}
 
-        else if(name=="Misc"){Movement(0);CapturePrivacy();var c=Card("HUD & Utilities","Local interface controls.",524,0,508,380);Check(c,"Custom Crosshair","misc.cross",true);Check(c,"Watermark","misc.watermark",true);Check(c,"FPS Counter","misc.fps");Check(c,"Keybind List","misc.keys");Check(c,"Auto Interact","misc.interact");Check(c,"Anti AFK","misc.afk");Range(c,"Crosshair Size","misc.size",2,25,7," px");Bind(c,"Utility Key","misc.key","End");PackMiscColumns();}
+        else if(name=="Misc"){Movement(0);CapturePrivacy();var c=Card("HUD & Utilities","Local interface controls.",524,0,508,380);Check(c,"Custom Crosshair","misc.cross",true);Check(c,"Watermark","misc.watermark",true);Check(c,"FPS Counter","misc.fps");Check(c,"Keybind List","misc.keys");Check(c,"Auto Interact · standard ProximityPrompt","misc.interact");Check(c,"Anti AFK · focused window only","misc.afk");Range(c,"Crosshair Size","misc.size",2,25,7," px");Bind(c,"Pause / resume all features","misc.key","End");PackMiscColumns();}
 
         else if(name=="Config"){var c=Card("Local configuration","Preferences are stored beside Latte.exe.",0,0,1032,300);var actions=new WrapPanel {Margin=new Thickness(0,25,0,0)};foreach(var (label,action) in new (string,Action)[]{("Save profile",()=>{Save("profile.json");AddLog("Local profile saved");}),("Load profile",()=>{if(!File.Exists(System.IO.Path.Combine(folder,"profile.json"))){AddLog("Save a profile first");return;}Load("profile.json");UpdateCapturePreference(On("ui.streamproof"),false);ShowPage(page);AddLog("Local profile loaded");}),("Reset controls",()=>{ReplaceSettings(new Dictionary<string,string>(),"reset");UpdateCapturePreference(false,false);Save("preferences.json");ShowPage(page);AddLog("Control defaults restored");})}){var b=Button(label,action);b.Margin=new Thickness(0,0,20,0);actions.Children.Add(b);}c.Children.Add(actions);c.Children.Add(new TextBlock {Text="DELETE  show / hide menu\nLatte waits for the Roblox Player window and hides when you switch apps.\nExit Latte using × or the system tray menu.",FontSize=18,Foreground=Cream,Margin=new Thickness(0,30,0,0)});}
 
-        else {var c=Card("Console","Real overlay lifecycle events appear in the Live Log.",0,0,1032,300);c.Children.Add(new TextBlock {Text="Window detection: Roblox Player\nOverlay: native Windows compositing\nGameplay controls: cosmetic\nMenu shortcut: Delete\nPreferences: local JSON",FontFamily=new FontFamily("Consolas"),FontSize=21,Foreground=Cream,Margin=new Thickness(0,30,0,0)});}
+        else {var c=Card("Console","Real overlay lifecycle events appear in the Live Log.",0,0,1032,300);c.Children.Add(new TextBlock {Text="Window detection: Roblox Player\nOverlay: native Windows compositing\nGameplay: experimental pinned-client adapter\nMenu shortcut: Delete\nPreferences: local JSON",FontFamily=new FontFamily("Consolas"),FontSize=21,Foreground=Cream,Margin=new Thickness(0,30,0,0)});}
 
+        cardPlacements.Clear();
+        foreach(UIElement element in content.Children)cardPlacements[element]=(Grid.GetColumn(element),Grid.GetRow(element),Grid.GetColumnSpan(element),Grid.GetRowSpan(element));
+        ApplyContentLayout(true);scroller.ScrollToTop();
     }
 
     public void ShowLoading(double progress)
@@ -441,8 +501,9 @@ public sealed class MenuWindow : Window
     public async Task SmokeTest()
 
     {
+        if(ControlCatalog.All.Values.Where(d=>d.Kind==ControlKind.Toggle).Any(d=>CurrentSettings.Toggle(d.Key)))throw new Exception("A toggle started enabled");
 
-        foreach(var name in navigation.Keys){ShowPage(name);UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);if(content.Children.Count==0)throw new Exception("Empty page "+name);}
+        foreach(var name in navigation.Keys){ShowPage(name);UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);if(content.Children.Count==0)throw new Exception("Empty page "+name);if(name is "Visuals" or "Aimbot")Capture("preview-"+name.ToLowerInvariant()+".png");}
 
         var previous=new Dictionary<string,string>(values);
 
@@ -454,7 +515,7 @@ public sealed class MenuWindow : Window
 
         if(!UpdateCapturePreference(false,false))throw new Exception("Capture exclusion could not be disabled");
 
-        values=previous;UpdateCapturePreference(On("ui.streamproof"),false);
+        values=new(previous);UpdateCapturePreference(On("ui.streamproof"),false);
 
         await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture("preview-misc.png");
 
@@ -469,14 +530,14 @@ public sealed class MenuWindow : Window
         SettingsChanged+=Observe;
         var toggle=Find<ToggleButton>(content).First(t=>AutomationProperties.GetName(t)=="⌖   Aim Assist enabled");var old=toggle.IsChecked;toggle.IsChecked=old!=true;if(On("aim.enabled")== (old==true))throw new Exception("Toggle failure");
 
-        var slider=Find<Slider>(content).First();slider.Value=135;if(Get("aim.fov","")!="135")throw new Exception("Slider failure");
+        var slider=Find<Slider>(content).First();slider.Value=slider.Minimum;slider.Value=135;if(Get("aim.fov","")!="135")throw new Exception("Slider failure");
 
         var select=Find<ComboBox>(content).First();select.SelectedIndex=1;if(Get("aim.type","")!="Linear")throw new Exception("Dropdown failure");
 
         Save("smoke-profile.json");ReplaceSettings(new Dictionary<string,string>(),"reset");Load("smoke-profile.json");if(Get("aim.fov","")!="135")throw new Exception("Profile failure");
         if(!changes.Any(c=>c.Reason=="control"&&c.ChangedKeys.Contains("aim.fov"))||!changes.Any(c=>c.Reason=="profile")||!changes.Any(c=>c.Reason=="reset"))throw new Exception("Module notifications missing");
         SettingsChanged-=Observe;
-        File.Delete(System.IO.Path.Combine(folder,"smoke-profile.json"));values=previous;Save("preferences.json");ShowPage("Dashboard");UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);await Task.Delay(120);Capture("preview.png");ShowLoading(.6);UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture("loading-preview.png");FinishLoading();
+        File.Delete(System.IO.Path.Combine(folder,"smoke-profile.json"));values=new(previous);Save("preferences.json");ShowPage("Dashboard");UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);await Task.Delay(120);Capture("preview.png");ShowLoading(.6);UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture("loading-preview.png");FinishLoading();
 
         var originals=new Dictionary<string,string>(values);
 
@@ -488,19 +549,27 @@ public sealed class MenuWindow : Window
 
         values["esp.style"]="Full";values["esp.enemy"]="Mint";characterPreview!.Rotate();ShowPage("Dashboard");UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture("preview-3d-rotated.png");
 
-        values=originals;ShowPage("Dashboard");Save("preferences.json");
+        values=new(originals);ShowPage("Dashboard");Save("preferences.json");
 
         Width=1100;Height=760;UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);await Task.Delay(80);Capture("preview-compact.png");
+        if(content.ColumnDefinitions.Count!=1)throw new Exception("Compact cards did not stack");
+        scroller.ScrollToVerticalOffset(180);UpdateLayout();ShowPage("Dashboard");UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
+        if(scroller.VerticalOffset>.1)throw new Exception("Page navigation kept an old scroll offset");
 
         Width=1500;Height=760;UpdateLayout();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);await Task.Delay(80);Capture("preview-wide.png");
+        if(content.ColumnDefinitions.Count!=2)throw new Exception("Wide cards did not restore two columns");
 
         Width=1440;Height=900;UpdateLayout();
 
-        File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"smoke-test.txt"),"PASS: six pages, toggle, slider, dropdown, profile roundtrip, module control/profile/reset notifications, dashboard render, loading render, native capture-exclusion enable/query/disable.\n");
+        File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"smoke-test.txt"),"PASS: all toggles initially off, six pages, toggle, slider, dropdown, profile roundtrip, module control/profile/reset notifications, narrow/wide card reflow, page scroll reset, dashboard render, loading render, native capture-exclusion enable/query/disable.\n");
 
     }
 
     void Capture(string file){var bitmap=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);bitmap.Render(this);var e=new PngBitmapEncoder();e.Frames.Add(BitmapFrame.Create(bitmap));using var f=File.Create(System.IO.Path.Combine(AppContext.BaseDirectory,file));e.Save(f);}
 
 }
+
+
+
+
 
