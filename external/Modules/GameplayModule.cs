@@ -42,6 +42,10 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     readonly UtilityActions utilities=new(new DesktopUtilityInput());
     readonly FreeCamera freeCamera=new();
     readonly RawMouse rawMouse=new();
+    readonly SilentAim silent=new();
+    readonly TriggerPulse silentPulse=new(TriggerInput.Button);
+    readonly TriggerSequence silentSequence=new();
+    double silentGrace;
     InputEdges? input;
     long inputTarget;
     bool inputPrimed;
@@ -124,7 +128,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     {
         settings=change.Settings;profilePlace=change.PlaceId;writeBlocked=false;speedRejected=false;
         ConfigureInput();
-        if(settings.Toggle("silent.enabled"))context?.Log("Silent aim cannot start: no measured weapon shot-direction/hit-registration integration is configured");
+        if(settings.Toggle("silent.enabled"))context?.Log("Silent aim armed: mouse writes stay gated until MouseService.MousePosition calibrates against the cursor");
         SafeRestore();scene.Dispose();aimLatched=false;stickyTarget=0;held.Clear();trigger.Reset();inputPrimed=false;
         if(visible)Cadence(true);
     }
@@ -177,12 +181,12 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 Cadence(false);
                 Timing(false);
                 SafeRestore();scene.Dispose();GameState.Frame=null;memory?.Dispose();memory=null;reader=null;previous=null;Volatile.Write(ref inputTarget,0);
-                Report(settings?.Toggle("silent.enabled")==true?"Silent aim unavailable: weapon integration missing":"All gameplay features off");return;
+                Report("All gameplay features off");return;
             }
             Timing(true);
             Connect();if(reader==null||memory==null)return;
             Volatile.Write(ref inputTarget,memory.Window.ToInt64());
-            var frame=reader.ReadFrame(settings!.Toggle("esp.skeleton")||settings.Toggle("aim.enabled"));
+            var frame=reader.ReadFrame(settings!.Toggle("esp.skeleton")||settings.Toggle("aim.enabled")||settings.Toggle("silent.enabled"));
             double readMilliseconds=(clock.Elapsed.TotalSeconds-now)*1000;
             if(frame==null){GameState.Frame=null;SafeRestore();Report(reader.Status);return;}
             if(profilePlace!=0&&profilePlace!=frame.PlaceId){SafeRestore();GameState.Frame=null;Report("Waiting for this game's saved settings");return;}
@@ -202,7 +206,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             if(freeCamera.Active){Restore(frame);trigger.Reset();aimLatched=false;stickyTarget=0;}
             else
             {
-                Aim(frame,(float)dt);Trigger(frame,now);
+                Aim(frame,(float)dt);Silent(frame,now);Trigger(frame,now);
                 if(settings!.Toggle("move.enabled"))Move(frame,(float)dt);
                 else{if(settings.Toggle("move.flight")&&Pressed(settings.Text("move.fly")))context?.Log("Flight key received · enable Movement to use armed flight");Restore(frame);}
             }
@@ -214,7 +218,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 var p=frame.Local.Position;
                 File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"gameplay-diagnostics.csv"),FormattableString.Invariant($"{now:F3},{dt:F4},{flying},{freeCamera.Active},{p.X:F4},{p.Y:F4},{p.Z:F4},{(clock.Elapsed.TotalSeconds-now)*1000:F2},{readMilliseconds:F2},{(clock.Elapsed.TotalSeconds-actionStarted)*1000:F2}\n"));
             }
-            Report($"Live data ready · {frame.Others.Length} remote avatars · "+(freeCamera.Active?"free camera (IJKL / UO / arrows / RMB)":flying?"flight active":"actions ready")+(WantsScene(settings)?" · "+scene.Status:""));
+            Report($"Live data ready · {frame.Others.Length} remote avatars · "+(freeCamera.Active?"free camera (IJKL / UO / arrows / RMB)":flying?"flight active":"actions ready")+(WantsScene(settings)?" · "+scene.Status:"")+(settings.Toggle("silent.enabled")?" · "+silent.Status:""));
         }
         catch(Exception e)when(e is Win32Exception or InvalidOperationException or ArgumentException)
         {
@@ -227,8 +231,8 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     internal static bool WantsWorld(ControlSettings settings)=>settings.Toggle("world.bright")||settings.Toggle("world.fog")||settings.Toggle("world.shadow")||settings.Toggle("world.camera.enabled");
     internal static bool WantsScene(ControlSettings settings)=>settings.Toggle("esp.enabled")&&settings.Toggle("esp.items")
         ||settings.Toggle("aim.enabled")&&settings.Toggle("aim.visible")||settings.Toggle("move.enabled")&&settings.Toggle("move.teleport")
-        ||settings.Toggle("trigger.enabled")&&settings.Toggle("trigger.visible")||settings.Toggle("misc.interact");
-    internal static bool WantsGameData(ControlSettings settings)=>settings.Toggle("esp.enabled")||settings.Toggle("aim.enabled")||settings.Toggle("move.enabled")||settings.Toggle("trigger.enabled")||WantsWorld(settings)
+        ||settings.Toggle("trigger.enabled")&&settings.Toggle("trigger.visible")||settings.Toggle("silent.enabled")&&settings.Toggle("silent.wall")||settings.Toggle("misc.interact");
+    internal static bool WantsGameData(ControlSettings settings)=>settings.Toggle("esp.enabled")||settings.Toggle("aim.enabled")||settings.Toggle("move.enabled")||settings.Toggle("trigger.enabled")||settings.Toggle("silent.enabled")||WantsWorld(settings)
         ||settings.Toggle("world.free.enabled")||settings.Toggle("misc.interact")||settings.Toggle("misc.afk");
     void Camera(GameFrame frame,float dt)
     {
@@ -261,6 +265,37 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         var forward=-new Vector3(frame.CameraRotation.M13,frame.CameraRotation.M23,frame.CameraRotation.M33);
         var direction=Targeting.SmoothDirection(forward,point-frame.CameraPosition,settings.Number("aim.smooth"),dt,settings.Text("aim.type"));
         memory.Write(frame.Camera+GameLayout.CameraRotation,Rotation9.LookAt(frame.CameraPosition,frame.CameraPosition+direction));
+    }
+    Vector3 Lead(Avatar avatar)
+    {
+        var velocity=memory!.Read<Vector3>(avatar.Primitive+GameLayout.Velocity);
+        return GameState.Finite(velocity)&&velocity.Length()<300?velocity*SilentAim.LeadSeconds:Vector3.Zero;
+    }
+    void ReleaseSilent(bool physical)
+    {
+        silentSequence.Reset();silentPulse.Reset(physical);silentGrace=0;
+        if(memory!=null&&GetCursorPos(out var point)&&ScreenToClient(memory.Window,ref point))silent.Release(memory,new Vector2(point.X,point.Y));
+        else silent.Release(null,null);
+    }
+    void Silent(GameFrame frame,double now)
+    {
+        if(settings==null||memory==null)return;
+        bool physical=PhysicalLeftDown();
+        if(!settings.Toggle("silent.enabled")){ReleaseSilent(physical);return;}
+        if(!GetCursorPos(out var point)||!ScreenToClient(memory.Window,ref point)||!GetClientRect(memory.Window,out var bounds)||bounds.Right<=0||bounds.Bottom<=0)
+        {ReleaseSilent(physical);return;}
+        bool wall=settings.Toggle("silent.wall");
+        if(wall&&frame.Scene?.Complete!=true){ReleaseSilent(physical);silent.Block("Silent aim gated: wall check needs a complete scene snapshot");return;}
+        var cursor=new Vector2(point.X,point.Y);
+        bool autoKey=settings.Toggle("silent.auto")&&Down(KeyCode(settings.Text("silent.key")));
+        var pick=silent.Pick(memory,frame,settings,cursor,bounds.Right,bounds.Bottom,physical||autoKey||silentPulse.Held,now,
+            wall?(_,world)=>SceneGeometry.Visible(frame.Scene!,frame.CameraPosition,world):null,Lead);
+        bool fire=autoKey&&pick!=null&&silentSequence.Step(pick.Avatar.Player,true,now,.03,1);
+        if(!autoKey||pick==null)silentSequence.Reset();
+        if(fire&&!(GetForegroundWindow()==memory.Window&&reader!.StillCurrent(frame))){silentSequence.Reset();fire=false;}
+        silentPulse.Tick(fire,physical,now);
+        if(pick!=null&&(physical||silentPulse.Held))silentGrace=now+.03;
+        silent.Apply(memory,pick,pick!=null&&(physical||silentPulse.Held||now<silentGrace),cursor);
     }
     void Trigger(GameFrame frame,double now)
     {
@@ -547,6 +582,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             {context?.Log(component+" restoration unavailable: "+e.Message);}
         }
         Attempt(utilities.Reset,"Input");
+        Attempt(()=>ReleaseSilent(PhysicalLeftDown()),"Silent aim");
         Attempt(()=>clickPulse.Reset(PhysicalLeftDown()),"Trigger input");
         if(reader!=null&&memory!=null)
         {

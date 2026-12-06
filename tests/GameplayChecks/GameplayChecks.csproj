@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><PlatformTarget>x64</PlatformTarget></PropertyGroup>
   <ItemGroup>
     <None Include="../../external/reference/memory-layout-a6be0dc9d0dd480e.json" Link="reference/layout.json" CopyToOutputDirectory="PreserveNewest"/>
@@ -21,5 +21,6 @@
     <Compile Include="../../external/Modules/HighResolutionTicker.cs" Link="HighResolutionTicker.cs"/>
     <Compile Include="../../external/Modules/GameProfiles.cs" Link="GameProfiles.cs"/>
     <Compile Include="../../external/Modules/JumpOverride.cs" Link="JumpOverride.cs"/>
+    <Compile Include="../../external/Modules/SilentAim.cs" Link="SilentAim.cs"/>
   </ItemGroup>
 </Project>
