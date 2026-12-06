@@ -15,7 +15,7 @@ public sealed class LicenseClient
  public const string Key="sb_publishable_pif1fP5KWCrgXO_COHuiNw_lbcVEk3o";
  public static readonly string Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Latte");
  public static string Device => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes((Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography","MachineGuid",null)?.ToString()??Environment.MachineName)+"|"+Environment.UserName))).ToLowerInvariant();
- readonly HttpClient http=new(){Timeout=TimeSpan.FromSeconds(25)};
+ readonly HttpClient http=new(){Timeout=TimeSpan.FromSeconds(15)};
  public string? UserId; public string? Token; public string? Refresh; public string? Email;
  public async Task<JsonObject> Request(string path,object? body=null,HttpMethod? method=null,bool auth=false)
  {

@@ -1,5 +1,13 @@
 # Release notes
 
+This update fixes the launcher account form and shows progress while it waits.
+
+- Account form errors (for example a password under 12 characters) were added below the card, out of sight, so Send verification code looked dead. Errors now show in bold and scroll into view.
+- A request slower than a quarter second shows a loading overlay with a spinner. The request timeout drops from 25 to 15 seconds, with plain messages for timeouts and no connection. Server-side email delay is unchanged.
+- Not run against the live signup service.
+
+## 3.1.22
+
 This update fixes a stall that stopped every feature and smooths camera aim.
 
 - A single failed game-memory read (for example while flight is running, or around a respawn) used to block all gameplay features until a setting was changed. Access now retries after one second on its own. Flight does not resume by itself; press the flight key again. The log says so.
