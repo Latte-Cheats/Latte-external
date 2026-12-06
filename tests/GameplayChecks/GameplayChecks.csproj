@@ -22,5 +22,6 @@
     <Compile Include="../../external/Modules/GameProfiles.cs" Link="GameProfiles.cs"/>
     <Compile Include="../../external/Modules/JumpOverride.cs" Link="JumpOverride.cs"/>
     <Compile Include="../../external/Modules/SilentAim.cs" Link="SilentAim.cs"/>
+    <Compile Include="../../external/Modules/MouseAim.cs" Link="MouseAim.cs"/>
   </ItemGroup>
 </Project>

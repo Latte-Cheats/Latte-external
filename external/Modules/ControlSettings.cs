@@ -47,7 +47,7 @@ public static class ControlCatalog
         void Number(string key, double value, double min, double max) => d.Add(key, new(key, ControlKind.Number, value.ToString(CultureInfo.InvariantCulture), min, max));
         void Choice(string key, params string[] options) => d.Add(key, new(key, ControlKind.Choice, options[0], Choices: options));
         void Key(string key, string value) => d.Add(key, new(key, ControlKind.Keybind, value));
-        Toggle("aim.enabled"); Choice("aim.type", "Smooth", "Linear", "Instant");
+        Toggle("aim.enabled"); Choice("aim.type", "Smooth", "Linear", "Instant"); Choice("aim.method", "Mouse", "Camera");
         Number("aim.fov", 120, 10, 250); Number("aim.smooth", 35, 0, 100);
         Choice("aim.bone", "Head", "Torso", "Nearest"); Key("aim.key", "Mouse 5");
         Toggle("aim.team"); Toggle("aim.visible"); Toggle("aim.circle"); Toggle("aim.sticky"); Key("aim.toggle", "Q");

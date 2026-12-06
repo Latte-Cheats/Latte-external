@@ -84,6 +84,7 @@ internal static class Program
         ProfileChecks.Run();
         TriggerPulseChecks.Run();
         SilentChecks.Run();
+        MouseAimChecks.Run();
         IntPtr allocation=Marshal.AllocHGlobal(64);
         try
         {
@@ -163,3 +164,4 @@ internal static class Program
         Console.WriteLine("All checks used self-owned memory and synthetic render data; no live gameplay write was tested.");
     }
 }
+

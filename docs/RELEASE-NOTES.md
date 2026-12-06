@@ -1,5 +1,16 @@
 # Release notes
 
+This update fixes a stall that stopped every feature and smooths camera aim.
+
+- A single failed game-memory read (for example while flight is running, or around a respawn) used to block all gameplay features until a setting was changed. Access now retries after one second on its own. Flight does not resume by itself; press the flight key again. The log says so.
+- Camera aim skips errors under about 0.1 degrees so it stops jittering on target, and smoothed modes cap turn speed at about 860 degrees per second so a stale frame or a target swap cannot snap the view. Instant mode is unchanged. The cap is an uncalibrated constant, not tuned in a game.
+- Aim Assist has a new Method control, default Mouse. Mouse sends small relative mouse moves toward the target and lets the game turn its own camera, so it no longer fights a game that resets the camera every frame. It paces one correction per game frame, caps each step at 120 counts and learns pixels per count from the observed response, starting from a cautious guess. Camera keeps the old direct camera write. The step rate and gain learning are uncalibrated; they have not been tuned in a game.
+- Silent aim is unchanged from 3.1.21 and is still gated on mouse-field calibration. Not run against Roblox.
+
+Verification: builds and the standalone checks pass locally. None of this has been run against Roblox.
+
+## 3.1.21
+
 This update adds silent aim, off by default and gated at runtime.
 
 - Silent aim redirects the game's mouse position (MouseService.MousePosition) to the chosen target while you fire, then restores your cursor. Options: Hit Scan or Closest mode, FOV, hit chance, Head/Torso/Random bone, Wall Check, Visible Check, Prediction and Auto Shot with its own hold key (silent.key, default Mouse 2). Team check follows the Aim Assist team setting.

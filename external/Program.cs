@@ -12,7 +12,9 @@ public static class Program
     public static void Main(string[] args)
     {
         if (LatteLicensing.AutoUpdate.Worker(args)) return;
-        using var mutex = new Mutex(true, "Local\\LatteCopperOverlay", out var first);
+        // Preview and smoke runs use their own mutex so they can render beside a running Latte.
+        bool preview = args.Contains("--smoke-test") || args.Contains("--preview");
+        using var mutex = new Mutex(true, preview ? "Local\\LatteCopperOverlayPreview" : "Local\\LatteCopperOverlay", out var first);
         if (!first) { var noticeApp=new Application();noticeApp.Run(new LaunchNotice("Latte is already running","Open Roblox Player and press Delete to show the menu, or use the Latte system tray icon."));return; }
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.DispatcherUnhandledException += (_, e) =>

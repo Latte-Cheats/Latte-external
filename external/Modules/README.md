@@ -39,14 +39,14 @@ public void ApplySettings(SettingsChange change)
 
 ## Variables, schema version 2
 
-All 68 current controls are defined in `ControlSettings.cs`, including defaults,
+All 69 current controls are defined in `ControlSettings.cs`, including defaults,
 types, choices, and numeric bounds. `Toggle(key)` reads bool values, `Number(key)`
 reads doubles, and `Text(key)` reads choices or keybind names. `Values` exposes
 the complete read-only string map. Old snapshots do not change after later edits.
 
 | Group | Key suffixes (prepend the group and a dot) |
 | --- | --- |
-| `aim` | `enabled`, `type`, `fov`, `smooth`, `bone`, `key`, `team`, `visible`, `circle`, `sticky`, `toggle` |
+| `aim` | `enabled`, `type`, `method`, `fov`, `smooth`, `bone`, `key`, `team`, `visible`, `circle`, `sticky`, `toggle` |
 | `silent` | `enabled`, `mode`, `fov`, `chance`, `bone`, `wall`, `visible`, `predict`, `auto`, `key` |
 | `trigger` | `enabled`, `delay`, `burst`, `key`, `visible` |
 | `move` | `enabled`, `fly`, `jump`, `tp`, `speed`, `flight`, `flight.speed`, `noclip`, `teleport`, `infinitejump`, `speed.enabled` |

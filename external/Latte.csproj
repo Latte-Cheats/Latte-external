@@ -10,7 +10,7 @@
     <AssemblyName>Latte</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>../launcher/Assets/Latte.ico</ApplicationIcon>
-    <Version>3.1.21</Version>
+    <Version>3.1.22</Version>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../shared/**/*.cs" Link="Shared/%(RecursiveDir)%(Filename)%(Extension)" />
