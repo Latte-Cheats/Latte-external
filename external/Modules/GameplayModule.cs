@@ -54,6 +54,8 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     float? walkSpeedMirror,lastSpeedWrite;
     bool speedRejected;
     bool flying,writeBlocked;
+    double blockedUntil;
+    readonly MouseAimController mouseAim=new();
     byte? flightEvaluate,flightPlatform;
     ulong flightHumanoid,flightPrimitive;
     volatile bool visible,disposed;
@@ -195,6 +197,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             if(WantsScene(settings))frame=frame with{Scene=scene.Update(frame,memory.Id,now)};else scene.Dispose();
             GameState.Frame=frame;
             bool focused=GetForegroundWindow()==memory.Window;
+            if(writeBlocked&&now>=blockedUntil)writeBlocked=false;
             if(!focused||writeBlocked)
             {SafeRestore();aimLatched=false;stickyTarget=0;trigger.Reset();held.Clear();input?.Reset();inputPrimed=false;Report("Live data ready · actions inactive");return;}
             if(!reader.StillCurrent(frame)){SafeRestore();trigger.Reset();return;}
@@ -222,9 +225,9 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         }
         catch(Exception e)when(e is Win32Exception or InvalidOperationException or ArgumentException)
         {
-            GameState.Frame=null;writeBlocked=true;
+            GameState.Frame=null;writeBlocked=true;blockedUntil=now+1;
             trigger.Reset();aimLatched=false;stickyTarget=0;held.Clear();
-            Report("Game access stopped: "+e.Message);
+            Report("Game access stopped: "+e.Message+" · retrying; press the flight key again");
             SafeRestore();scene.Dispose();memory?.Dispose();memory=null;reader=null;previous=null;collision.Clear();walkSpeed=null;
         }
     }
@@ -252,20 +255,41 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     }
     void Aim(GameFrame frame,float dt)
     {
-        if(settings==null||memory==null||!settings.Toggle("aim.enabled")){stickyTarget=0;aimLatched=false;return;}
+        if(settings==null||memory==null||!settings.Toggle("aim.enabled")){stickyTarget=0;aimLatched=false;mouseAim.Reset();return;}
         if(Pressed(settings.Text("aim.toggle")))aimLatched=!aimLatched;
-        if(!aimLatched&&!Down(KeyCode(settings.Text("aim.key")))){stickyTarget=0;return;}
+        if(!aimLatched&&!Down(KeyCode(settings.Text("aim.key")))){stickyTarget=0;mouseAim.Reset();return;}
         bool visibility=settings.Toggle("aim.visible");
-        if(visibility&&frame.Scene?.Complete!=true){stickyTarget=0;return;}
-        if(!GetClientRect(memory.Window,out var bounds))return;
+        if(visibility&&frame.Scene?.Complete!=true){stickyTarget=0;mouseAim.Reset();return;}
+        if(!GetClientRect(memory.Window,out var bounds)){mouseAim.Reset();return;}
         var target=Targeting.Select(frame,bounds.Right,bounds.Bottom,settings.Number("aim.fov"),settings.Toggle("aim.team"),settings.Text("aim.bone"),settings.Toggle("aim.sticky")?stickyTarget:0,
             visibility?(_,point)=>SceneGeometry.Visible(frame.Scene!,frame.CameraPosition,point):null);
-        if(target==null){stickyTarget=0;return;}stickyTarget=target.Player;
+        if(target==null){stickyTarget=0;mouseAim.Reset();return;}stickyTarget=target.Player;
         var point=Targeting.Point(target,settings.Text("aim.bone"),frame.ViewProjection,bounds.Right,bounds.Bottom);
+        if(settings.Text("aim.method")=="Mouse")
+        {
+            if(!GameState.Project(point,frame.ViewProjection,bounds.Right,bounds.Bottom,out var spot)){mouseAim.Reset();return;}
+            var (mx,my)=mouseAim.Step(target.Player,spot-new Vector2(bounds.Right/2f,bounds.Bottom/2f),clock.Elapsed.TotalSeconds,settings.Number("aim.smooth"),settings.Text("aim.type"));
+            if(mx==0&&my==0)return;
+            if(GetForegroundWindow()!=memory.Window||!reader!.StillCurrent(frame)){mouseAim.Reset();return;}
+            try{TriggerInput.Move(mx,my);}
+            catch(Win32Exception e){mouseAim.Reset();context?.Log("Mouse aim input was blocked: "+e.Message);}
+            return;
+        }
         var forward=-new Vector3(frame.CameraRotation.M13,frame.CameraRotation.M23,frame.CameraRotation.M33);
         var direction=Targeting.SmoothDirection(forward,point-frame.CameraPosition,settings.Number("aim.smooth"),dt,settings.Text("aim.type"));
+        // Angle between the current and requested look; tiny errors are skipped so the camera does not jitter on target,
+        // and smoothed modes cap turn speed so a stale frame or a target swap cannot snap the view.
+        float turn=MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(forward),Vector3.Normalize(direction)),-1f,1f));
+        if(turn<.0017f)return;
+        if(settings.Text("aim.type")!="Instant"&&settings.Number("aim.smooth")>0)
+        {
+            float limit=MaxTurnPerSecond*Math.Max(dt,.001f);
+            if(turn>limit)direction=Vector3.Normalize(Vector3.Lerp(Vector3.Normalize(forward),Vector3.Normalize(direction),limit/turn));
+        }
         memory.Write(frame.Camera+GameLayout.CameraRotation,Rotation9.LookAt(frame.CameraPosition,frame.CameraPosition+direction));
     }
+    // Radians per second; uncalibrated, chosen so a 90 degree flick takes about a tenth of a second.
+    const float MaxTurnPerSecond=15f;
     Vector3 Lead(Avatar avatar)
     {
         var velocity=memory!.Read<Vector3>(avatar.Primitive+GameLayout.Velocity);

@@ -47,6 +47,11 @@ internal static class TriggerInput
         var input=new Input{Type=1,Payload=new Payload{Keyboard=new Keyboard{Scan=(ushort)scan,Flags=flags}}};
         if(SendInput(1,new[]{input},Marshal.SizeOf<Input>())!=1)throw new Win32Exception(Marshal.GetLastPInvokeError(),"Keyboard input was blocked");
     }
+    internal static void Move(int x,int y)
+    {
+        var input=new Input{Payload=new Payload{Mouse=new Mouse{X=x,Y=y,Flags=1}}};
+        if(SendInput(1,new[]{input},Marshal.SizeOf<Input>())!=1)throw new Win32Exception(Marshal.GetLastPInvokeError(),"Aim input was blocked");
+    }
     internal static void Nudge()
     {
         var inputs=new[]{new Input{Payload=new Payload{Mouse=new Mouse{X=1,Flags=1}}},new Input{Payload=new Payload{Mouse=new Mouse{X=-1,Flags=1}}}};
