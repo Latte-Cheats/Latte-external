@@ -25,3 +25,7 @@ core/build/Makefile
 core/build/cmake_install.cmake
 core/build/*.sln
 core/build/*.vcxproj*
+
+# AutoUpdate rollback backup — never committed
+external/Latte.exe.previous
+external/*.exe.previous
