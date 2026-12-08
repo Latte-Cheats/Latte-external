@@ -279,11 +279,13 @@ public sealed class MenuWindow : Window
         bool liveFrame=Latte.Modules.GameState.Frame!=null;
         bool attached=Latte.Modules.GameState.Attached;
         bool processUp=Latte.Modules.GameState.ProcessPresent||RobloxRunning();
-        if(Latte.Modules.GameState.MismatchDetected)BuildMismatchNotice.ShowOnce(Latte.Modules.GameLayout.Build,Latte.Modules.GameLayout.ClientVersion,Latte.Modules.GameLayout.ImageSize,Latte.Modules.GameState.MismatchActualVersion,Latte.Modules.GameState.MismatchActualSize);
+        bool mismatch=Latte.Modules.GameState.MismatchDetected;
+        if(mismatch)BuildMismatchNotice.ShowOnce(Latte.Modules.GameLayout.Build,Latte.Modules.GameLayout.ClientVersion,Latte.Modules.GameLayout.ImageSize,Latte.Modules.GameState.MismatchActualVersion,Latte.Modules.GameState.MismatchActualSize);
         string hex; string label;
         if(liveFrame){hex="#4BD16A";label="Injected";}
         else if(attached){hex="#FFA868";label="Attached";}
-        else if(processUp){hex="#FFA868";label="Build mismatch";}
+        else if(mismatch){hex="#E24A3A";label="Build mismatch";}
+        else if(processUp){hex="#FFA868";label="Connecting...";}
         else{hex="#E24A3A";label="Roblox not running";}
         var color=(System.Windows.Media.Color)ColorConverter.ConvertFromString(hex);
         statusDot.Fill=new SolidColorBrush(color);
