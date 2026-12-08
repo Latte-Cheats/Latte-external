@@ -6,6 +6,7 @@ using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
 namespace Latte.Modules;
@@ -71,10 +72,37 @@ internal sealed class ProcessMemory : IDisposable
     [DllImport("kernel32.dll",SetLastError=true)]static extern SafeProcessHandle OpenProcess(uint rights,bool inherit,int id);
     [DllImport("kernel32.dll",SetLastError=true)]static extern bool ReadProcessMemory(SafeProcessHandle h,IntPtr p,[Out]byte[] b,nuint size,out nuint read);
     [DllImport("kernel32.dll",SetLastError=true)]static extern bool WriteProcessMemory(SafeProcessHandle h,IntPtr p,byte[] b,nuint size,out nuint written);
+    [DllImport("advapi32.dll",SetLastError=true)]static extern bool OpenProcessToken(IntPtr h,uint access,out IntPtr token);
+    [DllImport("advapi32.dll",SetLastError=true,CharSet=CharSet.Unicode)]static extern bool LookupPrivilegeValue(string? host,string name,out long luid);
+    [DllImport("advapi32.dll",SetLastError=true)]static extern bool AdjustTokenPrivileges(IntPtr token,bool disable,ref TokenPrivileges newState,uint len,IntPtr prev,IntPtr prevLen);
+    [DllImport("kernel32.dll")]static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll")]static extern bool CloseHandle(IntPtr h);
+    [StructLayout(LayoutKind.Sequential)]struct TokenPrivileges{public uint Count;public long Luid;public uint Attributes;}
+    static int debugTried;
+    static void EnableDebugPrivilege()
+    {
+        if(Interlocked.Exchange(ref debugTried,1)!=0)return;
+        try
+        {
+            if(!OpenProcessToken(GetCurrentProcess(),0x20|0x8,out var token))return;
+            try
+            {
+                if(!LookupPrivilegeValue(null,"SeDebugPrivilege",out var luid))return;
+                var tp=new TokenPrivileges{Count=1,Luid=luid,Attributes=2};
+                AdjustTokenPrivileges(token,false,ref tp,0,IntPtr.Zero,IntPtr.Zero);
+            }
+            finally{CloseHandle(token);}
+        }
+        catch{}
+    }
     internal ProcessMemory(Process process,bool selfControl=false)
     {
         this.process=process;
-        var module=process.MainModule??throw new InvalidOperationException("Player image unavailable");
+        EnableDebugPrivilege();
+        ProcessModule? module;
+        try{module=process.MainModule;}
+        catch(Win32Exception w){throw new InvalidOperationException($"Cannot read Roblox image (Win32 {w.NativeErrorCode}: {w.Message}). Run Latte as Administrator.");}
+        if(module==null)throw new InvalidOperationException("Player image unavailable");
         if(selfControl&&process.Id!=Environment.ProcessId)throw new InvalidOperationException("Control reads are restricted to this process");
         if(!selfControl)
         {
@@ -96,7 +124,12 @@ internal sealed class ProcessMemory : IDisposable
             GameState.MismatchDetected=false;
         }
         Image=(ulong)module.BaseAddress.ToInt64();read=OpenProcess(0x410,false,process.Id);
-        if(read.IsInvalid)throw new Win32Exception(Marshal.GetLastPInvokeError());
+        if(read.IsInvalid)
+        {
+            var err=Marshal.GetLastPInvokeError();
+            if(err==5)throw new InvalidOperationException("OpenProcess: Access denied. Right-click Latte and Run as Administrator.");
+            throw new Win32Exception(err);
+        }
     }
     internal static bool Valid(ulong address)=>address>=0x10000&&address<=0x7fffffffffff;
     internal byte[] Bytes(ulong address,int length)
