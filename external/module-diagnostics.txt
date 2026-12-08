@@ -1,0 +1,8 @@
+[13:13:00] Gameplay: Waiting for a supported live experience
+[13:13:00] Local HUD: Crosshair, watermark, configured key list, and HUD FPS ready
+[13:13:00] Latte External • interface ready
+[13:13:00] Feature status appears in this log
+[13:13:00] Roblox Player window detected
+[13:13:00] Gameplay: All gameplay features off
+[13:13:01] Local HUD: Visible=True, bounds=0,23 2560x1369, crosshair=False, watermark=False
+[13:13:02] Overlay ready · Delete toggles menu

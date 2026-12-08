@@ -1,10 +1,21 @@
 # Release notes
 
+
 This update fixes the launcher account form and shows progress while it waits.
 
 - Account form errors (for example a password under 12 characters) were added below the card, out of sight, so Send verification code looked dead. Errors now show in bold and scroll into view.
 - A request slower than a quarter second shows a loading overlay with a spinner. The request timeout drops from 25 to 15 seconds, with plain messages for timeouts and no connection. Server-side email delay is unchanged.
 - Not run against the live signup service.
+
+## Unreleased: Rage verified strikes
+
+Rage Teleport Strike now checks that each shot really left and really landed instead of clicking on a timer.
+
+- Fires only when the weapon is ready (cooldown, reload and magazine read from the HUD), stays until the magazine counter proves the shot left and the enemy's health proves it landed (up to Verify Stay, default 1200 ms), and clicks again if the weapon did not fire. Strikes are scored only when they leave, so a slow server reply is no longer counted as a miss and a target is only rested when shots actually left and did nothing.
+- Auto Reach keeps your eye 2 studs off the head (a ray that starts inside a hitbox does not register it) and tries other standoffs when shots keep leaving without damage. New menu settings: Verified Strikes, Auto Reach, Verify Stay.
+- The rage log rolls over at 400 KB to rage-diagnostics.old.log instead of being erased.
+
+Verification: builds and the standalone checks pass locally, including a closed-loop simulation. Not run against Roblox; see docs/GAMEPLAY-INTEGRATION.md for what stays unverified.
 
 ## 3.1.22
 

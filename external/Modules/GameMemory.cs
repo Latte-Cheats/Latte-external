@@ -20,8 +20,19 @@ internal static class GameLayout
     internal const ulong FakeModel=0x8f64f10, RealModel=0x1f8, VisualEngine=0x8a07518;
     internal const ulong Class=0x18, ClassName=8, Name=0x68, Children=0x70, Parent=0x60;
     internal const ulong PlaceId=0x1a0, LocalPlayer=0x118, Character=0x2c0, Team=0x300;
+    // [offset 984 = 0x3D8 TeamColor (BrickColor int) and 1013 = 0x3F5 Neutral (bool) | build version-a6be0dc9d0dd480e | reference/memory-layout-a6be0dc9d0dd480e.json Player | NOT verified live in Rivals]
+    internal const ulong TeamColor=0x3d8, Neutral=0x3f5;
     internal const ulong Primitive=0x178, Position=0xd4, Velocity=0xe0, Flags=0x1be;
     internal const ulong Camera=0x4a8, CameraPosition=0xe4, CameraRotation=0xc0;
+    // Camera.Focus is a separate CFrame at 0xF0. Internal layout matches Camera.CFrame itself: rotation matrix
+    // first (36 bytes at 0xF0), position second (12 bytes at 0x114). Verified live via the silent-aim probe v11
+    // which found aligned Vector3 at exactly 0x114 that tracks the camera's forward ray at ~12-20 studs distance.
+    // A secondary aligned Vector3 appears at 0x1D0 (another camera copy — pre-script buffer or similar).
+    internal const ulong FocusRotation=0xf0, FocusPosition=0x114, FocusPositionSecondary=0x1d0;
+    // Secondary and tertiary camera CFrame copies discovered in the 2026-12-07 probe. The renderer appears
+    // to use the primary at 0xC0/0xE4; the fire logic MAY sample from one of these alternates.
+    internal const ulong CameraRotationSecondary=0x17c, CameraPositionSecondary=0x1a0;
+    internal const ulong CameraRotationTertiary=0x23c, CameraPositionTertiary=0x260;
     internal const ulong Health=0x184, MaxHealth=0x1a0, WalkSpeed=0x1c8, JumpPower=0x19c;
     // Supplied Humanoid layout; both fields read 16 in the pinned Baseplate session.
     internal const ulong WalkSpeedMirror=0x39c;
@@ -31,6 +42,8 @@ internal static class GameLayout
     internal const ulong CameraFov=0x128, Brightness=0x100, Ambient=0xb8, FogEnd=0x114, GlobalShadows=0x132;
     // Additional fields from reference/memory-layout-a6be0dc9d0dd480e.json.
     // Target behavior is unverified; consumers validate values and instance identities before use.
+    // [offset 236 = 0xEC | build version-a6be0dc9d0dd480e | reference/memory-layout-a6be0dc9d0dd480e.json Primitive.AssemblyAngularVelocity | NOT verified live; sits directly after the live-used Velocity at 0xE0]
+    internal const ulong AssemblyAngularVelocity=0xec;
     internal const ulong PrimitiveRotation=0xb0, PrimitiveSize=0x1c4, Transparency=0x118, PartShape=0x1c0;
     internal const ulong CameraType=0x120, ModelPrimaryPart=0x248, AttachmentPosition=0xac;
     internal const ulong WorkspaceGravity=0x9f8;
@@ -127,10 +140,10 @@ internal struct PrimitiveMotion
 }
 
 internal sealed record Avatar(ulong Player,ulong Character,ulong Root,ulong Primitive,ulong Humanoid,
-    string Name,Vector3 Position,Vector3 Head,float Health,float MaxHealth,ulong Team,string Weapon="Unknown",IReadOnlyDictionary<string,Vector3>? Bones=null);
+    string Name,Vector3 Position,Vector3 Head,float Health,float MaxHealth,ulong Team,string Weapon="Unknown",IReadOnlyDictionary<string,Vector3>? Bones=null,int TeamColor=0,bool Neutral=true,bool Mate=false);
 internal sealed record GameFrame(ulong Model,ulong Players,ulong LocalPlayer,ulong Workspace,ulong Camera,
     ulong PlaceId,Avatar Local,Avatar[] Others,Vector3 CameraPosition,Matrix4x4 ViewProjection,Matrix4x4 CameraRotation,
-    SceneSnapshot? Scene=null);
+    SceneSnapshot? Scene=null,bool TeamData=false);
 
 internal static class GameState
 {
@@ -138,6 +151,7 @@ internal static class GameState
     internal static event Action? Changed;
     internal static GameFrame? Frame {get=>frame;set{if(ReferenceEquals(frame,value))return;frame=value;Changed?.Invoke();}}
     internal static string Status="Waiting for an experience";
+    internal static volatile LiveFeatures Live=LiveFeatures.None;
     static volatile bool paused;
     internal static bool Paused {get=>paused;set{if(paused==value)return;paused=value;Changed?.Invoke();}}
     internal static bool Project(Vector3 p,Matrix4x4 matrix,double width,double height,out Vector2 screen)
@@ -175,6 +189,7 @@ internal sealed class GameReader
 {
     readonly ProcessMemory memory;
     internal string Status {get;private set;}="Waiting for game data";
+    TeamScanner? scanner;
     internal GameReader(ProcessMemory memory)=>this.memory=memory;
     internal ulong Model()
     {
@@ -217,7 +232,11 @@ internal sealed class GameReader
             try{var avatar=ReadAvatar(player,skeleton);if(avatar!=null)others.Add(avatar);}catch(Win32Exception){}catch(InvalidOperationException){}
         }
         Status=$"Live place {place} · {others.Count} remote avatars";
-        return new(model,players,localPlayer,workspace,camera,place,local,others.ToArray(),eye,matrix,r);
+        scanner??=new TeamScanner(memory);
+        var marked=others.Select(a=>scanner.IsMate(a.Player)?a with{Mate=true}:a).ToArray();
+        var result=new GameFrame(model,players,localPlayer,workspace,camera,place,local,marked,eye,matrix,r,null,scanner.Evidence);
+        scanner.Update(result);
+        return result;
     }
     Avatar? ReadAvatar(ulong player,bool skeleton)
     {
@@ -243,7 +262,14 @@ internal sealed class GameReader
                 if(GameState.Finite(value))bones[memory.Name(part)]=value;
             }
         }
-        return new(player,character,root,primitive,humanoid,memory.Name(player),position,headPosition,health,max,memory.Pointer(player+GameLayout.Team),tool==0?"Unknown":memory.Name(tool),bones);
+        int color=0;bool neutral=true;
+        try
+        {
+            color=memory.Read<int>(player+GameLayout.TeamColor);if(color<1||color>1032)color=0;
+            neutral=memory.Read<byte>(player+GameLayout.Neutral)!=0;
+        }
+        catch(Win32Exception){color=0;neutral=true;}
+        return new(player,character,root,primitive,humanoid,memory.Name(player),position,headPosition,health,max,memory.Pointer(player+GameLayout.Team),tool==0?"Unknown":memory.Name(tool),bones,color,neutral);
     }
     internal bool AvatarCurrent(GameFrame frame)=>Model()==frame.Model&&memory.Pointer(frame.Players+GameLayout.LocalPlayer)==frame.LocalPlayer
         &&memory.Pointer(frame.LocalPlayer+GameLayout.Character)==frame.Local.Character&&memory.Pointer(frame.Local.Root+GameLayout.Primitive)==frame.Local.Primitive

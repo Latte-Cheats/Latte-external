@@ -43,9 +43,60 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     readonly FreeCamera freeCamera=new();
     readonly RawMouse rawMouse=new();
     readonly SilentAim silent=new();
+    readonly MagicBullet magic=new();
+    readonly KeyActivation magicKey=new();
+    string magicStatus="Magic bullet idle";
+    readonly LuauProbe probe=new();
+    readonly FireDiffProbe fireDiff=new();
+    bool probeLatch;
+    bool fireDiffLatch;
+    double nextProbeAt;
     readonly TriggerPulse silentPulse=new(TriggerInput.Button);
     readonly TriggerSequence silentSequence=new();
     double silentGrace;
+    readonly RageController rage=new();
+    readonly KeyActivation rageKey=new();
+    readonly TriggerPulse ragePulse=new(TriggerInput.Button);
+    readonly RageHold rageHold=new();
+    ulong ragePrefer;
+    string rageStatus="Rage idle";
+    bool rageWallSkipped;
+    Rotation9? flickSaved,flickAimed;
+    ulong flickCamera;
+    (int X,int Y)? rageCursorSaved;
+    Vector3? rageHome;
+    ulong rageHomePrimitive;
+    double rageSeen=-10;
+    int rageHeld;
+    string lastRestoreMessage="";
+    double lastRestoreAt=-10;
+    readonly MouseAimController rageMouse=new();
+    readonly RageStrike strike=new();
+    Vector3 strikeSpot,awaySpot,strikeForward,strikeEye,strikeBias,strikeBiasCam;double strikeStart,strikeClickAt,learnedWait=.08;int firstStreak,strikeAmmo=-1;
+    // Verified strike state: the weapon model (counter, cooldown), measured server latencies, the reach arm, and the shot being tracked.
+    readonly RageWeapon weapon=new();readonly RageReach reach=new();readonly RageLatency hitLatency=new(),ammoLatency=new();
+    int strikeFireBase,strikeClicks,statHits,statFiredMiss,statDud;bool strikeFired;double strikeFiredAt,strikeFirstClickAt;
+    // A fired shot judged "no hit" stays watched for a late health drop: the server can answer after the hit window, and a late hit
+    // both corrects the count and teaches the window to be longer.
+    bool lateOpen;ulong lateTarget;float lateBase;double lateClickAt,lateUntil;
+    // Moving targets: the velocity of the avatar being struck and how far ahead of its replicated position the strike aims.
+    readonly RageForesight foresight=new();readonly RageMotion targetMotion=new();float strikeSpeed;
+    // The shot being watched for damage; it outlives the strike so the player can leave the moment the click is done.
+    bool pendOpen,pendHit;string pendName="";ulong pendTarget;double pendClickAt;float pendBase;int pendShots,pendAmmo;
+    readonly Dictionary<ulong,(double At,string? Why)> shieldCache=new();readonly Dictionary<ulong,string> shieldSeen=new();readonly Dictionary<ulong,double> noHitUntil=new();readonly Dictionary<ulong,int> noHitStreak=new();ulong strikeTarget;string strikeName="";
+    bool liveRage,liveRageBusy,liveAim,liveSilent,liveTrigger;
+    float lastLocalHp=float.NaN;bool autoSafe;
+    bool levelPending;double levelUntil,holdOffUntil;int levelSign=-1,abortStreak;float levelPrev=float.NaN;
+    float strikeHealth=float.NaN,bestDamage;bool strikeHit;int statStrikes,statFirst,statRetry,statNone;
+    readonly HashSet<string> rageIgnore=Targeting.Ignored;bool rageIgnoreLoaded;
+    bool rageArmedLogged;string rageIdleWhy="";
+    bool skyHold,reloading,reloadKeyDown;int reloadCode,returnFailures;double noTargetSince;double reloadNext,reloadRelease,ammoAt,notFacingSince;ulong faceTarget;AmmoReader.Ammo? ammo;
+    // The one fixed place every strike returns to: where the player stood when rage was armed (or after a respawn).
+    Vector3? safeSpawn;ulong safeSpawnPrimitive;bool teamNoted;
+    double rageNextShot,rageLockLog;
+    string rageLockState="";
+    (int X,int Y) rageCursorCenter;
+    bool triggerWallSkipped;
     InputEdges? input;
     long inputTarget;
     bool inputPrimed;
@@ -53,8 +104,13 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     float? walkSpeed;
     float? walkSpeedMirror,lastSpeedWrite;
     bool speedRejected;
-    bool flying,writeBlocked;
+    // flightWanted is the user's switch: only the flight key, disabling the flight option or Movement, or shutdown clear it.
+    // flying is the live state and drops whenever movement is restored (focus loss, respawn, a retry), then re-arms.
+    bool flying,flightWanted,writeBlocked;
+    double lastFlightSkip=-10;
+    readonly KeyActivation aimKey=new(),silentKey=new(),triggerKey=new();
     double blockedUntil;
+    bool visibilitySkipped;
     readonly MouseAimController mouseAim=new();
     byte? flightEvaluate,flightPlatform;
     ulong flightHumanoid,flightPrimitive;
@@ -71,6 +127,8 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     [DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]static extern bool GetCursorPos(out CursorPoint p);
     [DllImport("user32.dll")]static extern bool ScreenToClient(IntPtr h,ref CursorPoint p);
+    [DllImport("user32.dll")]static extern bool ClientToScreen(IntPtr h,ref CursorPoint p);
+    [DllImport("user32.dll")]static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")]static extern bool GetClientRect(IntPtr h,out ClientRect r);
     [DllImport("winmm.dll")]static extern uint timeBeginPeriod(uint period);
     [DllImport("winmm.dll")]static extern uint timeEndPeriod(uint period);
@@ -168,6 +226,8 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     {
         if(!visible||disposed||context!.Lifetime.IsCancellationRequested)return;
         double now=clock.Elapsed.TotalSeconds,dt=Math.Clamp(now-last,0,.1);last=now;
+        GameState.Live=new LiveFeatures(liveRage,liveRageBusy,liveAim,liveSilent,liveTrigger,flying,freeCamera.Active);
+        liveRage=liveRageBusy=liveAim=liveSilent=liveTrigger=false;
         try
         {
             input?.BeginFrame();
@@ -188,7 +248,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             Timing(true);
             Connect();if(reader==null||memory==null)return;
             Volatile.Write(ref inputTarget,memory.Window.ToInt64());
-            var frame=reader.ReadFrame(settings!.Toggle("esp.skeleton")||settings.Toggle("aim.enabled")||settings.Toggle("silent.enabled"));
+            var frame=reader.ReadFrame(settings!.Toggle("esp.skeleton")||settings.Toggle("aim.enabled")||settings.Toggle("silent.enabled")||settings.Toggle("rage.enabled"));
             double readMilliseconds=(clock.Elapsed.TotalSeconds-now)*1000;
             if(frame==null){GameState.Frame=null;SafeRestore();Report(reader.Status);return;}
             if(profilePlace!=0&&profilePlace!=frame.PlaceId){SafeRestore();GameState.Frame=null;Report("Waiting for this game's saved settings");return;}
@@ -209,9 +269,14 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             if(freeCamera.Active){Restore(frame);trigger.Reset();aimLatched=false;stickyTarget=0;}
             else
             {
-                Aim(frame,(float)dt);Silent(frame,now);Trigger(frame,now);
+                LoadRageIgnore();
+                if(GetForegroundWindow()==memory!.Window&&Pressed(settings!.Text("rage.ignore")))RageIgnoreNearest(frame);
+                // Rage owns the camera while its shot window is open, so the other camera writers wait.
+                if(!Rage(frame,now)){Aim(frame,(float)dt);Silent(frame,now);}
+                Magic(frame,now);
+                Trigger(frame,now);
                 if(settings!.Toggle("move.enabled"))Move(frame,(float)dt);
-                else{if(settings.Toggle("move.flight")&&Pressed(settings.Text("move.fly")))context?.Log("Flight key received · enable Movement to use armed flight");Restore(frame);}
+                else{flightWanted=false;if(settings.Toggle("move.flight")&&Pressed(settings.Text("move.fly")))context?.Log("Flight key received · enable Movement to use armed flight");Restore(frame);}
             }
             utilities.Tick(frame,settings!,now,UtilityActions.IdleMilliseconds(),Down,!freeCamera.Active,()=>GetForegroundWindow()==memory.Window);
             if(WantsWorld(settings))world.Apply(memory,frame,settings);
@@ -221,7 +286,42 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 var p=frame.Local.Position;
                 File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"gameplay-diagnostics.csv"),FormattableString.Invariant($"{now:F3},{dt:F4},{flying},{freeCamera.Active},{p.X:F4},{p.Y:F4},{p.Z:F4},{(clock.Elapsed.TotalSeconds-now)*1000:F2},{readMilliseconds:F2},{(clock.Elapsed.TotalSeconds-actionStarted)*1000:F2}\n"));
             }
-            Report($"Live data ready · {frame.Others.Length} remote avatars · "+(freeCamera.Active?"free camera (IJKL / UO / arrows / RMB)":flying?"flight active":"actions ready")+(WantsScene(settings)?" · "+scene.Status:"")+(settings.Toggle("silent.enabled")?" · "+silent.Status:""));
+            // Pure-external Luau runtime probe. Dumps probe.log next to Latte.exe every 10 seconds AND on
+            // F7 edge. Always-on so a log lands even when the hotkey is absorbed by the game.
+            bool probeKey=Down(0x76);
+            string probeStatus="";
+            bool probeFire=(probeKey&&!probeLatch)||now>=nextProbeAt;
+            if(probeFire&&memory!=null)
+            {
+                if(probeKey)probeLatch=true;
+                nextProbeAt=now+10;
+                try
+                {
+                    string? err=probe.Run(memory,frame);
+                    probeStatus=err==null?$" · probe @ {DateTime.Now:HH:mm:ss}":$" · probe failed: {err}";
+                    if(err!=null)context?.Log("Probe failed: "+err);
+                }
+                catch(Exception pe){probeStatus=" · probe exception: "+pe.Message;context?.Log("Probe exception: "+pe);}
+            }
+            if(!probeKey)probeLatch=false;
+
+            // F8 edge-trigger: fire-diff probe. First press snapshots, user fires, second press snaps + diffs.
+            bool diffKey=Down(0x77);
+            if(diffKey&&!fireDiffLatch&&memory!=null)
+            {
+                fireDiffLatch=true;
+                try
+                {
+                    string? err=fireDiff.Trigger(memory,frame);
+                    string msg=err==null?$"fire-diff: {fireDiff.State}":$"fire-diff failed: {err}";
+                    context?.Log(msg);
+                    probeStatus+=" · "+msg;
+                }
+                catch(Exception de){context?.Log("fire-diff exception: "+de);probeStatus+=" · fire-diff exception";}
+            }
+            if(!diffKey)fireDiffLatch=false;
+
+            Report($"Live data ready · {frame.Others.Length} remote avatars · "+(freeCamera.Active?"free camera (IJKL / UO / arrows / RMB)":flying?"flight active":"actions ready")+(WantsScene(settings)?" · "+scene.Status:"")+(settings.Toggle("silent.enabled")?" · "+silent.Status:"")+(settings.Toggle("magic.enabled")?" · "+magicStatus:"")+(settings.Toggle("rage.enabled")?" · "+rageStatus:"")+probeStatus);
         }
         catch(Exception e)when(e is Win32Exception or InvalidOperationException or ArgumentException)
         {
@@ -234,18 +334,29 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     internal static bool WantsWorld(ControlSettings settings)=>settings.Toggle("world.bright")||settings.Toggle("world.fog")||settings.Toggle("world.shadow")||settings.Toggle("world.camera.enabled");
     internal static bool WantsScene(ControlSettings settings)=>settings.Toggle("esp.enabled")&&settings.Toggle("esp.items")
         ||settings.Toggle("aim.enabled")&&settings.Toggle("aim.visible")||settings.Toggle("move.enabled")&&settings.Toggle("move.teleport")
-        ||settings.Toggle("trigger.enabled")&&settings.Toggle("trigger.visible")||settings.Toggle("silent.enabled")&&settings.Toggle("silent.wall")||settings.Toggle("misc.interact");
-    internal static bool WantsGameData(ControlSettings settings)=>settings.Toggle("esp.enabled")||settings.Toggle("aim.enabled")||settings.Toggle("move.enabled")||settings.Toggle("trigger.enabled")||settings.Toggle("silent.enabled")||WantsWorld(settings)
+        ||settings.Toggle("trigger.enabled")&&settings.Toggle("trigger.visible")||settings.Toggle("silent.enabled")&&settings.Toggle("silent.wall")||settings.Toggle("rage.enabled")&&(settings.Toggle("rage.wall")||settings.Text("rage.gate")=="Clear Line")||settings.Toggle("misc.interact");
+    internal static bool WantsGameData(ControlSettings settings)=>settings.Toggle("esp.enabled")||settings.Toggle("aim.enabled")||settings.Toggle("move.enabled")||settings.Toggle("trigger.enabled")||settings.Toggle("silent.enabled")||settings.Toggle("rage.enabled")||settings.Toggle("magic.enabled")||WantsWorld(settings)
         ||settings.Toggle("world.free.enabled")||settings.Toggle("misc.interact")||settings.Toggle("misc.afk");
     void Camera(GameFrame frame,float dt)
     {
         if(settings==null||memory==null||reader==null)return;
         if(!settings.Toggle("world.free.enabled"))
         {freeCamera.Stop(memory,reader);rawMouse.Dispose();return;}
-        if(Pressed(settings.Text("world.free")))
+        string freeMode=settings.Text("world.free.mode");int freeCode=KeyCode(settings.Text("world.free"));
+        bool freeEdge=Pressed(settings.Text("world.free"));
+        if(freeMode=="Toggle")
         {
-            if(freeCamera.Active){freeCamera.Stop(memory,reader);rawMouse.Dispose();return;}
-            rawMouse.Start();freeCamera.Start(memory,reader,frame);
+            if(freeEdge)
+            {
+                if(freeCamera.Active){freeCamera.Stop(memory,reader);rawMouse.Dispose();return;}
+                rawMouse.Start();freeCamera.Start(memory,reader,frame);
+            }
+        }
+        else
+        {
+            bool want=freeMode=="Always"||freeCode!=0&&Down(freeCode);
+            if(!want&&freeCamera.Active){freeCamera.Stop(memory,reader);rawMouse.Dispose();return;}
+            if(want&&!freeCamera.Active){rawMouse.Start();freeCamera.Start(memory,reader,frame);}
         }
         if(!freeCamera.Active)return;
         var mouse=rawMouse.Consume();if(!Down(2))mouse=default;
@@ -255,14 +366,20 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     }
     void Aim(GameFrame frame,float dt)
     {
-        if(settings==null||memory==null||!settings.Toggle("aim.enabled")){stickyTarget=0;aimLatched=false;mouseAim.Reset();return;}
-        if(Pressed(settings.Text("aim.toggle")))aimLatched=!aimLatched;
-        if(!aimLatched&&!Down(KeyCode(settings.Text("aim.key")))){stickyTarget=0;mouseAim.Reset();return;}
+        if(settings==null||memory==null||!settings.Toggle("aim.enabled")){stickyTarget=0;aimLatched=false;aimKey.Reset();mouseAim.Reset();return;}
+        int aimCode=KeyCode(settings.Text("aim.key"));
+        bool aimHeld=aimKey.Update(settings.Text("aim.key.mode"),aimCode!=0&&Down(aimCode),aimCode!=0&&Pressed(settings.Text("aim.key")));
+        liveAim=aimHeld;
+        if(!aimLatched&&!aimHeld){stickyTarget=0;mouseAim.Reset();return;}
         bool visibility=settings.Toggle("aim.visible");
-        if(visibility&&frame.Scene?.Complete!=true){stickyTarget=0;mouseAim.Reset();return;}
+        // An incomplete scene scan (large maps blow the scan budget) used to stop aiming outright. The visibility filter is
+        // skipped for that frame instead, and the skip is logged once per stretch so it is not silent.
+        bool sceneReady=visibility&&frame.Scene?.Complete==true;
+        if(visibility&&!sceneReady){if(!visibilitySkipped)context?.Log("Aim visibility check skipped: scene scan incomplete on this map");visibilitySkipped=true;}
+        else visibilitySkipped=false;
         if(!GetClientRect(memory.Window,out var bounds)){mouseAim.Reset();return;}
         var target=Targeting.Select(frame,bounds.Right,bounds.Bottom,settings.Number("aim.fov"),settings.Toggle("aim.team"),settings.Text("aim.bone"),settings.Toggle("aim.sticky")?stickyTarget:0,
-            visibility?(_,point)=>SceneGeometry.Visible(frame.Scene!,frame.CameraPosition,point):null);
+            sceneReady?(_,point)=>SceneGeometry.Visible(frame.Scene!,frame.CameraPosition,point):null,settings.Toggle("aim.health")?settings.Number("aim.hp"):0,settings.Number("aim.range"));
         if(target==null){stickyTarget=0;mouseAim.Reset();return;}stickyTarget=target.Player;
         var point=Targeting.Point(target,settings.Text("aim.bone"),frame.ViewProjection,bounds.Right,bounds.Bottom);
         if(settings.Text("aim.method")=="Mouse")
@@ -280,7 +397,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         // Angle between the current and requested look; tiny errors are skipped so the camera does not jitter on target,
         // and smoothed modes cap turn speed so a stale frame or a target swap cannot snap the view.
         float turn=MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(forward),Vector3.Normalize(direction)),-1f,1f));
-        if(turn<.0017f)return;
+        if(turn<(settings.Number("aim.smooth")<=0?.0002f:.0017f))return;
         if(settings.Text("aim.type")!="Instant"&&settings.Number("aim.smooth")>0)
         {
             float limit=MaxTurnPerSecond*Math.Max(dt,.001f);
@@ -309,27 +426,807 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         if(!GetCursorPos(out var point)||!ScreenToClient(memory.Window,ref point)||!GetClientRect(memory.Window,out var bounds)||bounds.Right<=0||bounds.Bottom<=0)
         {ReleaseSilent(physical);return;}
         bool wall=settings.Toggle("silent.wall");
-        if(wall&&frame.Scene?.Complete!=true){ReleaseSilent(physical);silent.Block("Silent aim gated: wall check needs a complete scene snapshot");return;}
+        // A big map can exceed the scene scan budget. Blocking silent aim on that made it never fire, so the wall
+        // filter is skipped for that tick and the status says so.
+        bool wallReady=wall&&frame.Scene?.Complete==true;
         var cursor=new Vector2(point.X,point.Y);
-        bool autoKey=settings.Toggle("silent.auto")&&Down(KeyCode(settings.Text("silent.key")));
+        int silentCode=KeyCode(settings.Text("silent.key"));
+        bool silentHeld=silentKey.Update(settings.Text("silent.key.mode"),silentCode!=0&&Down(silentCode),silentCode!=0&&Pressed(settings.Text("silent.key")));
+        liveSilent=silentHeld;
+        bool autoKey=settings.Toggle("silent.auto")&&silentHeld;
         var pick=silent.Pick(memory,frame,settings,cursor,bounds.Right,bounds.Bottom,physical||autoKey||silentPulse.Held,now,
-            wall?(_,world)=>SceneGeometry.Visible(frame.Scene!,frame.CameraPosition,world):null,Lead);
+            wallReady?(_,world)=>SceneGeometry.Visible(frame.Scene!,frame.CameraPosition,world):null,Lead);
+        if(wall&&!wallReady)silent.Block(silent.Status+" · wall check skipped: scene incomplete");
         bool fire=autoKey&&pick!=null&&silentSequence.Step(pick.Avatar.Player,true,now,.03,1);
         if(!autoKey||pick==null)silentSequence.Reset();
         if(fire&&!(GetForegroundWindow()==memory.Window&&reader!.StillCurrent(frame))){silentSequence.Reset();fire=false;}
         silentPulse.Tick(fire,physical,now);
         if(pick!=null&&(physical||silentPulse.Held))silentGrace=now+.03;
-        silent.Apply(memory,pick,pick!=null&&(physical||silentPulse.Held||now<silentGrace),cursor);
+        bool engaged=pick!=null&&(physical||silentPulse.Held||now<silentGrace);
+        silent.stealth=settings.Toggle("silent.stealth");
+        silent.Apply(memory,frame,pick,engaged,cursor);
+    }
+    // Magic bullet: redirects projectile-weapon shots (RPG, launcher, crossbow) to the best target by
+    // teleporting the projectile BasePart to the target each tick while it exists in Workspace. Hitscan
+    // weapons spawn no projectile so this module no-ops on them; silent aim covers hitscan.
+    void Magic(GameFrame frame,double now)
+    {
+        if(settings==null||memory==null){magic.Reset();magicStatus="Magic bullet idle";return;}
+        if(!settings.Toggle("magic.enabled")){magic.Reset();magicKey.Reset();magicStatus="Magic bullet idle";return;}
+        int magicCode=KeyCode(settings.Text("magic.key"));
+        bool held=magicKey.Update(settings.Text("magic.key.mode"),magicCode!=0&&Down(magicCode),magicCode!=0&&Pressed(settings.Text("magic.key")));
+        bool want=held;
+        Vector3 targetPoint=Vector3.Zero;bool haveTarget=false;
+        if(want&&GetClientRect(memory.Window,out var bounds)&&bounds.Right>0&&bounds.Bottom>0)
+        {
+            var aim=Targeting.Select(frame,bounds.Right,bounds.Bottom,2000,settings.Toggle("magic.team"),settings.Text("magic.bone"),0,null,0,settings.Number("magic.range"));
+            if(aim!=null)
+            {
+                targetPoint=Targeting.Point(aim,settings.Text("magic.bone"),frame.ViewProjection,bounds.Right,bounds.Bottom);
+                haveTarget=GameState.Finite(targetPoint);
+            }
+        }
+        magic.Tick(memory,frame,targetPoint,want&&haveTarget,now);
+        magicStatus=magic.Status;
+    }
+    // Rage mode: while armed, every shot window points the camera at the best target (no FOV, behind the camera included),
+    // keeps that pose in memory from a dedicated thread, requests a click one lead interval later and hands the camera back
+    // without discarding the player's own turning. With Cursor=Center the cursor also sits on the viewport centre for the
+    // window, for games that aim from the cursor. Whether a given game registers the shot depends on it sampling the camera
+    // or cursor inside the window; that is unverified.
+    bool Rage(GameFrame frame,double now)
+    {
+        if(settings==null||memory==null||reader==null)return false;
+        bool physical=PhysicalLeftDown();
+        if(!settings.Toggle("rage.enabled"))
+        {
+            if(rage.Active||flickSaved.HasValue&&ragePrefer!=0){RestoreFlick();}
+            // The armed latch is deliberately kept: a place change loads a profile with rage off for a moment, and that must not
+            // disarm it. Only the rage key changes it.
+            rage.Reset();ragePrefer=0;ragePulse.Tick(false,physical,now);
+            ReleaseReloadKey();ReturnFromSafety();
+            RageLevel(frame,now,!skyHold&&!strike.Active&&!rageHome.HasValue);
+            return false;
+        }
+        int code=KeyCode(settings.Text("rage.key"));
+        bool armed=rageKey.Update(settings.Text("rage.key.mode"),code!=0&&Down(code),code!=0&&Pressed(settings.Text("rage.key")));
+        liveRage=armed;
+        bool usable=armed&&GetForegroundWindow()==memory.Window&&reader.StillCurrent(frame)&&GetClientRect(memory.Window,out _);
+        if(armed!=rageArmedLogged){rageArmedLogged=armed;RageLog(armed?"Rage armed (key)":"Rage disarmed (key)");}
+        if(armed&&!usable){string why=GetForegroundWindow()!=memory.Window?"the game window is not in front":"the game state changed";if(why!=rageIdleWhy){rageIdleWhy=why;RageLog("Rage armed but waiting: "+why);}}
+        else rageIdleWhy="";
+        RagePick? pick=null;
+        bool strikeMethod=settings.Text("rage.method")=="Teleport Strike";
+        // A teleport strike goes round walls by design, so neither line check applies to its target.
+        bool strict=settings.Text("rage.gate")=="Clear Line"&&!strikeMethod;
+        ClientRect bounds=default;
+        bool haveBounds=usable&&GetClientRect(memory.Window,out bounds)&&bounds.Right>0&&bounds.Bottom>0;
+        if(haveBounds)
+        {
+            // Clear Line makes the line check mandatory, hidden or not: no complete scene scan means no shot, never an unchecked one.
+            bool check=strict||settings.Toggle("rage.wall")&&!rageHome.HasValue&&!strikeMethod;
+            bool wallReady=check&&frame.Scene?.Complete==true;
+            if(check&&!wallReady)
+            {
+                if(!rageWallSkipped)context?.Log(strict?"Rage holding fire: scene scan incomplete on this map (Fire Gate Always fires without the line check)":"Rage wall check skipped: scene scan incomplete on this map");
+                rageWallSkipped=true;
+            }
+            else rageWallSkipped=false;
+            if(!strict||wallReady)
+            {
+                // Teleport Strike measures the range from the spawn, not from the camera: from the sky every enemy is thousands of
+                // studs from the camera and a camera-based limit dropped them all.
+                double range=settings.Number("aim.range");var origin=safeSpawn??frame.Local.Position;
+                var options=new RageOptions(settings.Text("rage.order"),settings.Text("rage.bone"),settings.Toggle("rage.team"),
+                    settings.Toggle("rage.health")?settings.Number("rage.hp"):0,strikeMethod?0:range,
+                    a=>strikeMethod&&range>0&&Vector3.Distance(origin,a.Head)>range||noHitUntil.TryGetValue(a.Player,out var rest)&&now<rest||RageShielded(a,now,false)!=null);
+                pick=RageTargeting.Choose(frame,bounds.Right,bounds.Bottom,options,ragePrefer,
+                    wallReady?(avatar,world)=>SceneGeometry.Visible(frame.Scene!,frame.CameraPosition,world):null,
+                    settings.Toggle("rage.predict")?RageLead:null);
+            }
+        }
+        double window=Math.Max(settings.Number("rage.hold")/1000,RageController.Lead+RageController.ClickTail);
+        if(pick!=null)rageSeen=now;
+        bool hide=usable&&settings.Toggle("rage.safe")&&now<rageSeen+RageSafety.Grace;
+        if(hide&&strict&&!rageHome.HasValue)
+        {
+            // Only hide where the shot survives it: the hide point itself must have a clear line to the target.
+            var spot=pick==null||frame.Scene?.Complete!=true?null:RageSafety.HidePoint(frame.Local.Position,settings.Number("rage.safe.height"));
+            hide=spot!=null&&SceneGeometry.Visible(frame.Scene!,spot.Value+new Vector3(0,RageSafety.EyeHeight,0),pick!.World);
+        }
+        if(strikeMethod)hide=false;
+        else RageSafe(frame,hide);
+        if(strikeMethod)
+        {
+            if(rage.Active||flickSaved.HasValue&&ragePrefer!=0){RestoreFlick();}
+            rage.Reset();
+            if((strike.Active||skyHold)&&rageHome.HasValue&&rageHomePrimitive!=frame.Local.Primitive)
+            {strike.Reset();skyHold=false;rageHome=null;rageHomePrimitive=0;safeSpawn=null;RageLog("Strike dropped: the avatar was replaced mid-strike");}
+            if(!armed&&!strike.Active){safeSpawn=null;autoSafe=false;lastLocalHp=float.NaN;}
+            else if(armed&&!strike.Active&&(!safeSpawn.HasValue||safeSpawnPrimitive!=frame.Local.Primitive)&&GameState.Finite(frame.Local.Position))
+            {
+                safeSpawn=frame.Local.Position;safeSpawnPrimitive=frame.Local.Primitive;
+                RageLog($"Safe spawn set at {safeSpawn.Value}; every strike returns here");
+            }
+            if(armed&&settings.Toggle("rage.team")&&!teamNoted&&!Targeting.TeamsKnown(frame)&&frame.Others.Length>0)
+            {
+                teamNoted=true;
+                RageLog("Team Check cannot exclude anybody: this game exposes no Team object and no distinct TeamColor, so teammates look like enemies");
+            }
+            RageLevel(frame,now,pick==null&&!skyHold&&!strike.Active&&!rageHome.HasValue);
+            return RageStrikeStep(frame,now,physical,usable,pick,haveBounds,bounds);
+        }
+        if(skyHold)ReturnFromSafety();
+        strike.Reset();
+        if(settings.Text("rage.method")=="Mouse Lock")
+        {
+            if(rage.Active||flickSaved.HasValue&&ragePrefer!=0){RestoreFlick();}
+            rage.Reset();
+            return RageLock(frame,now,physical,pick,haveBounds,bounds,armed);
+        }
+        rageMouse.Reset();
+        var step=rage.Step(now,usable,pick!=null,settings.Number("rage.rate"),window);
+        if(step.Restore){RestoreFlick();ragePrefer=0;}
+        if(step.Begin&&pick!=null)
+        {
+            var saved=memory.Read<Rotation9>(frame.Camera+GameLayout.CameraRotation);
+            if(!GameState.ValidRotation(saved.Matrix())){rage.Reset();return false;}
+            flickSaved=saved;flickCamera=frame.Camera;flickAimed=null;
+            if(haveBounds&&settings.Text("rage.cursor")=="Center")CenterRageCursor(bounds);
+        }
+        if(step.Aim&&pick!=null)
+        {
+            ragePrefer=pick.Avatar.Player;
+            var pose=Rotation9.LookAt(frame.CameraPosition,pick.World);
+            flickAimed=pose;
+            if(step.Begin)
+            {
+                memory.Write(frame.Camera+GameLayout.CameraRotation,pose);
+                var target=memory;ulong camera=frame.Camera;
+                rageHold.Begin(p=>{target.Write(camera+GameLayout.CameraRotation,p);return true;},pose,window);
+            }
+            else if(rageHold.Active)rageHold.Update(pose);
+            else memory.Write(frame.Camera+GameLayout.CameraRotation,pose);
+        }
+        var holdFailure=rageHold.TakeFailure();
+        if(holdFailure!=null)context?.Log("Rage camera hold stopped: "+holdFailure);
+        bool fire=step.Fire;
+        if(step.Begin)rageHeld=0;
+        if(fire&&pick!=null)
+        {
+            var confirmed=memory.Read<Rotation9>(frame.Camera+GameLayout.CameraRotation);
+            if(!RageAim.Aligned(confirmed,frame.CameraPosition,pick.World,RageAim.ConfirmDegrees)){fire=false;rage.Retry();rageHeld++;}
+        }
+        ragePulse.Tick(fire,physical,now);
+        rageStatus="Rage "+(pick==null?(armed?"armed · no target":"idle"):"target "+pick.Avatar.Name)+(rageHome.HasValue?" · hidden":"")+(rageHeld>0?" · held "+rageHeld+" unconfirmed":"");
+        return rage.Active;
+    }
+    // Safety teleport: while a target exists the root is pinned above the start position every tick (zero velocity, so it
+    // does not fall between ticks) and written back to the start when the target has been gone for a second, rage is
+    // disarmed, focus is lost or the module shuts down. Whether the server accepts or punishes the move is unverified.
+    void RageSafe(GameFrame frame,bool want)
+    {
+        if(memory==null||reader==null||settings==null)return;
+        if(rageHome.HasValue&&rageHomePrimitive!=frame.Local.Primitive){rageHome=null;rageHomePrimitive=0;}
+        if(!want){ReturnFromSafety();return;}
+        if(!rageHome.HasValue)
+        {
+            var start=memory.Read<PrimitiveMotion>(frame.Local.Primitive+GameLayout.Position);
+            if(!GameState.Finite(start.Position))return;
+            rageHome=start.Position;rageHomePrimitive=frame.Local.Primitive;
+            context?.Log("Safety teleport: hiding above the start position; the server's reaction to the move is not inferred");
+        }
+        var hide=RageSafety.HidePoint(rageHome.Value,settings.Number("rage.safe.height"));
+        if(hide==null){ReturnFromSafety();return;}
+        memory.Write(rageHomePrimitive+GameLayout.Position,new PrimitiveMotion{Position=hide.Value,Velocity=Vector3.Zero});
+    }
+    // The way back must hold: one write can lose a race with the physics step that moved the root, which would strand the avatar
+    // in the sky. So the home position is rewritten and read back until it has stayed within 3 studs for five reads (400 ms at most).
+    // A return that did not hold keeps its target and is tried again on the next call, up to five times.
+    void ReturnFromSafety()
+    {
+        skyHold=false;
+        if(!rageHome.HasValue)return;
+        var home=rageHome.Value;ulong primitive=rageHomePrimitive;rageHome=null;rageHomePrimitive=0;
+        if(memory==null||reader==null||previous==null||previous.Local.Primitive!=primitive||!reader.AvatarCurrent(previous)){returnFailures=0;return;}
+        var watch=System.Diagnostics.Stopwatch.StartNew();int steady=0;bool held=false;
+        while(watch.ElapsedMilliseconds<400)
+        {
+            try
+            {
+                memory.Write(primitive+GameLayout.Position,new PrimitiveMotion{Position=home,Velocity=Vector3.Zero});
+                var at=memory.Read<PrimitiveMotion>(primitive+GameLayout.Position).Position;
+                if(GameState.Finite(at)&&Vector3.Distance(at,home)<3){if(++steady>=5){held=true;break;}}else steady=0;
+            }
+            catch(Exception e)when(e is Win32Exception or InvalidOperationException){steady=0;}
+            System.Threading.Thread.Sleep(5);
+        }
+        if(held){returnFailures=0;levelPending=true;context?.Log("Safety teleport: back on the safe spawn");RageLog("Returned to the spawn "+home);}
+        else if(++returnFailures<=5){rageHome=home;rageHomePrimitive=primitive;context?.Log("Safety teleport: the return did not hold, trying again");}
+        else{returnFailures=0;context?.Log("Safety teleport: the return never held; reposition manually");}
+    }
+    // Teleport Strike. The aim needs no turning: the root goes to (target point - look direction * distance), so the player's
+    // own crosshair ray passes through the target point. Each phase pins the pose every tick with zero velocity; the click
+    // waits for the engine's own camera position and rotation, read back, to be on the point (those are not our writes, so
+    // the read-back means something). rageHome holds the start so every exit path returns there: disarm, focus loss, a
+    // respawn guard, shutdown. Whether the server accepts the moves and the shot is unverified.
+    bool RageStrikeStep(GameFrame frame,double now,bool physical,bool usable,RagePick? pick,bool haveBounds,ClientRect bounds)
+    {
+        if(memory==null||reader==null||settings==null)return false;
+        bool verify=settings.Text("rage.verify")=="On";
+        double rate=settings.Number("rage.rate"),settle=settings.Number("rage.strike.settle")/1000,tail=settings.Number("rage.strike.tail")/1000,away=settings.Number("rage.strike.away")/1000;
+        // Arrive wait that adapts to the connection: the server has to see the new position before the shot, so unconfirmed strikes lengthen it and clean first-click hits shorten it again.
+        if(settings.Text("rage.strike.learn")=="Auto")settle=Math.Max(settle,learnedWait);
+        bool safeMode=settings.Toggle("rage.safe")||autoSafe;
+        bool useAway=away>0&&safeMode;
+        bool clickedBefore=strike.Clicked;int shotsUsed=strike.Shots;
+        // Hard cap on the time at the target: the click has to fit inside Max Stay together with the tail.
+        double stay=verify?settings.Number("rage.verify.stay")/1000:settings.Number("rage.strike.stay")/1000;
+        settle=verify?Math.Min(settle,stay*.4):Math.Min(settle,Math.Max(0,stay-tail-.015));
+        // Damage to the local player is logged with where it happened, and the first hit switches the sky return on for the session.
+        float lhp=frame.Local.Health;
+        if(float.IsFinite(lhp)&&float.IsFinite(lastLocalHp)&&lhp<lastLocalHp-.5f)
+        {
+            string where=strike.Active?(strike.Away?"at the safe spot":strike.Clicked?"at the enemy after the shot":"at the enemy before the shot"):skyHold?"in the sky":"at the spawn";
+            RageLog($"DAMAGE TAKEN {lastLocalHp-lhp:F0} (hp now {lhp:F0}) {where}");
+            if(!safeMode){autoSafe=true;safeMode=true;useAway=away>0;RageLog("Auto safety on: you took damage, so strikes now return to the sky until rage is disarmed");}
+        }
+        lastLocalHp=lhp;
+        // Auto reach keeps the eye clear of the head box (a ray that starts inside a box does not register it) and moves to another
+        // standoff when shots keep leaving without a hit; the manual Strike Distance applies with Auto Reach off or Verified Strikes off.
+        float distance=verify&&settings.Text("rage.strike.auto")=="Auto"?reach.Distance:(float)settings.Number("rage.strike.distance");
+        // Aim point: the replicated head position pushed ahead along the target's velocity by the learned foresight (the server tests
+        // the target where it is when the shot arrives, ahead of what this client draws). The root, the alignment gate and the ray
+        // check all use it, and it is recomputed every tick, so the pose follows a moving target as often as the loop runs.
+        Vector3 aim=pick?.World??Vector3.Zero;float speed=0;
+        if(pick!=null)
+        {
+            var reported=Vector3.Zero;
+            try{reported=memory.Read<Vector3>(pick.Avatar.Primitive+GameLayout.Velocity);}
+            catch(Exception e)when(e is Win32Exception or InvalidOperationException){}
+            var velocity=targetMotion.Update(pick.Avatar.Player,pick.World,now,reported);
+            speed=velocity.Length();
+            if(verify&&settings.Text("rage.strike.lead")=="Auto")aim=pick.World+foresight.Offset(velocity);
+        }
+        if(reloadKeyDown&&(now>=reloadRelease||!usable))ReleaseReloadKey();
+        // Ammunition from the HUD. An empty magazine blocks the next strike; the reload key is pressed at the safe spot.
+        var ammoNow=RageAmmo(frame,now);
+        bool blocked=false;string ammoNote="";
+        if(!strike.Active&&settings.Text("rage.reload")=="Auto"&&ammoNow.HasValue&&ammoNow.Value.Magazine<=0)
+        {
+            blocked=true;
+            if(ammoNow.Value.Reserve==0)ammoNote=" · out of ammo";
+            else
+            {
+                ammoNote=" · reloading";
+                if(!reloading){reloading=true;reloadNext=now;RageLog($"Reload: magazine empty (reserve {ammoNow.Value.Reserve}); pressing the reload key at the safe spot");}
+                if(usable&&now>=reloadNext){PressReloadKey(now);reloadNext=now+1.2;}
+            }
+        }
+        if(!strike.Active&&now<holdOffUntil){blocked=true;ammoNote=" · waiting: the camera is not following (round change?)";}
+        if(reloading&&(!ammoNow.HasValue||ammoNow.Value.Magazine>0)){reloading=false;RageLog("Reload: done, magazine "+(ammoNow.HasValue?ammoNow.Value.Magazine.ToString():"unreadable"));}
+        // A strike only starts when the weapon can fire: a click on a weapon in cooldown or mid-reload is no shot, and used to cost a
+        // whole trip and a "no damage" mark against a target that was never shot at. The player keeps facing the target meanwhile.
+        bool cooling=false;
+        if(verify&&!strike.Active&&!blocked&&!weapon.Ready(now,out var weaponWhy)){cooling=true;ammoNote+=" · weapon "+weaponWhy;}
+        // Between shots the player waits at the safe spot (the spawn, or the sky with Safety Teleport on) and keeps facing the target.
+        bool ready=false;
+        if(!strike.Active)
+        {
+            if(skyHold&&!rageHome.HasValue)skyHold=false;
+            if(pick!=null||!skyHold)noTargetSince=now;
+            // No target for a moment (round over, enemy gone): come back down to the spawn instead of waiting in the sky.
+            if(skyHold&&(!usable||!safeMode||now>=noTargetSince+1.5||now<holdOffUntil))ReturnFromSafety();
+            else if(skyHold)memory.Write(rageHomePrimitive+GameLayout.Position,new PrimitiveMotion{Position=awaySpot,Velocity=Vector3.Zero});
+            if(rageHome.HasValue&&!skyHold&&returnFailures>0)ReturnFromSafety();
+            if(pick==null||pick.Avatar.Player!=faceTarget){faceTarget=pick?.Avatar.Player??0;notFacingSince=0;rageMouse.Reset();}
+            if(pick!=null&&usable&&!blocked)
+            {
+                bool facing=RageFace(frame,now,pick,haveBounds,bounds);
+                if(facing)notFacingSince=0;else if(notFacingSince==0)notFacingSince=now;
+                // Facing is the goal; if the camera cannot get there (pitch limit from the sky, a blocked mouse) 150 ms is the most it waits.
+                ready=facing||!haveBounds||notFacingSince>0&&now>=notFacingSince+.15;
+            }
+        }
+        if(pendOpen)RageObserve(frame,now);
+        if(lateOpen)RageLate(frame,now);
+        bool aligned=false;float angleGap=0,camGap=0,missDist=float.PositiveInfinity;
+        if(strike.Active&&!strike.Away)
+        {
+            var camPos=memory.Read<Vector3>(frame.Camera+GameLayout.CameraPosition);
+            var camRot=memory.Read<Rotation9>(frame.Camera+GameLayout.CameraRotation);
+            // The engine's own rotation is the player's look direction; follow it so the ray keeps passing through the head
+            // when the mouse moves during the strike.
+            var live=-new Vector3(camRot.M13,camRot.M23,camRot.M33);
+            if(GameState.Finite(live)&&live.LengthSquared()>.5f&&GameState.ValidRotation(camRot.Matrix()))strikeForward=Vector3.Normalize(live);
+            // The target's own health, read every tick of the strike: the last value before the click is the baseline, a drop after it is a confirmed hit.
+            if(pick!=null)
+            {
+                if(!strike.Clicked){float hp=RageHealth(pick.Avatar);if(float.IsFinite(hp))strikeHealth=hp;}
+            }
+            if(pick!=null)
+            {
+                camGap=GameState.Finite(camPos)?Vector3.Distance(camPos,aim):float.PositiveInfinity;
+                // The shot lands when the look ray passes through the head, so gate on the ray's miss distance in studs
+                // (head radius about 0.5), widening a little once the arrival is overdue.
+                missDist=RageAim.Miss(camRot,camPos,aim,out var missVector);
+                double limit=now<strikeStart+settle+.04?.4:.55;
+                aligned=camGap<=distance+20&&missDist<=limit;
+                // Closed loop: the camera follows the root rigidly, so shifting the root by the miss vector walks the ray onto
+                // the head. One correction per new camera reading, so a stale reading is never applied twice.
+                if(!strike.Clicked&&float.IsFinite(missDist)&&missDist>.08f&&now>=strikeStart+.06&&camPos!=strikeBiasCam)
+                {
+                    strikeBiasCam=camPos;
+                    var bias=strikeBias+missVector*.4f;
+                    strikeBias=bias.Length()>3?Vector3.Normalize(bias)*3:bias;
+                }
+                if(!aligned&&GameState.Finite(camPos))
+                {
+                    var to=aim-camPos;
+                    if(to.LengthSquared()>1e-6f&&live.LengthSquared()>1e-6f)angleGap=MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(live),Vector3.Normalize(to)),-1f,1f))*180/MathF.PI;
+                }
+            }
+        }
+        double confirm=settings.Number("rage.strike.confirm")/1000;int retries=(int)settings.Number("rage.strike.retries");
+        string? shieldNow=pick!=null&&strike.Active&&!strike.Clicked?RageShielded(pick.Avatar,now,true):null;
+        if(shieldNow!=null&&pick!=null)RageLog("Strike held fire: target is "+shieldNow);
+        bool wanted=pick!=null&&shieldNow==null&&(strike.Active||ready&&!blocked&&!cooling);
+        StrikeAction action;
+        if(verify)
+        {
+            // fired = the magazine counter dropped after the click (or, with the counter unreadable, 0.12 s after it). That is the only
+            // sign the weapon really shot; a click that never gets one was a dud and says nothing about the target.
+            if(strike.Clicked&&!strikeFired&&(strikeAmmo>=0?weapon.Fires>strikeFireBase:now>=strikeClickAt+.12))
+            {
+                strikeFired=true;strikeFiredAt=now;
+                if(strikeClicks==1&&strikeAmmo>=0)ammoLatency.Add(now-strikeFirstClickAt);
+            }
+            double retryEvery=Math.Clamp(ammoLatency.Window(.25,.15,.6,1.4),.15,.6);
+            double hitWindow=hitLatency.Window(.6,.35,1.2,1.7);
+            action=strike.Verify(now,usable,wanted,aligned,rate,settle,away,useAway,strikeFired,strikeHit,retryEvery,hitWindow,stay);
+            // The visit is over: settle what the shot did while the evidence is fresh (it no longer waits for the next strike).
+            if(pendOpen&&(action==StrikeAction.Away||action==StrikeAction.Home))RageVerdict(now);
+        }
+        else action=strike.Step(now,usable,wanted,aligned,rate,settle,tail,away,useAway,confirm,strikeHit,retries,stay);
+        switch(action)
+        {
+            case StrikeAction.Strike:
+            {
+                var motion=memory.Read<PrimitiveMotion>(frame.Local.Primitive+GameLayout.Position);
+                var forward=-new Vector3(frame.CameraRotation.M13,frame.CameraRotation.M23,frame.CameraRotation.M33);
+                // Eye offset from the avatar's own head, not the camera: the camera lags a few frames after every teleport.
+                var eyeOffset=frame.Local.Head-motion.Position;
+                if(!GameState.Finite(eyeOffset)||eyeOffset.Length()>6)eyeOffset=new Vector3(0,1.6f,0);
+                var spot=aim-Vector3.Normalize(forward)*distance-eyeOffset;
+                // Home is always the fixed safe spawn; the current position is only a fallback when none was captured.
+                var spawn=safeSpawn??motion.Position;
+                if(!GameState.Finite(motion.Position)||!GameState.Finite(spot)||!GameState.Finite(spawn)||Vector3.Distance(spot,spawn)>3000)
+                {strike.Cancel(now,rate);RageLog("Strike refused: invalid pose or the target is over 3000 studs from the spawn");break;}
+                if(pendOpen)RageFinalize(now);
+                strikeFired=false;strikeClicks=0;strikeFireBase=weapon.Fires;strikeFiredAt=0;strikeFirstClickAt=0;lateOpen=false;
+                strikeForward=Vector3.Normalize(forward);strikeEye=eyeOffset;strikeStart=now;strikeBias=Vector3.Zero;strikeBiasCam=Vector3.Zero;strikeHit=false;strikeHealth=pick!.Avatar.Health;strikeClickAt=0;strikeTarget=pick.Avatar.Player;strikeName=pick.Avatar.Name;strikeAmmo=ammoNow.HasValue?ammoNow.Value.Magazine:-1;
+                rageHome=spawn;rageHomePrimitive=frame.Local.Primitive;strikeSpot=spot;
+                // The safe spot: the spawn, or straight above it by Safe Height when Safety Teleport is on.
+                awaySpot=safeMode?RageSafety.HidePoint(spawn,settings.Number("rage.safe.height"))??spawn:spawn;
+                skyHold=false;rageMouse.Reset();notFacingSince=0;
+                memory.Write(rageHomePrimitive+GameLayout.Position,new PrimitiveMotion{Position=spot,Velocity=Vector3.Zero});
+                ragePrefer=pick.Avatar.Player;
+                RageLog($"Strike begin target={pick.Avatar.Name} from={motion.Position} spawn={spawn} safe={awaySpot} spot={spot} toTarget={Vector3.Distance(spot,aim):F1}"+(verify?$" | speed {speed:F1} lead {(aim-pick.World).Length():F1} studs ({foresight.Seconds*1000:F0} ms) reach {distance:F1} wait {settle*1000:F0} ms gap {weapon.Gap*1000:F0} ms ammo {(strikeAmmo>=0?strikeAmmo.ToString():"?")}":""));
+                break;
+            }
+            case StrikeAction.Hold:
+            case StrikeAction.Click:
+                if(!strike.Away&&pick!=null)
+                {
+                    // The target keeps moving: re-aim the pinned pose at where it is now, along the live look direction.
+                    var tracked=aim-strikeForward*distance-strikeEye+strikeBias;
+                    if(GameState.Finite(tracked))strikeSpot=tracked;
+                }
+                if(rageHome.HasValue)memory.Write(rageHomePrimitive+GameLayout.Position,new PrimitiveMotion{Position=strike.Away?awaySpot:strikeSpot,Velocity=Vector3.Zero});
+                if(action==StrikeAction.Click)
+                {
+                    strikeClickAt=now;strikeClicks++;weapon.Clicked(now,strike.Shots==1);
+                    if(strike.Shots==1){strikeSpeed=speed;strikeFireBase=weapon.Fires;strikeFirstClickAt=now;pendOpen=true;pendHit=false;strikeHit=false;pendTarget=strikeTarget;pendName=strikeName;pendBase=strikeHealth;pendClickAt=now;pendAmmo=strikeAmmo;}
+                    pendShots=strike.Shots;RageLog($"Strike click #{strike.Shots} camGap={camGap:F1} miss={missDist:F2} bias={strikeBias.Length():F2} after {(now-strikeStart)*1000:F0} ms");
+                }
+                break;
+            case StrikeAction.Away:
+                ragePulse.Reset(physical);
+                if(rageHome.HasValue)memory.Write(rageHomePrimitive+GameLayout.Position,new PrimitiveMotion{Position=awaySpot,Velocity=Vector3.Zero});
+                RageLog("Strike away");
+                break;
+            case StrikeAction.Home:
+                ragePulse.Reset(physical);
+                if(!clickedBefore&&pick!=null&&camGap>8)
+                {
+                    if(++abortStreak>=3){abortStreak=0;holdOffUntil=now+2.5;RageLog("Strike backoff: 3 strikes in a row never saw the camera follow (a round change or a death); waiting at the spawn for 2.5 s");}
+                }
+                else if(clickedBefore)abortStreak=0;
+                RageLog(clickedBefore?"Strike home":$"Strike aborted before the click: camGap={camGap:F1} miss={missDist:F2} angleGap={angleGap:F1} deg bias={strikeBias.Length():F2} localHp={frame.Local.Health:F0} camType={CameraTypeNow(frame)} (camera did not follow, or the target left)");
+                // Safety Teleport on: stay up at the safe spot (pinned every tick) until the next strike; off: back on the spawn.
+                if(safeMode&&usable&&rageHome.HasValue&&now>=holdOffUntil){skyHold=true;memory.Write(rageHomePrimitive+GameLayout.Position,new PrimitiveMotion{Position=awaySpot,Velocity=Vector3.Zero});}
+                else ReturnFromSafety();
+                ragePrefer=0;
+                break;
+        }
+        // The button stays down through the tail so the game sees a real press, not a one-frame tap.
+        // Verified strikes hold it 70 ms: two frames at 30 fps, so a game that polls the button per frame cannot miss the press.
+        ragePulse.Tick(action==StrikeAction.Click,physical,now,verify?.07:tail);
+        rageStatus="Rage strike "+(pick==null?"· no target":pick.Avatar.Name)+(strike.Active?(strike.Away?" · safe":strike.Clicked?(strikeFired?" · shot out":" · clicking"):" · arriving"):skyHold?" · in the sky":"")
+            +(ammoNow.HasValue?$" · ammo {ammoNow.Value.Magazine}/{(ammoNow.Value.Reserve<0?"?":ammoNow.Value.Reserve.ToString())}":"")+ammoNote
+            +(rageIgnore.Count>0?" · ignoring "+rageIgnore.Count:"")+(settings.Toggle("rage.team")&&!Targeting.TeamsKnown(frame)&&rageIgnore.Count==0?" · team unknown (press the Ignore Key on a teammate)":"");
+        liveRageBusy=strike.Active||skyHold;
+        return strike.Active;
+    }
+    // Turns the game's own camera onto the target with relative mouse input (the method that reaches the target on Rivals) so the
+    // player faces the enemy before the teleport; returns whether the look direction is within 10 degrees of the target.
+    bool RageFace(GameFrame frame,double now,RagePick pick,bool haveBounds,ClientRect bounds)
+    {
+        var look=-new Vector3(frame.CameraRotation.M13,frame.CameraRotation.M23,frame.CameraRotation.M33);var to=pick.World-frame.CameraPosition;
+        double angle=180;
+        if(GameState.Finite(look)&&look.LengthSquared()>.5f&&GameState.Finite(to)&&to.LengthSquared()>1e-6f)
+            angle=Math.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(look),Vector3.Normalize(to)),-1f,1f))*180/Math.PI;
+        bool facing=angle<=10;
+        if(!haveBounds||memory==null||GetForegroundWindow()!=memory.Window)return facing;
+        var center=new Vector2(bounds.Right/2f,bounds.Bottom/2f);
+        var error=GameState.Project(pick.World,frame.ViewProjection,bounds.Right,bounds.Bottom,out var spot)?spot-center
+            :RageMouseLock.TurnError(new Vector3(frame.CameraRotation.M11,frame.CameraRotation.M21,frame.CameraRotation.M31),to);
+        var (mx,my)=rageMouse.Step(pick.Avatar.Player,error,now,0,"Instant");
+        if(mx!=0||my!=0)
+            try{TriggerInput.Move(mx,my);}
+            catch(Win32Exception e){rageMouse.Reset();context?.Log("Rage mouse input was blocked: "+e.Message);}
+        return facing;
+    }
+    AmmoReader.Ammo? RageAmmo(GameFrame frame,double now)
+    {
+        if(memory==null)return null;
+        // Read fast while a shot is out (the counter is the proof it left), slowly otherwise.
+        if(now>=ammoAt+(strike.Active||pendOpen?.025:.08)){ammoAt=now;ammo=AmmoReader.Read(memory,frame);weapon.Update(now,ammo?.Magazine);}
+        return ammo;
+    }
+    void PressReloadKey(double now)
+    {
+        if(settings==null)return;
+        int code=KeyCode(settings.Text("rage.reload.key"));if(code==0)return;
+        try{TriggerInput.Key(code,true);reloadCode=code;reloadKeyDown=true;reloadRelease=now+.05;}
+        catch(Win32Exception e){context?.Log("Reload key was blocked: "+e.Message);}
+    }
+    void ReleaseReloadKey()
+    {
+        if(!reloadKeyDown)return;
+        reloadKeyDown=false;
+        try{TriggerInput.Key(reloadCode,false);}catch(Win32Exception){}
+    }
+    void LoadRageIgnore()
+    {
+        if(rageIgnoreLoaded)return;
+        rageIgnoreLoaded=true;
+        try
+        {
+            // The list is per session now: automatic team detection covers teammates, and a saved list once swallowed every player.
+            var path=Path.Combine(AppContext.BaseDirectory,"data","rage-ignore.txt");
+            if(File.Exists(path))File.Delete(path);
+        }
+        catch(Exception e)when(e is IOException or UnauthorizedAccessException){}
+    }
+    // Ignore key: the player closest to the crosshair (within 30 degrees, alive or not) is added to, or removed from, the never-target
+    // list for this session (it is not saved). A manual backstop for the automatic team detection.
+    void RageIgnoreNearest(GameFrame frame)
+    {
+        var forward=-new Vector3(frame.CameraRotation.M13,frame.CameraRotation.M23,frame.CameraRotation.M33);
+        if(!GameState.Finite(forward)||forward.LengthSquared()<.5f)return;
+        forward=Vector3.Normalize(forward);
+        Avatar? best=null;double bestAngle=30;
+        foreach(var other in frame.Others)
+        {
+            var to=other.Head-frame.CameraPosition;
+            if(!GameState.Finite(to)||to.LengthSquared()<1e-6f)continue;
+            double angle=Math.Acos(Math.Clamp(Vector3.Dot(forward,Vector3.Normalize(to)),-1f,1f))*180/Math.PI;
+            if(angle<bestAngle){bestAngle=angle;best=other;}
+        }
+        if(best==null){context?.Log("Rage ignore: nobody within 30 degrees of the crosshair");return;}
+        if(!rageIgnore.Contains(best.Name)&&rageIgnore.Count>=Math.Max(1,frame.Others.Length-1)){context?.Log("Rage ignore refused: that would leave no player to target");return;}
+        bool added=rageIgnore.Add(best.Name);if(!added)rageIgnore.Remove(best.Name);
+        context?.Log("Rage ignore: "+best.Name+(added?" is now never targeted":" is targetable again"));
+        RageLog("Ignore "+(added?"added ":"removed ")+best.Name);
+    }
+    // After a trip to the sky the view can be left pitched down at the floor (the camera was turned onto a target far below).
+    // Right after landing or disarming, nudge the mouse until the view is back above -20 degrees; at most 1.2 s, and only when it was below -30.
+    void RageLevel(GameFrame frame,double now,bool allowed)
+    {
+        if(!levelPending&&levelUntil==0)return;
+        if(!allowed||memory==null||GetForegroundWindow()!=memory.Window)return;
+        if(levelPending){levelPending=false;levelUntil=now+1.2;levelPrev=float.NaN;levelSign=-1;}
+        var look=-new Vector3(frame.CameraRotation.M13,frame.CameraRotation.M23,frame.CameraRotation.M33);
+        if(!GameState.Finite(look)||look.LengthSquared()<.5f){levelUntil=0;return;}
+        float pitch=MathF.Asin(Math.Clamp(Vector3.Normalize(look).Y,-1f,1f))*180/MathF.PI;
+        if(float.IsNaN(levelPrev)&&pitch>=-30||pitch>-20||now>=levelUntil)
+        {
+            if(!float.IsNaN(levelPrev))RageLog($"View levelled: pitch {pitch:F0} deg");
+            levelUntil=0;levelPrev=float.NaN;return;
+        }
+        if(!float.IsNaN(levelPrev)&&pitch<levelPrev-2)levelSign=-levelSign;
+        if(float.IsNaN(levelPrev))RageLog($"View pitched down {pitch:F0} deg after the trip; levelling it");
+        levelPrev=pitch;
+        int dy=levelSign*(int)Math.Clamp((-20-pitch)*6,20,300);
+        try{TriggerInput.Move(0,dy);}catch(Win32Exception){levelUntil=0;}
+    }
+    // Why a target cannot be hurt right now (spawn protection, invincibility, the Katana's ability), or null. Read from the
+    // instance tree and cached for 0.2 s; every marker the game uses that this does not recognise is logged once per change.
+    string? RageShielded(Avatar avatar,double now,bool fresh)
+    {
+        if(memory==null||settings==null||settings.Text("rage.shield")!="Auto")return null;
+        if(!fresh&&shieldCache.TryGetValue(avatar.Player,out var cached)&&now-cached.At<.2)return cached.Why;
+        string? why=null;var seen=new List<string>();
+        try
+        {
+            foreach(var child in memory.Children(avatar.Character,200))
+            {
+                string cls=memory.Class(child),name=memory.Name(child);
+                why??=TargetShield.Classify(cls,name);
+                if(!TargetShield.BodyClass(cls)&&!TargetShield.KnownName(name))seen.Add(cls+":"+name);
+            }
+            foreach(var child in memory.Children(avatar.Humanoid,100))
+            {
+                string cls=memory.Class(child),name=memory.Name(child);
+                if(cls=="Status")
+                {
+                    foreach(var effect in memory.Children(child,100))
+                    {
+                        string effectClass=memory.Class(effect),effectName=memory.Name(effect);
+                        why??=TargetShield.Classify(effectClass,effectName);
+                        seen.Add("Status/"+effectClass+":"+effectName);
+                    }
+                }
+                else
+                {
+                    why??=TargetShield.Classify(cls,name);
+                    if(!TargetShield.BodyClass(cls)&&!TargetShield.KnownName(name))seen.Add("Humanoid/"+cls+":"+name);
+                }
+            }
+        }
+        catch(Exception e)when(e is Win32Exception or InvalidOperationException){return shieldCache.TryGetValue(avatar.Player,out var old)?old.Why:null;}
+        string note="weapon="+avatar.Weapon+"; "+string.Join(", ",seen);
+        if(!shieldSeen.TryGetValue(avatar.Player,out var before)||before!=note)
+        {
+            shieldSeen[avatar.Player]=note;
+            RageLog($"Markers on {avatar.Name}: {note}{(why!=null?" => "+why:"")}");
+        }
+        shieldCache[avatar.Player]=(now,why);
+        return why;
+    }
+    // Watches the target's health after the click: a drop is a confirmed hit, and the result is settled once the hit shows,
+    // or 0.35 s after the click (health reaches the client about 100 ms after the shot).
+    void RageObserve(GameFrame frame,double now)
+    {
+        Avatar? target=null;
+        foreach(var other in frame.Others)if(other.Player==pendTarget){target=other;break;}
+        float hp=target==null?float.NaN:RageHealth(target);
+        bool verify=settings?.Text("rage.verify")=="On";
+        if(!pendHit&&float.IsFinite(hp)&&float.IsFinite(pendBase)&&hp<pendBase-.01f)
+        {
+            pendHit=true;strikeHit=true;float dmg=pendBase-hp;bool best=dmg>=bestDamage*.9f;if(dmg>bestDamage)bestDamage=dmg;
+            if(verify)hitLatency.Add(now-strikeClickAt);
+            RageLog($"Strike HIT dmg={dmg:F0} (best seen {bestDamage:F0}{(best?", at the max":", below the max: not the head or a falloff")}) {(now-pendClickAt)*1000:F0} ms after the first click, {(now-strikeClickAt)*1000:F0} ms after the last");
+        }
+        // A target that disappears right after a shot that left is a kill, not a miss (a dead avatar can drop out of the list).
+        else if(verify&&!pendHit&&target==null&&strikeFired){pendHit=true;strikeHit=true;hitLatency.Add(now-strikeClickAt);RageLog($"Strike HIT (target gone {(now-strikeClickAt)*1000:F0} ms after the shot: counted as a kill)");}
+        // Verified strikes settle when they leave (RageVerdict), never on a clock that can run out before the server answers.
+        if(verify)return;
+        if(pendHit||now>=pendClickAt+.35||target==null&&now>=pendClickAt+.1)RageFinalize(now);
+    }
+    void RageLate(GameFrame frame,double now)
+    {
+        if(!lateOpen)return;
+        if(now>=lateUntil){lateOpen=false;return;}
+        foreach(var other in frame.Others)
+        {
+            if(other.Player!=lateTarget)continue;
+            float hp=RageHealth(other);
+            if(float.IsFinite(hp)&&float.IsFinite(lateBase)&&hp<lateBase-.01f)
+            {
+                lateOpen=false;hitLatency.Add(now-lateClickAt);
+                if(statFiredMiss>0)statFiredMiss--;
+                statHits++;noHitStreak.Remove(lateTarget);noHitUntil.Remove(lateTarget);reach.Hit();foresight.Hit();
+                RageLog($"Strike HIT (late) dmg={lateBase-hp:F0} {(now-lateClickAt)*1000:F0} ms after the click, after the strike had already left; the hit window now covers it");
+            }
+            return;
+        }
+    }
+    // Verified strike result, called when the visit ends. Three outcomes, kept apart because they mean different things:
+    // HIT (health dropped), FIRED NO HIT (the counter dropped, health did not: the shot left and did nothing, so geometry, position
+    // replication or an immune target), DUD (the counter never dropped: the weapon was not ready, nothing about the target).
+    // Only the middle one teaches the arrive wait and the reach, and only it counts against the target.
+    void RageVerdict(double now)
+    {
+        if(!pendOpen||settings==null)return;
+        pendOpen=false;
+        bool fired=strikeFired||pendHit,hit=pendHit;
+        statStrikes++;string note="";
+        if(hit)
+        {
+            statHits++;noHitStreak.Remove(pendTarget);noHitUntil.Remove(pendTarget);reach.Hit();foresight.Hit();
+            if(hitLatency.Count>0)foresight.Seed(hitLatency.Max);
+            if(pendShots<=1&&++firstStreak>=3&&settings.Text("rage.strike.learn")=="Auto"){learnedWait=Math.Max(.03,learnedWait-.02);firstStreak=0;note+=$" | arrive wait {learnedWait*1000:F0} ms";}
+        }
+        else if(fired)
+        {
+            statFiredMiss++;firstStreak=0;
+            if(settings.Text("rage.strike.learn")=="Auto"){learnedWait=Math.Min(.3,learnedWait+.04);note+=$" | arrive wait {learnedWait*1000:F0} ms";}
+            // A miss on a moving target says the foresight is off; a miss on a still one says the standoff is. Never both at once.
+            if(strikeSpeed>=RageForesight.MovingSpeed&&settings.Text("rage.strike.lead")=="Auto"){if(foresight.MovingMiss())note+=$" | lead now {foresight.Seconds*1000:F0} ms";}
+            else if(settings.Text("rage.strike.auto")=="Auto"&&reach.FiredNoHit(pendTarget))note+=$" | reach now {reach.Distance:F1}";
+            if(pendTarget!=0)
+            {
+                int streak=noHitStreak.TryGetValue(pendTarget,out var seen)?seen+1:1;noHitStreak[pendTarget]=streak;
+                if(streak>=2)
+                {
+                    double rest=Math.Min(30,2*Math.Pow(2,streak-2));noHitUntil[pendTarget]=now+rest;
+                    RageLog($"Target {pendName} took no damage from {streak} fired shots in a row; resting it for {rest:F0} s (teammate, spawn protection, or not in the duel)"+(streak==6?" - if this is a teammate, look at them and press the Ignore Key":""));
+                }
+            }
+        }
+        else statDud++;
+        lateOpen=fired&&!hit&&pendTarget!=0;
+        if(lateOpen){lateTarget=pendTarget;lateBase=pendBase;lateClickAt=strikeClickAt;lateUntil=now+1.5;}
+        weapon.Resolve(fired,Math.Max(1,pendShots));
+        int shots=statHits+statFiredMiss;
+        string verdict=hit?"HIT":fired?"FIRED NO HIT":"DUD (weapon did not fire)";
+        RageLog($"Strike result: {verdict} | clicks {pendShots}{(fired&&strikeFiredAt>0?$" | counter dropped {(strikeFiredAt-strikeFirstClickAt)*1000:F0} ms after the click":"")} | weapon gap {weapon.Gap*1000:F0} ms{note} | totals {statStrikes} strikes: {statHits} hits, {statFiredMiss} fired no hit, {statDud} duds | fired-shot hit rate {(shots>0?statHits*100.0/shots:0):F0}%");
+    }
+    void RageFinalize(double now)
+    {
+        if(!pendOpen||settings==null)return;
+        if(settings.Text("rage.verify")=="On"){RageVerdict(now);return;}
+        pendOpen=false;
+        statStrikes++;if(pendHit){if(pendShots<=1)statFirst++;else statRetry++;}else statNone++;
+        string wait="";
+        if(settings.Text("rage.strike.learn")=="Auto")
+        {
+            double before=learnedWait;
+            if(pendHit&&pendShots<=1){if(++firstStreak>=2){learnedWait=Math.Max(.03,learnedWait-.02);firstStreak=0;}}
+            else{firstStreak=0;learnedWait=Math.Min(.25,learnedWait+(pendHit?.02:.03));}
+            if(learnedWait!=before)wait=$" | arrive wait {before*1000:F0}->{learnedWait*1000:F0} ms";
+        }
+        // A target that keeps taking no damage (a teammate the team scan missed, spawn protection, a player outside the duel) is rested
+        // for longer each time, so the shots go to targets that are actually hittable; one hit clears the record.
+        if(pendTarget!=0)
+        {
+            if(pendHit){noHitStreak.Remove(pendTarget);noHitUntil.Remove(pendTarget);}
+            else
+            {
+                int streak=noHitStreak.TryGetValue(pendTarget,out var seen)?seen+1:1;noHitStreak[pendTarget]=streak;
+                if(streak>=2)
+                {
+                    double rest=Math.Min(30,2*Math.Pow(2,streak-2));noHitUntil[pendTarget]=now+rest;
+                    RageLog($"Target {pendName} took no damage in {streak} strikes in a row; resting it for {rest:F0} s (teammate, spawn protection, or not in the duel)"+(streak==6?" - if this is a teammate, look at them and press the Ignore Key":""));
+                }
+            }
+        }
+        string ammoText=pendAmmo>=0&&ammo.HasValue?$" | ammo {pendAmmo}->{ammo.Value.Magazine}":"";
+        RageLog($"Strike result: {(pendHit?"hit":"NO HIT CONFIRMED")} after {pendShots} click(s){ammoText}{wait} | totals {statStrikes} strikes: {statFirst} first-click hits, {statRetry} retry hits, {statNone} unconfirmed");
+    }
+    int CameraTypeNow(GameFrame frame){try{return memory!.Read<int>(frame.Camera+GameLayout.CameraType);}catch(Exception e)when(e is System.ComponentModel.Win32Exception or InvalidOperationException){return -1;}}
+    // The target's current health read straight from its humanoid; NaN when unreadable, so a failed read is never a hit.
+    float RageHealth(Avatar avatar)
+    {
+        try{float hp=memory!.Read<float>(avatar.Humanoid+GameLayout.Health);return float.IsFinite(hp)&&hp>=0&&hp<=100000?hp:float.NaN;}
+        catch(Exception e)when(e is System.ComponentModel.Win32Exception or InvalidOperationException){return float.NaN;}
+    }
+    void RageLog(string text)
+    {
+        try
+        {
+            var path=Path.Combine(AppContext.BaseDirectory,"data","rage-diagnostics.log");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            // A full log is kept as rage-diagnostics.old.log instead of being wiped, so the last session stays readable.
+            if(File.Exists(path)&&new FileInfo(path).Length>400_000)File.Move(path,Path.Combine(Path.GetDirectoryName(path)!,"rage-diagnostics.old.log"),true);
+            File.AppendAllText(path,FormattableString.Invariant($"[{DateTime.Now:HH:mm:ss.fff}] {text}\n"));
+        }
+        catch(Exception e)when(e is IOException or UnauthorizedAccessException){}
+    }
+    // Mouse Lock: while a target exists, relative mouse moves turn the game's own camera onto it every game frame (Instant,
+    // closed loop, the same controller Aim Assist's Mouse method uses; its pixels-per-count gain is learned and starts at a
+    // cautious guess), and a click is sent whenever the crosshair is within the head's projected radius, at the Shots / sec
+    // rate. Returns true while it owns the mouse so Aim Assist and Silent Aim stay out. Not run against Roblox.
+    bool RageLock(GameFrame frame,double now,bool physical,RagePick? pick,bool haveBounds,ClientRect bounds,bool armed)
+    {
+        if(memory==null||reader==null||settings==null)return false;
+        if(pick==null||!haveBounds)
+        {
+            rageMouse.Reset();ragePrefer=0;ragePulse.Tick(false,physical,now);
+            rageStatus="Rage "+(armed?"armed · no target":"idle")+(rageHome.HasValue?" · hidden":"");
+            return false;
+        }
+        ragePrefer=pick.Avatar.Player;
+        var center=new Vector2(bounds.Right/2f,bounds.Bottom/2f);
+        bool visible=GameState.Project(pick.World,frame.ViewProjection,bounds.Right,bounds.Bottom,out var spot);
+        Vector2 error;float tolerance=RageMouseLock.FallbackTolerance;
+        if(visible)
+        {
+            error=spot-center;
+            tolerance=RageMouseLock.Tolerance(spot,GameState.Project(pick.World+new Vector3(0,.8f,0),frame.ViewProjection,bounds.Right,bounds.Bottom,out var above)?above:null);
+        }
+        else error=RageMouseLock.TurnError(new Vector3(frame.CameraRotation.M11,frame.CameraRotation.M21,frame.CameraRotation.M31),pick.World-frame.CameraPosition);
+        if(GetForegroundWindow()!=memory.Window||!reader.StillCurrent(frame)){rageMouse.Reset();ragePulse.Tick(false,physical,now);return false;}
+        var (mx,my)=rageMouse.Step(pick.Avatar.Player,error,now,0,"Instant");
+        if(mx!=0||my!=0)
+            try{TriggerInput.Move(mx,my);}
+            catch(Win32Exception e){rageMouse.Reset();context?.Log("Rage mouse input was blocked: "+e.Message);}
+        bool onTarget=visible&&RageMouseLock.OnTarget(error,tolerance);
+        bool fire=onTarget&&now>=rageNextShot;
+        if(fire)rageNextShot=now+1/Math.Clamp(settings.Number("rage.rate"),1,30);
+        ragePulse.Tick(fire,physical,now);
+        double pixels=error.Length();
+        string lockState=!visible?"turning":onTarget?"on target":pixels<60?"closing":"far";
+        if(lockState!=rageLockState&&now>=rageLockLog){rageLockState=lockState;rageLockLog=now+.25;RageLog($"Lock {lockState} err={pixels:F0}px tol={tolerance:F0}px gain={rageMouse.PixelsPerCount:F2} mouse=({mx},{my})");}
+        rageStatus="Rage lock "+pick.Avatar.Name+" · "+lockState+(rageHome.HasValue?" · hidden":"");
+        return true;
+    }
+    Vector3 RageLead(Avatar avatar)
+    {
+        try{return Lead(avatar);}
+        catch(Exception e)when(e is Win32Exception or InvalidOperationException){return Vector3.Zero;}
+    }
+    void CenterRageCursor(ClientRect bounds)
+    {
+        rageCursorSaved=null;
+        if(memory==null||!GetCursorPos(out var cursor))return;
+        var center=new CursorPoint{X=bounds.Right/2,Y=bounds.Bottom/2};
+        if(!ClientToScreen(memory.Window,ref center)||!RageCursor.NeedsCentering(cursor.X,cursor.Y,center.X,center.Y))return;
+        if(!SetCursorPos(center.X,center.Y))return;
+        rageCursorSaved=(cursor.X,cursor.Y);rageCursorCenter=(center.X,center.Y);
+    }
+    void RestoreRageCursor()
+    {
+        if(!rageCursorSaved.HasValue)return;
+        var saved=rageCursorSaved.Value;rageCursorSaved=null;
+        if(GetCursorPos(out var now)&&RageCursor.ShouldRestore(now.X,now.Y,rageCursorCenter.X,rageCursorCenter.Y))SetCursorPos(saved.X,saved.Y);
+    }
+    // Shared camera hand-back for Camera Flick and Rage. The hold thread stops first so nothing writes after the restore.
+    // Rage records the pose it wrote (flickAimed): the restore then keeps whatever turning the player did during the window,
+    // and writes nothing if the game already rebuilt its own camera. Camera Flick has no pose recorded and restores as before.
+    void RestoreFlick()
+    {
+        rageHold.End();
+        RestoreRageCursor();
+        var aimed=flickAimed;flickAimed=null;
+        if(!flickSaved.HasValue)return;
+        var saved=flickSaved.Value;flickSaved=null;
+        if(memory==null||flickCamera==0)return;
+        try
+        {
+            var restore=saved;
+            if(aimed.HasValue)
+            {
+                var current=memory.Read<Rotation9>(flickCamera+GameLayout.CameraRotation);
+                var back=RageCamera.Handback(saved,aimed.Value,current);
+                if(back==null)return;
+                if(GameState.ValidRotation(back.Value.Matrix()))restore=back.Value;
+            }
+            memory.Write(flickCamera+GameLayout.CameraRotation,restore);
+        }
+        catch(Exception e)when(e is Win32Exception or InvalidOperationException){context?.Log("Camera flick restore failed: "+e.Message);}
     }
     void Trigger(GameFrame frame,double now)
     {
         if(settings==null||memory==null)return;
         bool physical=PhysicalLeftDown();clickPulse.Tick(false,physical,now);
-        bool active=settings.Toggle("trigger.enabled")&&Down(KeyCode(settings.Text("trigger.key")))&&!physical;
+        int triggerCode=KeyCode(settings.Text("trigger.key"));
+        bool triggerHeld=triggerKey.Update(settings.Text("trigger.key.mode"),triggerCode!=0&&Down(triggerCode),triggerCode!=0&&Pressed(settings.Text("trigger.key")));
+        liveTrigger=triggerHeld;
+        bool active=settings.Toggle("trigger.enabled")&&triggerHeld&&!physical;
         ulong target=0;
         if(active&&GetClientRect(memory.Window,out var bounds))
-            target=Targeting.UnderCrosshair(frame,bounds.Right,bounds.Bottom,settings.Toggle("aim.team"),
-                settings.Toggle("trigger.visible")?avatar=>frame.Scene!=null&&SceneGeometry.Visible(frame.Scene,frame.CameraPosition,avatar.Position):null)?.Player??0;
+        {
+            // Wall check needs a complete scene scan; on a big map it is skipped for that frame and logged once.
+            bool wallReady=settings.Toggle("trigger.visible")&&frame.Scene?.Complete==true;
+            if(settings.Toggle("trigger.visible")&&!wallReady){if(!triggerWallSkipped)context?.Log("Trigger wall check skipped: scene scan incomplete on this map");triggerWallSkipped=true;}
+            else triggerWallSkipped=false;
+            target=Targeting.UnderCrosshair(frame,bounds.Right,bounds.Bottom,settings.Toggle("trigger.team"),
+                wallReady?avatar=>SceneGeometry.Visible(frame.Scene!,frame.CameraPosition,avatar.Head)||SceneGeometry.Visible(frame.Scene!,frame.CameraPosition,avatar.Position):null,
+                settings.Toggle("trigger.health")?settings.Number("trigger.hp"):0,settings.Number("aim.range"))?.Player??0;
+        }
         if(trigger.Step(target,active,now,settings.Number("trigger.delay")/1000,(int)settings.Number("trigger.burst")))
         {
             if(GetForegroundWindow()==memory.Window&&reader!.StillCurrent(frame))clickPulse.Tick(true,physical,now);
@@ -337,7 +1234,9 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         }
         if(!active||target==0)clickPulse.Reset(physical);
     }
-    bool PhysicalLeftDown()=>input?.Running==true?input.LeftPhysicalDown:Down(1)&&!clickPulse.Held;
+    // Polling fallback: any press this module is holding itself must not read as the user's own button, or the pulse
+    // would treat its release as the user's and leave the synthetic button down.
+    bool PhysicalLeftDown()=>input?.Running==true?input.LeftPhysicalDown:Down(1)&&!clickPulse.Held&&!silentPulse.Held&&!ragePulse.Held;
     bool Down(int key)=>(GetAsyncKeyState(key)&0x8000)!=0;
     void Timing(bool enabled)
     {
@@ -352,7 +1251,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     void ConfigureInput()
     {
         if(input==null||settings==null)return;
-        var keys=new[]{"aim.toggle","move.fly","move.jump","move.tp","world.free","misc.key"}.Select(k=>KeyCode(settings.Text(k)));
+        var keys=new[]{"aim.key","silent.key","trigger.key","rage.key","rage.ignore","move.fly","move.jump","move.tp","world.free","misc.key"}.Select(k=>KeyCode(settings.Text(k)));
         if(settings.Toggle("move.enabled")&&settings.Toggle("move.flight"))keys=keys.Concat(new[]{0x57,0x41,0x53,0x44,0x20,0xa2});
         if(settings.Toggle("world.free.enabled"))keys=keys.Concat(new[]{0x49,0x4b,0x4c,0x4a,0x55,0x4f,0x25,0x26,0x27,0x28});
         input.Configure(keys.Where(k=>k!=0).Distinct().ToArray());
@@ -376,15 +1275,32 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     {
         if(settings==null||memory==null)return;
         bool wasFlying=flying;
-        if(Pressed(settings.Text("move.fly"))&&settings.Toggle("move.flight")){flying=!flying;flightPath.Reset();context?.Log("Flight key received · "+(flying?"on":"off"));}
-        if(!settings.Toggle("move.flight")){flying=false;flightPath.Reset();}
+        string flyMode=settings.Text("move.fly.mode");int flyCode=KeyCode(settings.Text("move.fly"));
+        bool flyEdge=Pressed(settings.Text("move.fly"));
+        if(settings.Toggle("move.flight"))
+        {
+            bool desired=flyMode switch{"Always"=>true,"Toggle"=>flyEdge?!flightWanted:flightWanted,_=>flyCode!=0&&Down(flyCode)};
+            if(desired!=flightWanted){flightWanted=desired;flightPath.Reset();context?.Log("Flight "+(flyMode=="Toggle"?"key received":flyMode.ToLowerInvariant()+" mode")+" · "+(flightWanted?"on":"off"));}
+        }
+        else{flightWanted=false;flightPath.Reset();}
+        flying=flightWanted;
         if(wasFlying&&!flying)RestoreFlight(f);
         if(flying)
         {
             jump.Restore(memory,reader!,f);
             var velocity=FlightVelocity(f.CameraRotation,(ActiveKey(0x57)?1:0)-(ActiveKey(0x53)?1:0),
                 (ActiveKey(0x44)?1:0)-(ActiveKey(0x41)?1:0),(ActiveKey(0x20)?1:0)-(ActiveKey(0xa2)?1:0),(float)settings.Number("move.flight.speed"));
-            FlightStep(f,velocity,dt);
+            // A new avatar (respawn) has no saved Humanoid state yet; forget the old one so the next step captures the new one.
+            if(flightHumanoid!=0&&(flightHumanoid!=f.Local.Humanoid||flightPrimitive!=f.Local.Primitive))
+            {flightEvaluate=null;flightPlatform=null;flightHumanoid=0;flightPrimitive=0;flightPath.Reset();flightLast=flightFacing=null;}
+            try{FlightStep(f,velocity,dt);}
+            catch(Exception e)when(e is InvalidOperationException or Win32Exception)
+            {
+                // One bad step skips that frame. It no longer tears the whole module down and ends flight.
+                double skipNow=clock.Elapsed.TotalSeconds;
+                if(skipNow-lastFlightSkip>2)context?.Log("Flight step skipped, still armed: "+e.Message);
+                lastFlightSkip=skipNow;
+            }
         }
         if(settings.Toggle("move.noclip"))ApplyNoclip(f);
         else RestoreCollisions(f);
@@ -419,7 +1335,8 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         while(pending.Count>0)
         {
             ulong part=pending.Pop();if(!seen.Add(part))continue;
-            if(seen.Count>512)throw new InvalidOperationException("Avatar hierarchy exceeds the bounded part traversal");
+            // Characters carrying many accessories or tools can exceed this; stop there instead of failing every feature.
+            if(seen.Count>4096)yield break;
             string type=memory.Class(part);
             if(SceneReader.IsPart(type))
             {
@@ -479,9 +1396,14 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         {context?.Log("Click TP rejected an uncertain/steep surface or blocked landing space");return;}
         TranslateAvatar(f,destination-(minimum+maximum)*.5f);
     }
+    // Studs; uncalibrated limits chosen from the log where 8 studs of drift was enough to end every flight.
+    const float FlightResyncDistance=8,FlightGiveUpDistance=300;
+    double lastFlightResync=-10;
     internal void FlightStep(GameFrame f,Vector3 velocity,float dt)
     {
-        if(memory==null||reader==null||!reader.StillCurrent(f)||!GameState.Finite(velocity)||velocity.Length()>151||dt is <0 or >.1f)throw new InvalidOperationException("Flight state validation failed");
+        if(memory==null||reader==null||!reader.StillCurrent(f)||!GameState.Finite(velocity)||velocity.Length()>151||!float.IsFinite(dt))throw new InvalidOperationException("Flight state validation failed");
+        // A frame hitch used to stop flight outright; the step is clamped instead so the anchor cannot jump.
+        dt=Math.Clamp(dt,0f,.1f);
         if(!flightEvaluate.HasValue)
         {
             byte evaluate=memory.Read<byte>(f.Local.Humanoid+GameLayout.EvaluateStateMachine),platform=memory.Read<byte>(f.Local.Humanoid+GameLayout.PlatformStand);
@@ -494,9 +1416,20 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         memory.Write(f.Local.Humanoid+GameLayout.EvaluateStateMachine,(byte)0);
         var target=flying?flightPath.Step(f.Local.Position,velocity,dt):f.Local.Position+velocity*dt;
         var actual=memory.Read<Vector3>(f.Local.Primitive+GameLayout.Position);
+        if(!GameState.Finite(actual))throw new InvalidOperationException("Flight stopped: avatar position was not readable");
+        actual=AntiFling(f,actual,dt);
         var error=target-actual;
-        if(!GameState.Finite(actual)||error.Length()>8)
-            throw new InvalidOperationException("Flight stopped: avatar moved away from its flight anchor");
+        // Collisions, server corrections and lag pull the avatar off the integrated anchor. Flight used to give up there
+        // and every feature stopped with it. The anchor is re-seeded from where the avatar really is and flight carries on;
+        // only a displacement no physics push explains (a teleport or respawn) still ends it.
+        if(error.Length()>FlightResyncDistance)
+        {
+            if(error.Length()>FlightGiveUpDistance)throw new InvalidOperationException("Flight stopped: avatar was moved far from its flight anchor");
+            flightPath.Reset();target=flightPath.Step(actual,velocity,dt);error=target-actual;
+            double clockNow=clock.Elapsed.TotalSeconds;
+            if(clockNow-lastFlightResync>2)context?.Log("Flight re-anchored after the avatar was pushed off its path");
+            lastFlightResync=clockNow;
+        }
         float gravity=memory.Read<float>(f.Workspace+GameLayout.WorkspaceGravity);
         if(!float.IsFinite(gravity)||gravity is <0 or >1000)throw new InvalidOperationException("Flight gravity validation failed");
         // Drive the assembly velocity instead of rewriting independently simulated
@@ -505,12 +1438,42 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         if(correction.Length()>40)correction=Vector3.Normalize(correction)*40;
         var requested=velocity+correction+Vector3.UnitY*gravity*Math.Clamp(dt,0,.03f)*.5f;
         memory.Write(f.Local.Primitive+GameLayout.Velocity,requested);
+        flightLast=actual;
     }
+    // Flight keeps the avatar out of fling exploits: a jump no flight speed can explain is written back, spin is zeroed every
+    // step, and a tumbled avatar is stood upright again keeping its heading. Offsets for spin and rotation come from the dump.
+    Vector3? flightLast,flightFacing;
+    Vector3 AntiFling(GameFrame f,Vector3 actual,float dt)
+    {
+        var primitive=f.Local.Primitive;
+        if(flightLast.HasValue&&(actual-flightLast.Value).Length()>190*dt+6)
+        {
+            double antiNow=clock.Elapsed.TotalSeconds;
+            if(antiNow-lastAntiFling>1)context?.Log($"Anti-fling: reverted a sudden {(actual-flightLast.Value).Length():F0}-stud displacement");
+            lastAntiFling=antiNow;
+            memory!.Write(primitive+GameLayout.Position,new PrimitiveMotion{Position=flightLast.Value,Velocity=Vector3.Zero});
+            actual=flightLast.Value;
+        }
+        memory!.Write(primitive+GameLayout.AssemblyAngularVelocity,Vector3.Zero);
+        var m=memory.Read<Rotation9>(primitive+GameLayout.PrimitiveRotation).Matrix();
+        if(GameState.ValidRotation(m))
+        {
+            var flat=-new Vector3(m.M13,m.M23,m.M33);flat.Y=0;
+            if(m.M22>=.98f){if(flat.LengthSquared()>1e-4f)flightFacing=Vector3.Normalize(flat);}
+            else
+            {
+                var facing=flat.LengthSquared()>1e-4f?Vector3.Normalize(flat):flightFacing??-Vector3.UnitZ;
+                memory.Write(primitive+GameLayout.PrimitiveRotation,Rotation9.LookAt(Vector3.Zero,facing));
+            }
+        }
+        return actual;
+    }
+    double lastAntiFling=-10;
     internal void TranslateAvatar(GameFrame f,Vector3 delta)
     {
         ApplyTranslation(f,delta,Vector3.Zero);
         context!.Log("Avatar translation requested; server behavior is not inferred from the local write");
-        if(flying)flightPath.Shift(delta);
+        if(flying){flightPath.Shift(delta);flightLast=null;}
     }
     void ApplyTranslation(GameFrame f,Vector3 delta,Vector3 velocity)
     {
@@ -579,7 +1542,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         }
         finally
         {
-            flying=false;flightPath.Reset();flightEvaluate=null;flightPlatform=null;flightHumanoid=0;flightPrimitive=0;
+            flying=false;flightPath.Reset();flightLast=flightFacing=null;flightEvaluate=null;flightPlatform=null;flightHumanoid=0;flightPrimitive=0;
         }
         if(failure!=null)throw new InvalidOperationException("Flight state could not be completely restored",failure);
     }
@@ -603,10 +1566,19 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         {
             try{action();}
             catch(Exception e)when(e is Win32Exception or InvalidOperationException or ArgumentException)
-            {context?.Log(component+" restoration unavailable: "+e.Message);}
+            {
+                // Once the game has closed this fires every tick; repeat messages are shown at most every five seconds.
+                string message=component+" restoration unavailable: "+e.Message;double stamp=clock.Elapsed.TotalSeconds;
+                if(message!=lastRestoreMessage||stamp>=lastRestoreAt+5){lastRestoreMessage=message;lastRestoreAt=stamp;context?.Log(message);}
+            }
         }
         Attempt(utilities.Reset,"Input");
         Attempt(()=>ReleaseSilent(PhysicalLeftDown()),"Silent aim");
+        rage.Reset();ragePrefer=0;
+        Attempt(ReleaseReloadKey,"Reload key");reloading=false;
+        Attempt(ReturnFromSafety,"Safety teleport");
+        Attempt(()=>RestoreFlick(),"Rage camera");
+        Attempt(()=>ragePulse.Reset(PhysicalLeftDown()),"Rage input");
         Attempt(()=>clickPulse.Reset(PhysicalLeftDown()),"Trigger input");
         if(reader!=null&&memory!=null)
         {
@@ -617,7 +1589,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 Attempt(()=>world.Restore(memory,reader,previous),"World");
             }
         }
-        rawMouse.Dispose();jump.Clear();flying=false;flightPath.Reset();flightEvaluate=null;flightPlatform=null;flightHumanoid=0;flightPrimitive=0;collision.Clear();walkSpeed=null;walkSpeedMirror=null;lastSpeedWrite=null;world.Clear();
+        rawMouse.Dispose();jump.Clear();flying=flightWanted=false;flightPath.Reset();flightLast=flightFacing=null;flightEvaluate=null;flightPlatform=null;flightHumanoid=0;flightPrimitive=0;collision.Clear();walkSpeed=null;walkSpeedMirror=null;lastSpeedWrite=null;world.Clear();
     }
     public void Dispose()
     {
@@ -635,6 +1607,6 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     {
         if(coreStopped)return;coreStopped=true;
         frameClock?.Dispose();timer?.Stop();Timing(false);if(timer!=null)timer.Tick-=Tick;
-        SafeRestore();input?.Dispose();scene.Dispose();memory?.Dispose();memory=null;GameState.Frame=null;GameState.Paused=false;
+        SafeRestore();rageHold.Dispose();input?.Dispose();scene.Dispose();memory?.Dispose();memory=null;GameState.Frame=null;GameState.Paused=false;
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
@@ -134,7 +135,9 @@ public sealed class LocalHudModule : IExternalModule, IOverlayModule
 
     internal static async Task SmokeTest()
     {
-        var input=new System.Collections.Generic.Dictionary<string,string> { ["misc.fps"]="True", ["misc.keys"]="True", ["misc.cross"]="True", ["misc.watermark"]="True" };
+        var input=new System.Collections.Generic.Dictionary<string,string> { ["misc.fps"]="True", ["misc.keys"]="True", ["misc.cross"]="True", ["misc.watermark"]="True",
+            ["rage.enabled"]="True",["rage.safe"]="True",["aim.enabled"]="True",["silent.enabled"]="True",["trigger.enabled"]="True",["esp.enabled"]="True",["move.enabled"]="True",["move.flight"]="True",["move.noclip"]="True" };
+        GameState.Live=new LiveFeatures(true,true,true,false,true,true,false);
         using var hud=new LocalHudModule();
         hud.Initialize(new(new(input),"TestAccount",CancellationToken.None,_=>{}));
         hud.SetViewport(new(20,20,960,540,true));
@@ -154,8 +157,10 @@ public sealed class LocalHudModule : IExternalModule, IOverlayModule
         if(Alpha(on,cx-5,cy)==0)throw new Exception("HUD crosshair missing");
         var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(on));
         using(var file=File.Create(Path.Combine(AppContext.BaseDirectory,"hud-preview.png")))encoder.Save(file);
-        foreach(var key in new[]{"misc.cross","misc.watermark","misc.fps","misc.keys"})input[key]="False";
-        hud.ApplySettings(new(new(input),new[]{"misc.cross","misc.watermark","misc.fps","misc.keys"},"control"));
+        GameState.Live=LiveFeatures.None;
+        var cleared=new[]{"misc.cross","misc.watermark","misc.fps","misc.keys","rage.enabled","rage.safe","aim.enabled","silent.enabled","trigger.enabled","esp.enabled","move.enabled","move.flight","move.noclip"};
+        foreach(var key in cleared)input[key]="False";
+        hud.ApplySettings(new(new(input),cleared,"control"));
         hud.drawing!.UpdateLayout();hud.drawing.InvalidateVisual();
         await Dispatcher.CurrentDispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
         var off=Render();var bytes=new byte[off.PixelWidth*off.PixelHeight*4];off.CopyPixels(bytes,off.PixelWidth*4,0);
@@ -205,6 +210,7 @@ sealed class HudDrawing : FrameworkElement
         double y=16;
         if (Settings.Toggle("misc.watermark")) Box(dc,"Latte  ·  "+username+"  ·  DEL menu",16,ref y);
         if (Settings.Toggle("misc.fps")) Box(dc,$"HUD render: {Fps:0} FPS",16,ref y);
+        if (Settings.Text("misc.active")=="On") DrawActive(dc,16,ref y);
         if (Settings.Toggle("misc.keys"))
         {
             double rightY=16;
@@ -216,6 +222,66 @@ sealed class HudDrawing : FrameworkElement
                 "\nPause / resume   "+Settings.Text("misc.key")+"\nMovement: pinned client / all places";
             Box(dc,text,Math.Max(16,ActualWidth-285),ref rightY);
         }
+    }
+    static readonly Brush Panel = Frozen(new SolidColorBrush(Color.FromArgb(232, 18, 13, 10)));
+    static readonly Brush Cream = Frozen(new SolidColorBrush(Color.FromRgb(255, 240, 220)));
+    static readonly Brush Muted = Frozen(new SolidColorBrush(Color.FromRgb(168, 142, 112)));
+    static readonly Brush Live = Frozen(new SolidColorBrush(Color.FromRgb(120, 231, 156)));
+    static readonly Brush LiveGlow = Frozen(new SolidColorBrush(Color.FromArgb(70, 120, 231, 156)));
+    static readonly Brush GoldGlow = Frozen(new SolidColorBrush(Color.FromArgb(60, 255, 198, 119)));
+    static readonly Brush Chip = Frozen(new SolidColorBrush(Color.FromArgb(46, 255, 198, 119)));
+    static readonly Pen PanelBorder = FrozenPen(new Pen(new SolidColorBrush(Color.FromArgb(120, 143, 90, 43)), 1));
+    static readonly Pen Divider = FrozenPen(new Pen(new SolidColorBrush(Color.FromArgb(60, 255, 198, 119)), 1));
+    static Brush Frozen(Brush brush) { brush.Freeze(); return brush; }
+    static Pen FrozenPen(Pen pen) { pen.Brush.Freeze(); pen.Freeze(); return pen; }
+    FormattedText Fmt(string text, double size, Brush brush, bool bold = false) => new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+        new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, bold ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal), size, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+    // The Active list: a card with one row per feature that is doing something right now. A green dot marks one mid-action
+    // (key held, flying, a strike in progress); gold marks one that is simply on. The key that drives it sits in a chip.
+    void DrawActive(DrawingContext dc, double x, ref double y)
+    {
+        var entries = ActiveFeatures.Entries(Settings, GameState.Live);
+        if (entries.Count == 0) return;
+        const double pad = 14, rowH = 26, headH = 30, gap = 12;
+        var rows = new List<(FormattedText Name, FormattedText? Detail, FormattedText? Key, bool Busy)>();
+        double width = 190;
+        foreach (var e in entries)
+        {
+            var name = Fmt(e.Name, 13, Cream, true);
+            var detail = e.Detail.Length > 0 ? Fmt(e.Detail, 11, Muted) : null;
+            var key = e.Key.Length > 0 ? Fmt(e.Key, 11, Gold, true) : null;
+            rows.Add((name, detail, key, e.Busy));
+            double w = pad + 16 + name.WidthIncludingTrailingWhitespace + (detail != null ? 8 + detail.WidthIncludingTrailingWhitespace : 0) + (key != null ? gap + key.WidthIncludingTrailingWhitespace + 14 : 0) + pad;
+            width = Math.Max(width, w);
+        }
+        double height = headH + rows.Count * rowH + 10;
+        var bounds = new Rect(x, y, width, height);
+        dc.DrawRoundedRectangle(Panel, PanelBorder, bounds, 10, 10);
+        dc.DrawRoundedRectangle(Gold, null, new Rect(x + 1, y + 9, 3, height - 18), 1.5, 1.5);
+        var head = Fmt("ACTIVE", 11, Gold, true);
+        dc.DrawText(head, new Point(x + pad, y + 8));
+        var count = Fmt(rows.Count.ToString(CultureInfo.InvariantCulture), 11, Muted);
+        dc.DrawText(count, new Point(x + width - pad - count.WidthIncludingTrailingWhitespace, y + 8));
+        dc.DrawLine(Divider, new Point(x + pad, y + headH - 3), new Point(x + width - pad, y + headH - 3));
+        double rowY = y + headH;
+        foreach (var (name, detail, key, busy) in rows)
+        {
+            double mid = rowY + rowH / 2;
+            dc.DrawEllipse(busy ? LiveGlow : GoldGlow, null, new Point(x + pad + 4, mid), 7, 7);
+            dc.DrawEllipse(busy ? Live : Gold, null, new Point(x + pad + 4, mid), 3.5, 3.5);
+            double textX = x + pad + 16;
+            dc.DrawText(name, new Point(textX, mid - name.Height / 2));
+            if (detail != null) dc.DrawText(detail, new Point(textX + name.WidthIncludingTrailingWhitespace + 8, mid - detail.Height / 2 + 1));
+            if (key != null)
+            {
+                double chipW = key.WidthIncludingTrailingWhitespace + 14;
+                var chip = new Rect(x + width - pad - chipW, mid - 10, chipW, 20);
+                dc.DrawRoundedRectangle(Chip, null, chip, 5, 5);
+                dc.DrawText(key, new Point(chip.X + 7, mid - key.Height / 2));
+            }
+            rowY += rowH;
+        }
+        y += height + 8;
     }
     void Box(DrawingContext dc,string text,double x,ref double y)
     {

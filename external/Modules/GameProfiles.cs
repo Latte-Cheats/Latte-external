@@ -15,6 +15,7 @@ internal sealed class GameProfiles
     internal string? LastLoadWarning {get;private set;}
     internal GameProfiles(string folder)=>this.folder=folder;
     internal bool Any=>Directory.Exists(folder)&&Directory.EnumerateFiles(folder,"*.json").Any();
+    internal bool Exists(ulong place)=>place!=0&&File.Exists(PathFor(place));
     string PathFor(ulong place)=>place==0?throw new ArgumentException("A game profile requires a positive PlaceId"):Path.Combine(folder,place.ToString(System.Globalization.CultureInfo.InvariantCulture)+".json");
     internal Dictionary<string,string> Load(ulong place,IReadOnlyDictionary<string,string> defaults)
     {

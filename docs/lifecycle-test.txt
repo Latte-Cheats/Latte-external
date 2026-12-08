@@ -1,0 +1,8 @@
+Simulated process name: RobloxPlayerBeta
+PASS: overlay handle created while waiting
+PASS: no visible menu without Roblox window
+PASS: overlay excluded from taskbar and Alt+Tab
+Game handle: 5311260; foreground: 5311260
+FAIL: System.Exception: overlay appears after game detection
+   at Program.Wait(Func`1 predicate, String name) in C:\Users\Jayden Pan\Latte - Codex\tests\OverlayLifecycle\Program.cs:line 36
+   at Program.<>c__DisplayClass20_0.<<Main>b__0>d.MoveNext() in C:\Users\Jayden Pan\Latte - Codex\tests\OverlayLifecycle\Program.cs:line 49

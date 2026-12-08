@@ -80,11 +80,11 @@ internal sealed class TriggerPulse
     internal bool Held {get;private set;}
     double release;
     internal TriggerPulse(Action<bool> emit)=>this.emit=emit;
-    internal void Tick(bool fire,bool physicalDown,double now)
+    internal void Tick(bool fire,bool physicalDown,double now,double hold=.025)
     {
         if(Held&&(now>=release||physicalDown))Reset(physicalDown);
         if(!fire||physicalDown||Held)return;
-        Held=true;release=now+.025;
+        Held=true;release=now+Math.Max(hold,.025);
         try{emit(true);}catch{try{Reset(false);}catch{}throw;}
     }
     internal void Reset(bool physicalDown)

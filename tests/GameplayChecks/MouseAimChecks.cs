@@ -20,8 +20,39 @@ internal static class MouseAimChecks
         }
         return (error.Length(),peak,flips);
     }
+    // Target drifting at a constant screen velocity; returns the mean error over the last 40 frames and the largest frame-to-frame command change.
+    static (float Tracking,float Jerk) Track(float trueGain,double smoothing,Vector2 drift)
+    {
+        var aim=new MouseAimController();var error=new Vector2(240,-90);var pending=Vector2.Zero;double now=1;var last=Vector2.Zero;float jerk=0,sum=0;
+        for(int i=0;i<160;i++)
+        {
+            error-=pending*trueGain;error+=drift;pending=Vector2.Zero;
+            var (x,y)=aim.Step(7,error,now,smoothing,"Smooth");
+            var command=new Vector2(x,y);if(i<60)jerk=MathF.Max(jerk,(command-last).Length());last=command;pending=command;
+            if(i>=120)sum+=error.Length();now+=MouseAimController.Interval;
+        }
+        return (sum/40,jerk);
+    }
     internal static void Run()
     {
+        // Zero smoothing is a hard lock: settles fast, never rings, and holds a moving target close.
+        foreach(var gain in new[]{1.5f,4f,12f})
+        {
+            var (final,peak,flips)=Run(gain,new Vector2(300,-120),0,"Smooth",14);
+            Check(final<3,$"zero smoothing did not lock within 14 frames at {gain} px/count (final {final:F1} px)");
+            Check(peak<=new Vector2(300,-120).Length()*1.3f&&flips<=2,$"zero smoothing overshot or rang at {gain} px/count");
+            var moving=Track(gain,0,new Vector2(3.3f,-1.2f));
+            Check(moving.Tracking<14,$"zero smoothing lagged a moving target by {moving.Tracking:F1} px at {gain} px/count");
+        }
+        Check(MouseAimController.Rate(0,"Smooth")>MouseAimController.Rate(1,"Smooth")&&MouseAimController.Rate(1,"Smooth")>MouseAimController.Rate(35,"Smooth")&&MouseAimController.Rate(35,"Smooth")>MouseAimController.Rate(100,"Smooth"),"aim rate is not monotonic in smoothing");
+        Check(MouseAimController.Rate(0,"Smooth")-MouseAimController.Rate(1,"Smooth")<4,"aim rate jumps between smoothing 0 and 1");
+        Check(MouseAimController.Tau(0,"Smooth")==0&&MouseAimController.Tau(60,"Smooth")>MouseAimController.Tau(20,"Smooth"),"command filter is wrong at zero or not increasing");
+        var hard=Track(4f,0,Vector2.Zero);var soft=Track(4f,35,Vector2.Zero);
+        Check(soft.Jerk<hard.Jerk*.7f,$"smoothing 35 is not gentler than the hard lock (jerk {soft.Jerk:F1} vs {hard.Jerk:F1} counts)");
+        foreach(var gain in new[]{1.5f,4f,12f})
+        {
+            var s=Track(gain,70,Vector2.Zero);Check(s.Tracking<8,$"heavy smoothing never converged at {gain} px/count ({s.Tracking:F1} px)");var m=Track(gain,35,Vector2.Zero);Check(m.Tracking<3+gain*.55f,$"moderate smoothing never settled at {gain} px/count ({m.Tracking:F1} px)");
+        }
         foreach(var gain in new[]{1.5f,4f,12f})
         {
             var (final,peak,flips)=Run(gain,new Vector2(300,-120),35,"Smooth");

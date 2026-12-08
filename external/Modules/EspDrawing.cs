@@ -32,7 +32,7 @@ internal static class EspDrawing
                 ||!GameState.Project(avatar.Position-new Vector3(0,3.2f,0),frame.ViewProjection,width,height,out var bottom))continue;
             double boxHeight=Math.Abs(bottom.Y-top.Y);if(boxHeight<3||boxHeight>height*3)continue;
             double boxWidth=boxHeight*.5,x=top.X-boxWidth/2,y=Math.Min(top.Y,bottom.Y);
-            bool teammate=frame.Local.Team!=0&&frame.Local.Team==avatar.Team;
+            bool teammate=Targeting.Teammate(frame,avatar);
             var color=Palette(settings.Text(teammate?"esp.team":"esp.enemy"));
             var brush=new SolidColorBrush(color);var pen=new Pen(brush,1.5);
             var bounds=new Rect(x,y,boxWidth,boxHeight);

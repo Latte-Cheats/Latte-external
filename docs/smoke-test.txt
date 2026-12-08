@@ -1,0 +1,2 @@
+PASS: six pages, toggle, slider, dropdown, profile roundtrip, dashboard render, loading render, native capture-exclusion enable/query/disable.
+PASS: all 32 overlay visibility combinations. Live Roblox verification requires the Player to be running.

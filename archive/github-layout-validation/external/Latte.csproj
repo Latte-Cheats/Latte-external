@@ -1,0 +1,27 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>Latte</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../launcher/Assets/Latte.ico</ApplicationIcon>
+    <Version>3.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../shared/**/*.cs" Link="Shared/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Remove="launcher/**/*.cs" />
+    <Compile Remove="launcher/**/obj/**/*.cs" />
+    <Page Remove="launcher/**/*.xaml" />
+    <Compile Remove="backup-v1/**/*.cs" />
+    <Compile Remove="tests/**/*.cs" />
+    <Page Remove="tests/**/*.xaml" />
+    <Resource Include="reference/theme.png" />
+    <Resource Include="../launcher/Assets/Latte.ico" Link="Latte.ico" />
+    <Resource Include="assets/preview/model.json" />
+    <Resource Include="assets/preview/diffuse.png" />
+  <Resource Include="../launcher/Assets/BrandIcon.png" Link="BrandIcon.png" /><Resource Include="../launcher/Assets/Wordmark.png" Link="Wordmark.png" /><Resource Include="../launcher/Assets/ExternalWordmark.png" Link="ExternalWordmark.png" /></ItemGroup>
+</Project>

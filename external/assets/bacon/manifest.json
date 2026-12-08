@@ -1,0 +1,72 @@
+[
+  {
+    "name": "UpperTorso",
+    "file": "UpperTorso.mesh",
+    "asset": 8650168468
+  },
+  {
+    "name": "LowerTorso",
+    "file": "LowerTorso.mesh",
+    "asset": 8650168573
+  },
+  {
+    "name": "RightUpperArm",
+    "file": "RightUpperArm.mesh",
+    "asset": 8650168398
+  },
+  {
+    "name": "RightLowerArm",
+    "file": "RightLowerArm.mesh",
+    "asset": 8650168400
+  },
+  {
+    "name": "RightHand",
+    "file": "RightHand.mesh",
+    "asset": 8650168401
+  },
+  {
+    "name": "LeftUpperArm",
+    "file": "LeftUpperArm.mesh",
+    "asset": 8650168402
+  },
+  {
+    "name": "LeftLowerArm",
+    "file": "LeftLowerArm.mesh",
+    "asset": 8650168418
+  },
+  {
+    "name": "LeftHand",
+    "file": "LeftHand.mesh",
+    "asset": 8650168403
+  },
+  {
+    "name": "LeftUpperLeg",
+    "file": "LeftUpperLeg.mesh",
+    "asset": 8650168539
+  },
+  {
+    "name": "LeftLowerLeg",
+    "file": "LeftLowerLeg.mesh",
+    "asset": 8650168545
+  },
+  {
+    "name": "LeftFoot",
+    "file": "LeftFoot.mesh",
+    "asset": 8650168537
+  },
+  {
+    "name": "RightUpperLeg",
+    "file": "RightUpperLeg.mesh",
+    "asset": 8650168571
+  },
+  {
+    "name": "RightLowerLeg",
+    "file": "RightLowerLeg.mesh",
+    "asset": 8650168540
+  },
+  {
+    "name": "RightFoot",
+    "file": "RightFoot.mesh",
+    "asset": 8650168542
+  }
+]

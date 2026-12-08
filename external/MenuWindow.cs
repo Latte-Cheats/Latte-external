@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Latte.Modules;
 
 using System.Collections.Generic;
@@ -79,6 +79,11 @@ public sealed class MenuWindow : Window
 
     bool updatingCapture;
 
+    Ellipse? statusDot;
+    TextBlock? statusLabel, statusTimer;
+    readonly DateTime sessionStart = DateTime.UtcNow;
+    DispatcherTimer? statusPillTimer;
+
     [System.Runtime.InteropServices.DllImport("user32.dll",SetLastError=true)]
 
     static extern bool SetWindowDisplayAffinity(IntPtr window,uint affinity);
@@ -104,7 +109,7 @@ public sealed class MenuWindow : Window
     GameProfiles? gameProfiles;
     GameContextMonitor? gameContext;
     Dictionary<string,string> lastPreferences=new();
-    ulong activePlace;
+    ulong activePlace;Dictionary<string,string>? carriedRage;
     bool profileClosed;
 
     public static Brush Color(string s) => new SolidColorBrush((Color)ColorConverter.ConvertFromString(s));
@@ -198,15 +203,25 @@ public sealed class MenuWindow : Window
 
         var border=new Border{Background=Color("#0F0C09"),BorderBrush=Color("#4A3220"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Child=shell};layer.Children.Add(border);
 
-        var header=new Grid{Background=Color("#120E0A")};header.ColumnDefinitions.Add(new ColumnDefinition());header.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        var header=new Grid{Background=Color("#120E0A")};header.ColumnDefinitions.Add(new ColumnDefinition());header.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});header.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
 
         header.MouseLeftButtonDown+=(_,e)=>{if(e.OriginalSource is DependencyObject d){for(var current=d;current!=null;current=VisualTreeHelper.GetParent(current))if(current is Button)return;}IsManipulating=true;try{DragMove();}finally{IsManipulating=false;PlacementChanged?.Invoke();}};
 
         Icon=BitmapFrame.Create(new Uri("pack://application:,,,/Latte;component/BrandIcon.png"));var brand=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(16,5,0,5)};brand.Children.Add(new Image{Source=new BitmapImage(new Uri("pack://application:,,,/Latte;component/BrandIcon.png")),Width=38,Height=38});brand.Children.Add(new Image{Source=new CroppedBitmap(new BitmapImage(new Uri("pack://application:,,,/Latte;component/ExternalWordmark.png")),new Int32Rect(43,99,2084,511)),Width=205,Height=40,Margin=new Thickness(10,0,0,0)});header.Children.Add(brand);
 
+        var pill=new Border{Background=Color("#1A1310"),BorderBrush=Color("#4A3220"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(16),Padding=new Thickness(14,0,16,0),Height=30,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,14,0),Effect=new DropShadowEffect{Color=(System.Windows.Media.Color)ColorConverter.ConvertFromString("#FF8C42"),BlurRadius=14,ShadowDepth=0,Opacity=.35}};
+        var pillStack=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        statusDot=new Ellipse{Width=9,Height=9,Fill=Color("#E24A3A"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0),Effect=new DropShadowEffect{Color=(System.Windows.Media.Color)ColorConverter.ConvertFromString("#E24A3A"),BlurRadius=8,ShadowDepth=0,Opacity=.7}};pillStack.Children.Add(statusDot);
+        var pillHeading=Label("Status:",12);pillHeading.Foreground=(Brush)FindResource("Dim");pillHeading.VerticalAlignment=VerticalAlignment.Center;pillHeading.Margin=new Thickness(0,0,6,0);pillStack.Children.Add(pillHeading);
+        statusLabel=Label("Idle",12,true);statusLabel.Foreground=Color("#E24A3A");statusLabel.VerticalAlignment=VerticalAlignment.Center;pillStack.Children.Add(statusLabel);
+        var pillSep=Label(" | ",12);pillSep.Foreground=(Brush)FindResource("Dim");pillSep.VerticalAlignment=VerticalAlignment.Center;pillSep.Margin=new Thickness(10,0,10,0);pillStack.Children.Add(pillSep);
+        statusTimer=Label("00:00:00",12);statusTimer.Foreground=Cream;statusTimer.FontFamily=new FontFamily("Consolas");statusTimer.VerticalAlignment=VerticalAlignment.Center;pillStack.Children.Add(statusTimer);
+        pill.Child=pillStack;Grid.SetColumn(pill,1);header.Children.Add(pill);
+        statusPillTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};statusPillTimer.Tick+=(_,_)=>RefreshStatusPill();statusPillTimer.Start();RefreshStatusPill();
+
         var windowButtons=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,6,0)};
 
-        foreach(var (symbol,tip,action) in new (string,string,Action)[]{("—","Minimize · Delete restores",()=>HideRequested?.Invoke()),("□","Fit / restore size",()=>FitRequested?.Invoke()),("×","Exit Latte",()=>CloseRequested?.Invoke())}){var button=Button(symbol,action);button.Width=36;button.Height=32;button.Padding=new Thickness(0);button.FontSize=20;button.BorderThickness=new Thickness(0);button.Background=Brushes.Transparent;button.ToolTip=tip;windowButtons.Children.Add(button);}Grid.SetColumn(windowButtons,1);header.Children.Add(windowButtons);shell.Children.Add(header);
+        foreach(var (symbol,tip,action) in new (string,string,Action)[]{("—","Minimize · Delete restores",()=>HideRequested?.Invoke()),("□","Fit / restore size",()=>FitRequested?.Invoke()),("×","Exit Latte",()=>CloseRequested?.Invoke())}){var button=Button(symbol,action);button.Width=36;button.Height=32;button.Padding=new Thickness(0);button.FontSize=20;button.BorderThickness=new Thickness(0);button.Background=Brushes.Transparent;button.ToolTip=tip;windowButtons.Children.Add(button);}Grid.SetColumn(windowButtons,2);header.Children.Add(windowButtons);shell.Children.Add(header);
 
         var body=new Grid();body.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(154)});body.ColumnDefinitions.Add(new ColumnDefinition());body.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(270)});Grid.SetRow(body,1);shell.Children.Add(body);
 
@@ -243,6 +258,28 @@ public sealed class MenuWindow : Window
     void ResizeNative(int hit){ReleaseCapture();SendMessage(new System.Windows.Interop.WindowInteropHelper(this).Handle,0xA1,new IntPtr(hit),IntPtr.Zero);}
 
     Border Panel(double w,double h)=>new(){Background=Surface,CornerRadius=new CornerRadius(14),BorderBrush=(Brush)FindResource("Line"),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,16,16)};
+
+    void RefreshStatusPill()
+    {
+        if(statusDot==null||statusLabel==null||statusTimer==null)return;
+        var elapsed=DateTime.UtcNow-sessionStart;
+        statusTimer.Text=$"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
+        bool connected=Latte.Modules.GameState.Frame!=null;
+        if(connected)
+        {
+            statusDot.Fill=Color("#4BD16A");
+            statusDot.Effect=new DropShadowEffect{Color=(System.Windows.Media.Color)ColorConverter.ConvertFromString("#4BD16A"),BlurRadius=8,ShadowDepth=0,Opacity=.7};
+            statusLabel.Text="Injected";
+            statusLabel.Foreground=Color("#4BD16A");
+        }
+        else
+        {
+            statusDot.Fill=Color("#E24A3A");
+            statusDot.Effect=new DropShadowEffect{Color=(System.Windows.Media.Color)ColorConverter.ConvertFromString("#E24A3A"),BlurRadius=8,ShadowDepth=0,Opacity=.7};
+            statusLabel.Text="Disconnected";
+            statusLabel.Foreground=Color("#E24A3A");
+        }
+    }
 
     string Get(string k,string fallback)=>values.TryGetValue(k,out var v)?v:fallback;
 
@@ -286,7 +323,7 @@ public sealed class MenuWindow : Window
         if(place==activePlace||gameProfiles==null)return;
         try
         {
-            if(activePlace!=0)gameProfiles.Save(activePlace,values);
+            if(activePlace!=0){gameProfiles.Save(activePlace,values);carriedRage=new Dictionary<string,string>(values);}
             bool migrate=place!=0&&!gameProfiles.Any;
             var defaults=ControlCatalog.AllOff(lastPreferences);
             if(migrate)
@@ -296,6 +333,10 @@ public sealed class MenuWindow : Window
                 if(defaults["esp.enabled"]=="True"&&defaults["esp.players"]!="True"&&defaults["esp.items"]!="True")
                     foreach(var key in new[]{"esp.players","esp.box","esp.names","esp.health"})defaults[key]="True";
             }
+            // A place with no saved profile starts all off, except that a running Rage setup carries over, so moving between a lobby and a
+            // match place never silently switches rage off. Only the rage keys move; every other feature stays off.
+            if(place!=0&&!gameProfiles.Exists(place)&&carriedRage!=null&&carriedRage.TryGetValue("rage.enabled",out var carriedOn)&&carriedOn=="True")
+                foreach(var pair in carriedRage)if(pair.Key.StartsWith("rage.",StringComparison.Ordinal))defaults[pair.Key]=pair.Value;
             var restored=place==0?ControlCatalog.AllOff(lastPreferences):gameProfiles.Load(place,defaults);
             activePlace=place;ReplaceSettings(restored,"game");
             if(gameProfiles.LastLoadWarning!=null)AddLog(gameProfiles.LastLoadWarning);
@@ -368,7 +409,7 @@ public sealed class MenuWindow : Window
 
         if(key!=null){var on=new ToggleButton {IsChecked=On(key,true)};AutomationProperties.SetName(on,title+" enabled");on.Checked+=(_,_)=>Set(key,"True");on.Unchecked+=(_,_)=>Set(key,"False");Grid.SetColumn(on,1);row.Children.Add(on);}
 
-        s.Children.Add(row);if(caption!="")s.Children.Add(new TextBlock {Text=caption,FontSize=12,Foreground=(Brush)FindResource("Dim"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,10)});Grid.SetColumn(panel,x>0?1:0);Grid.SetRow(panel,y>=498?2:y>=280?1:0);if(w>700)Grid.SetColumnSpan(panel,2);if(key=="esp.enabled"&&h>400)Grid.SetRowSpan(panel,2);content.Children.Add(panel);return s;
+        s.Children.Add(row);if(caption!="")s.Children.Add(new TextBlock {Text=caption,FontSize=12,Foreground=(Brush)FindResource("Dim"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,10)});Grid.SetColumn(panel,x>0?1:0);Grid.SetRow(panel,y>=700?3:y>=498?2:y>=280?1:0);if(w>700)Grid.SetColumnSpan(panel,2);if(key=="esp.enabled"&&h>400)Grid.SetRowSpan(panel,2);content.Children.Add(panel);return s;
 
     }
 
@@ -410,7 +451,7 @@ public sealed class MenuWindow : Window
 
     }
 
-    void Bind(StackPanel card,string label,string key,string fallback)
+    void Bind(StackPanel card,string label,string key,string fallback,string? modeKey=null,string modeFallback="Hold")
 
     {
 
@@ -420,17 +461,28 @@ public sealed class MenuWindow : Window
 
         b.Click+=(_,_)=>{b.Tag=true;b.Content="Press key…";b.Focus();};b.PreviewKeyDown+=(_,e)=>{if(b.Tag is not true)return;e.Handled=true;Done(e.Key==Key.Escape?null:(e.Key==Key.System?e.SystemKey:e.Key).ToString());};
 
-        b.PreviewMouseDown+=(_,e)=>{if(b.Tag is not true)return;e.Handled=true;Done(e.ChangedButton.ToString());};b.LostKeyboardFocus+=(_,_)=>Done(null);Row(card,label,b);
+        b.PreviewMouseDown+=(_,e)=>{if(b.Tag is not true)return;e.Handled=true;Done(e.ChangedButton.ToString());};b.LostKeyboardFocus+=(_,_)=>Done(null);if(modeKey==null){Row(card,label,b);return;}
+        // Three-notch slider: Always active, Toggle with the key, or Hold (active only while the key is down).
+        var modes=KeyActivation.Modes;int index=Math.Max(0,Array.IndexOf(modes,Get(modeKey,modeFallback)));
+        var word=Label(modes[index],11);word.FontFamily=new FontFamily("Consolas");word.Foreground=(Brush)FindResource("Accent");word.Width=48;word.VerticalAlignment=VerticalAlignment.Center;word.Margin=new Thickness(2,0,8,0);
+        var slider=new Slider {Minimum=0,Maximum=2,Value=index,TickFrequency=1,IsSnapToTickEnabled=true,Width=58,VerticalAlignment=VerticalAlignment.Center,ToolTip="Always active · Toggle with the key · Active only while the key is held"};
+        AutomationProperties.SetName(slider,label+" mode");
+        slider.ValueChanged+=(_,e)=>{int n=Math.Clamp((int)Math.Round(e.NewValue),0,2);word.Text=modes[n];Set(modeKey,modes[n]);};
+        var line=new Grid();line.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});line.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});line.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(word,1);Grid.SetColumn(b,2);line.Children.Add(slider);line.Children.Add(word);line.Children.Add(b);Row(card,label,line);
 
     }
 
-    void Aim(double x=0,double y=0,double h=268){var c=Card("⌖   Aim Assist","Mouse method turns the game's own camera; Camera writes it directly. Hold key or use toggle. Visibility uses conservative part bounds.",x,y,508,h,"aim.enabled");Select(c,"Method","aim.method","Mouse","Camera");Select(c,"Aim Type","aim.type","Smooth","Linear","Instant");Range(c,"FOV","aim.fov",10,250,120," px");Range(c,"Smoothing","aim.smooth",0,100,35," %");Select(c,"Target Bone","aim.bone","Head","Torso","Nearest");Bind(c,"Keybind","aim.key","Mouse 5");}
+    void Aim(double x=0,double y=0,double h=268){var c=Card("⌖   Aim Assist","Mouse method turns the game's own camera; Camera writes it directly. Team, health, visibility and sticky filters also apply to Silent Aim. Visibility uses conservative part bounds and is skipped when the map scan is incomplete.",x,y,508,h,"aim.enabled");Select(c,"Method","aim.method","Mouse","Camera");Select(c,"Aim Type","aim.type","Smooth","Linear","Instant");Range(c,"FOV","aim.fov",10,250,120," px");Range(c,"Smoothing","aim.smooth",0,100,35," %");Select(c,"Target Bone","aim.bone","Head","Torso","Nearest");Bind(c,"Keybind","aim.key","Mouse 5","aim.key.mode","Hold");var g=new Grid();g.ColumnDefinitions.Add(new ColumnDefinition());g.ColumnDefinitions.Add(new ColumnDefinition());var left=new StackPanel();var right=new StackPanel();Grid.SetColumn(right,1);Check(left,"Team Check","aim.team",true);Check(left,"Visible Check (parts)","aim.visible",true);Check(left,"Draw FOV","aim.circle",true);Check(right,"Health Check","aim.health",true);Check(right,"Sticky Target","aim.sticky");g.Children.Add(left);g.Children.Add(right);c.Children.Add(g);Range(c,"Min Health","aim.hp",1,100,10," %");Range(c,"Max Distance","aim.range",50,3000,800," studs");}
 
-    void Silent(double x=524,double y=0){var c=Card("⌖   Silent Aim","Redirects the game's mouse position while you fire. Stays gated until the mouse field calibrates by cursor movement; per-game hit registration is unverified.",x,y,508,310,"silent.enabled");Select(c,"Mode","silent.mode","Hit Scan","Closest");Range(c,"FOV","silent.fov",10,250,180," px");Range(c,"Hit Chance","silent.chance",0,100,100," %");Select(c,"Target Bone","silent.bone","Head","Torso","Random");var g=new Grid();g.ColumnDefinitions.Add(new ColumnDefinition());g.ColumnDefinitions.Add(new ColumnDefinition());var a=new StackPanel();var b=new StackPanel();Grid.SetColumn(b,1);Check(a,"Wall Check","silent.wall",true);Check(a,"Visible Check","silent.visible",true);Check(b,"Prediction","silent.predict");Check(b,"Auto Shot","silent.auto",true);g.Children.Add(a);g.Children.Add(b);c.Children.Add(g);Bind(c,"Auto-shot key","silent.key","Mouse 2");}
+    void Silent(double x=524,double y=0){var c=Card("⌖   Silent Aim","Redirects the game's mouse position to the best target in FOV while you fire, so the bullet leaves toward the target without your camera or crosshair moving. Needs the cursor unlocked once (Esc menu) to calibrate. Whether a game registers the shot is unverified.",x,y,508,260,"silent.enabled");Range(c,"FOV","silent.fov",10,2000,180," px");Range(c,"Hit Chance","silent.chance",0,100,100," %");Select(c,"Target Bone","silent.bone","Head","Torso","Random");var g=new Grid();g.ColumnDefinitions.Add(new ColumnDefinition());g.ColumnDefinitions.Add(new ColumnDefinition());var a=new StackPanel();var b=new StackPanel();Grid.SetColumn(b,1);Check(a,"Wall Check","silent.wall",true);Check(a,"Visible Check","silent.visible",true);Check(b,"Prediction","silent.predict");Check(b,"Auto Shot","silent.auto",true);g.Children.Add(a);g.Children.Add(b);c.Children.Add(g);Bind(c,"Auto-shot key","silent.key","Mouse 2","silent.key.mode","Hold");}
 
-    void Trigger(){var c=Card("ϟ   Trigger","Hold key to fire over a projected avatar box. Optional part-bound occlusion check.",0,280,508,245,"trigger.enabled");Range(c,"Delay","trigger.delay",0,100,35," ms");Range(c,"Burst","trigger.burst",1,10,3," shots");Bind(c,"Keybind","trigger.key","Mouse 4");Check(c,"Check part occlusion","trigger.visible");}
+    void Magic(double x=524,double y=280){var c=Card("✦   Magic Bullet","Redirects projectile-weapon shots (RPG, launcher, crossbow, anything with a visible travelling shot) to the best target in FOV. Each tick walks Workspace for newly-spawned projectile parts that appear near the gun barrel, teleports them onto the target point and rewrites their velocity through it, so the physics step carries them through the target's hitbox. Hitscan weapons spawn no projectile and are not affected here (silent aim covers hitscan). Whether the server accepts the redirect depends on the weapon's authority model; unverified per-weapon.",x,y,508,236,"magic.enabled");Select(c,"Target Bone","magic.bone","Head","Torso");Range(c,"Max Distance","magic.range",50,3000,800," studs");Bind(c,"Keybind","magic.key","Mouse 2","magic.key.mode","Hold");Check(c,"Team Check","magic.team",true);}
 
-    void Movement(double y=498){var c=Card("↗   Movement","Pinned client · all experiences. Arm each feature; server corrections may override it.",0,y,508,420,"move.enabled");Check(c,"Arm Flight · press bound key to toggle","move.flight");Bind(c,"Flight key","move.fly","F");Range(c,"Flight speed","move.flight.speed",1,150,32," studs/s");Check(c,"Noclip","move.noclip");Check(c,"Infinite Jump","move.infinitejump");Bind(c,"Jump key","move.jump","Space");Check(c,"Surface Click TP","move.teleport");Bind(c,"Teleport key","move.tp","Mouse 3");Check(c,"Modify walk speed","move.speed.enabled");Range(c,"Speed","move.speed",1,3,1.25," ×");}
+    void Rage(double x=524,double y=280){var c=Card("☠   Rage Mode","Ragebot: no FOV limit. Mouse Lock turns your view onto the target with relative mouse input and clicks when the crosshair is on it (works on games that rebuild their camera every frame). Teleport Strike moves you onto your own look ray beside the target so the head sits on the crosshair, holds the button through the Shot Tail, then fires as soon as the camera has followed and returns to its safe spot: your spawn (where you stood when rage was armed, or after a respawn), or with Safety Teleport on, Safe Height studs straight above it (default 5000, out of reach), where you wait pinned between shots. Between shots the camera keeps turning toward the target, and when the HUD magazine reads 0 it waits at the safe spot and presses the Reload key (Auto Reload); Team Check (every aim tool) uses the game's Team or TeamColor and the TeammateLabel / AllyLabel the game attaches to a teammate; if one still slips through, look at them and press the Ignore Key (default Insert) to never target them this session (press again to undo; it refuses to ignore everybody) (server acceptance unverified). Camera Snap instead: each shot snaps the camera to the best target, holds it there, clicks, then hands the view back with your own turning kept. Replaces Aim Assist and Silent Aim while a shot window is open. Distance follows Aim Assist's Max Distance. Head is the crit point; Hit Scan tries it first and only falls back head, torso, lower torso, root when Wall Check blocks it. Fire Gate Clear Line only shoots with a verified open line to the target and a camera read-back on it (needs a complete scene scan; Terrain and exact meshes are invisible to it). Safety Teleport hides you above the start position while a target exists and returns you after; damage to you is decided by the server, so this is cover, not invincibility. Cursor Center also puts the cursor on the target for games that aim from it. Verified Strikes (default On) fires only when the weapon is ready (cooldown, reload and magazine read from the HUD), stays at the enemy until the magazine counter proves the shot left and the enemy's health proves it landed (up to Verify Stay), clicks again if the weapon did not fire, and judges a strike only then, so a slow server reply is no longer scored as a miss. Auto Reach keeps your eye 2 studs off the head (a ray that starts inside a hitbox does not register it) and tries other standoffs if shots keep leaving without damage; with it Off, Strike Distance applies (0.3 puts your eye inside the head, which cannot hit it). Max Stay is a hard cap on the time spent at the enemy: the strike teleports away when it runs out, shot fired or not. No setting can make damage to you impossible, because the server decides it; the log records every hit you take and where it happened, and the first one switches Safety Teleport's sky return on for the session. Skip Immune Targets never shoots a target carrying a ForceField, an invincibility or protection marker, or the Katana's ability marker (matched by name under the character and Humanoid Status; unfamiliar markers are logged), and rests a target for 2 s after three clicks do no damage. Health is watched after every shot even after you leave (hits and damage go to the log); Hit Confirm above 0 makes the strike stay up to that long after the click and click again with no drop (Retry Clicks extra tries), which is slower; Learn Arrive Wait starts at 120 ms and lengthens when strikes go unconfirmed (shortens after clean first-click hits), tuning the wait to your connection; the log records every hit, its damage and whether it matched the best seen. Whether a game registers the shot is unverified.",x,y,508,500,"rage.enabled");Bind(c,"Rage key","rage.key","Z","rage.key.mode","Toggle");Bind(c,"Ignore Key (teammate)","rage.ignore","Insert");Select(c,"Target Order","rage.order","Closest","Lowest Health","Crosshair");Select(c,"Target Bone","rage.bone","Head","Torso","Hit Scan");Select(c,"Cursor","rage.cursor","Center","Leave");Select(c,"Method","rage.method","Mouse Lock","Camera Snap","Teleport Strike");Select(c,"Verified Strikes","rage.verify","On","Off");Select(c,"Auto Reach","rage.strike.auto","Auto","Off");Select(c,"Lead Moving Targets","rage.strike.lead","Auto","Off");Range(c,"Verify Stay","rage.verify.stay",300,3000,1200," ms");Range(c,"Strike Distance","rage.strike.distance",0,20,.3," studs");Range(c,"Arrive Wait","rage.strike.settle",0,400,0," ms");Range(c,"Shot Tail","rage.strike.tail",20,500,35," ms");Range(c,"Safe Wait","rage.strike.away",0,1500,60," ms");Range(c,"Max Stay","rage.strike.stay",40,600,100," ms");Range(c,"Hit Confirm","rage.strike.confirm",0,500,0," ms");Range(c,"Retry Clicks","rage.strike.retries",0,5,2," x");Select(c,"Learn Arrive Wait","rage.strike.learn","Auto","Off");Select(c,"Skip Immune Targets","rage.shield","Auto","Off");Select(c,"Auto Reload","rage.reload","Auto","Off");Bind(c,"Reload key","rage.reload.key","R");Select(c,"Fire Gate","rage.gate","Clear Line","Always");Range(c,"Shots / sec","rage.rate",1,30,8," /s");Range(c,"Window","rage.hold",47,150,55," ms");var rg=new Grid();rg.ColumnDefinitions.Add(new ColumnDefinition());rg.ColumnDefinitions.Add(new ColumnDefinition());var rl=new StackPanel();var rr=new StackPanel();Grid.SetColumn(rr,1);Check(rl,"Wall Check","rage.wall",true);Check(rl,"Team Check","rage.team",true);Check(rl,"Safety Teleport","rage.safe");Check(rr,"Health Check","rage.health",true);Check(rr,"Prediction","rage.predict");rg.Children.Add(rl);rg.Children.Add(rr);c.Children.Add(rg);Range(c,"Min Health","rage.hp",1,100,10," %");Range(c,"Safe Height","rage.safe.height",50,50000,5000," studs");}
+    void Trigger(){var c=Card("ϟ   Trigger","Fires over a projected avatar box. Team, wall and health checks; distance follows Aim Assist's Max Distance. Wall check is skipped when the map scan is incomplete.",0,280,508,330,"trigger.enabled");Range(c,"Delay","trigger.delay",0,100,35," ms");Range(c,"Burst","trigger.burst",1,10,3," shots");Bind(c,"Keybind","trigger.key","Mouse 4","trigger.key.mode","Hold");var tg=new Grid();tg.ColumnDefinitions.Add(new ColumnDefinition());tg.ColumnDefinitions.Add(new ColumnDefinition());var tl=new StackPanel();var tr=new StackPanel();Grid.SetColumn(tr,1);Check(tl,"Team Check","trigger.team",true);Check(tl,"Wall Check","trigger.visible",true);Check(tr,"Health Check","trigger.health",true);tg.Children.Add(tl);tg.Children.Add(tr);c.Children.Add(tg);Range(c,"Min Health","trigger.hp",1,100,10," %");}
+
+    void Movement(double y=498){var c=Card("↗   Movement","Pinned client · all experiences. Arm each feature; server corrections may override it.",0,y,508,420,"move.enabled");Check(c,"Arm Flight · press bound key to toggle","move.flight");Bind(c,"Flight key","move.fly","F","move.fly.mode","Toggle");Range(c,"Flight speed","move.flight.speed",1,150,32," studs/s");Check(c,"Noclip","move.noclip");Check(c,"Infinite Jump","move.infinitejump");Bind(c,"Jump key","move.jump","Space");Check(c,"Surface Click TP","move.teleport");Bind(c,"Teleport key","move.tp","Mouse 3");Check(c,"Modify walk speed","move.speed.enabled");Range(c,"Speed","move.speed",1,3,1.25," ×");}
 
     bool ApplyCaptureAffinity(bool enabled)
 
@@ -519,13 +571,13 @@ public sealed class MenuWindow : Window
 
         page=name;heading.Text=name;content.Children.Clear();foreach(var (key,b) in navigation){b.Background=key==name?Color("#26190F"):Brushes.Transparent;b.BorderBrush=key==name?Color("#6B4A2C"):Brushes.Transparent;b.Foreground=key==name?White:(Brush)FindResource("Muted");b.FontWeight=key==name?FontWeights.SemiBold:FontWeights.Normal;}
 
-        if(name=="Dashboard"){Aim();Silent();Trigger();Movement();Esp();}
+        if(name=="Dashboard"){Aim();Silent();Magic();Trigger();Movement();Esp(524,498,400);Rage(524,780);}
 
-        else if(name=="Aimbot"){Aim();Silent();Trigger();var c=Card("Target filters","Team/sticky filters. Visibility uses conservative part bounds; Terrain is unsupported.",524,280,508,300);Check(c,"Team Check","aim.team",true);Check(c,"Part visibility (no Terrain)","aim.visible",true);Check(c,"Draw FOV","aim.circle",true);Check(c,"Sticky Target","aim.sticky");Bind(c,"Toggle key","aim.toggle","Q");}
+        else if(name=="Aimbot"){Aim();Silent();Magic();Trigger();Rage(524,780);}
 
-        else if(name=="Visuals"){Esp(0,0,600);var c=Card("World & Camera","External lighting and camera overrides; restored on disable/focus loss.",524,0,508,490);Check(c,"Fullbright","world.bright");Check(c,"Remove Fog","world.fog");Check(c,"Disable Shadows","world.shadow");Check(c,"Override camera FOV","world.camera.enabled");Range(c,"Camera FOV","world.fov",40,120,90,"°");Check(c,"Arm free camera · IJKL / UO / arrows / RMB","world.free.enabled");Bind(c,"Camera toggle","world.free","V");Range(c,"Camera speed","world.free.speed",1,150,32," studs/s");var unavailable=new StackPanel{IsEnabled=false,Opacity=.45,ToolTip="No validated time-of-day layout"};Range(unavailable,"Time of Day","world.time",0,24,14," h");c.Children.Add(unavailable);}
+        else if(name=="Visuals"){Esp(0,0,600);var c=Card("World & Camera","External lighting and camera overrides; restored on disable/focus loss.",524,0,508,490);Check(c,"Fullbright","world.bright");Check(c,"Remove Fog","world.fog");Check(c,"Disable Shadows","world.shadow");Check(c,"Override camera FOV","world.camera.enabled");Range(c,"Camera FOV","world.fov",40,120,90,"°");Check(c,"Arm free camera · IJKL / UO / arrows / RMB","world.free.enabled");Bind(c,"Camera key","world.free","V","world.free.mode","Toggle");Range(c,"Camera speed","world.free.speed",1,150,32," studs/s");var unavailable=new StackPanel{IsEnabled=false,Opacity=.45,ToolTip="No validated time-of-day layout"};Range(unavailable,"Time of Day","world.time",0,24,14," h");c.Children.Add(unavailable);}
 
-        else if(name=="Misc"){Movement(0);CapturePrivacy();var c=Card("HUD & Utilities","Local interface controls.",524,0,508,380);Check(c,"Custom Crosshair","misc.cross",true);Check(c,"Watermark","misc.watermark",true);Check(c,"FPS Counter","misc.fps");Check(c,"Keybind List","misc.keys");Check(c,"Auto Interact · standard ProximityPrompt","misc.interact");Check(c,"Anti AFK · focused window only","misc.afk");Range(c,"Crosshair Size","misc.size",2,25,7," px");Bind(c,"Pause / resume all features","misc.key","End");PackMiscColumns();}
+        else if(name=="Misc"){Movement(0);CapturePrivacy();var c=Card("HUD & Utilities","Local interface controls.",524,0,508,380);Check(c,"Custom Crosshair","misc.cross",true);Check(c,"Watermark","misc.watermark",true);Check(c,"FPS Counter","misc.fps");Check(c,"Keybind List","misc.keys");Select(c,"Active Features List","misc.active","On","Off");Check(c,"Auto Interact · standard ProximityPrompt","misc.interact");Check(c,"Anti AFK · focused window only","misc.afk");Range(c,"Crosshair Size","misc.size",2,25,7," px");Bind(c,"Pause / resume all features","misc.key","End");PackMiscColumns();}
 
         else if(name=="Config"){var c=Card("Local configuration","Game settings auto-save by PlaceId and restore when you rejoin.",0,0,1032,300);var actions=new WrapPanel {Margin=new Thickness(0,25,0,0)};foreach(var (label,action) in new (string,Action)[]{("Save profile",()=>{Save("profile.json");AddLog("Local profile saved");}),("Load profile",()=>{if(!File.Exists(System.IO.Path.Combine(folder,"profile.json"))){AddLog("Save a profile first");return;}Load("profile.json");UpdateCapturePreference(On("ui.streamproof"),false);ShowPage(page);AddLog("Local profile loaded");}),("Reset controls",()=>{ReplaceSettings(new Dictionary<string,string>(),"reset");UpdateCapturePreference(false,false);Save("preferences.json");ShowPage(page);AddLog("Control defaults restored");})}){var b=Button(label,action);b.Margin=new Thickness(0,0,20,0);actions.Children.Add(b);}c.Children.Add(actions);c.Children.Add(new TextBlock {Text="DELETE  show / hide menu\nLatte waits for the Roblox Player window and hides when you switch apps.\nExit Latte using × or the system tray menu.",FontSize=18,Foreground=Cream,Margin=new Thickness(0,30,0,0)});}
 
@@ -608,7 +660,16 @@ public sealed class MenuWindow : Window
         if(!silentToggle.IsEnabled)throw new Exception("Silent aim toggle is disabled");
         silentToggle.IsChecked=true;if(!On("silent.enabled")||!changes.Any(c=>c.ChangedKeys.Contains("silent.enabled")))throw new Exception("Silent aim toggle did not enable");
         silentToggle.IsChecked=false;if(On("silent.enabled"))throw new Exception("Silent aim toggle did not disable");
-        var slider=Find<Slider>(content).First();slider.Value=slider.Minimum;slider.Value=135;if(Get("aim.fov","")!="135")throw new Exception("Slider failure");
+        var rageToggle=Find<ToggleButton>(content).First(t=>AutomationProperties.GetName(t)=="☠   Rage Mode enabled");
+        rageToggle.IsChecked=true;if(!On("rage.enabled"))throw new Exception("Rage mode toggle did not enable");
+        rageToggle.IsChecked=false;if(On("rage.enabled"))throw new Exception("Rage mode toggle did not disable");
+        foreach(var label in new[]{"Team Check","Health Check","Sticky Target","Visible Check (parts)"})
+            if(!Find<CheckBox>(content).Any(c=>c.Content as string==label))throw new Exception("Dashboard is missing the filter: "+label);
+        var modeSlider=Find<Slider>(content).First(x=>AutomationProperties.GetName(x)=="Keybind mode");
+        modeSlider.Value=0;if(Get("aim.key.mode","")!="Always")throw new Exception("Key mode slider did not select Always");
+        modeSlider.Value=1;if(Get("aim.key.mode","")!="Toggle")throw new Exception("Key mode slider did not select Toggle");
+        modeSlider.Value=2;if(Get("aim.key.mode","")!="Hold")throw new Exception("Key mode slider did not select Hold");
+        var slider=Find<Slider>(content).First(x=>AutomationProperties.GetName(x)=="FOV");slider.Value=slider.Minimum;slider.Value=135;if(Get("aim.fov","")!="135")throw new Exception("Slider failure");
 
         var select=Find<ComboBox>(content).First(c=>AutomationProperties.GetName(c)=="Aim Type");select.SelectedIndex=1;if(Get("aim.type","")!="Linear")throw new Exception("Dropdown failure");
 

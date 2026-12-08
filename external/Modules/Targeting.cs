@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
@@ -41,12 +42,50 @@ internal static class Targeting
         else if(Distance(torso)<nearest)best=torso;
         return best;
     }
-    internal static Avatar? Select(GameFrame frame,double width,double height,double radius,bool teamCheck,string bone,ulong sticky=0,Func<Avatar,Vector3,bool>? accept=null)
+    // Alive means a finite, positive health reading. minPercent (0 = off) also drops targets at or under that share
+    // of MaxHealth, so a nearly dead avatar is not chased when the Health Check is on.
+    internal static bool Alive(Avatar avatar,double minPercent=0)
+    {
+        if(!float.IsFinite(avatar.Health)||avatar.Health<=0)return false;
+        return minPercent<=0||!float.IsFinite(avatar.MaxHealth)||avatar.MaxHealth<=0||avatar.Health*100.0/avatar.MaxHealth>minPercent;
+    }
+    // One gate for every aim tool: alive, not a teammate when asked, finite and attached parts (a detached head means stale
+    // streaming data, which is what an aimbot locks onto when it appears to lock on nothing), and inside the distance limit.
+    // Teammate sources, strongest first: the same non-null Team object, then the same BrickColor when both players are
+    // not Neutral and the colours actually differ somewhere in the lobby (a lobby where everyone shares one colour has no
+    // teams, so that is not read as everybody being a teammate). Both come from the dump layout, not verified in Rivals.
+    internal static bool Teammate(GameFrame frame,Avatar avatar)
+    {
+        var local=frame.Local;
+        if(avatar.Mate)return true;
+        if(local.Team!=0&&avatar.Team==local.Team)return true;
+        return ColorsInUse(frame)&&!avatar.Neutral&&avatar.TeamColor!=0&&avatar.TeamColor==local.TeamColor;
+    }
+    internal static bool ColorsInUse(GameFrame frame)
+    {
+        var local=frame.Local;
+        if(local.Neutral||local.TeamColor==0)return false;
+        foreach(var other in frame.Others)if(other.Neutral||other.TeamColor!=local.TeamColor)return true;
+        return false;
+    }
+    // False when the game gives no usable team data, so Team Check cannot exclude anybody.
+    internal static bool TeamsKnown(GameFrame frame)=>frame.TeamData||frame.Local.Team!=0||ColorsInUse(frame);
+    // Names the player asked never to be targeted, by any aim tool (Ignore Key). Mutated and read on the module's own loop only.
+    internal static readonly HashSet<string> Ignored=new(StringComparer.Ordinal);
+    internal static bool Eligible(GameFrame frame,Avatar avatar,bool team,double minHealth,double maxDistance)
+    {
+        if(!Alive(avatar,minHealth))return false;
+        if(Ignored.Count>0&&Ignored.Contains(avatar.Name))return false;
+        if(team&&Teammate(frame,avatar))return false;
+        if(!GameState.Finite(avatar.Position)||!GameState.Finite(avatar.Head)||Vector3.Distance(avatar.Head,avatar.Position)>20)return false;
+        return maxDistance<=0||Vector3.Distance(frame.CameraPosition,avatar.Head)<=maxDistance;
+    }
+    internal static Avatar? Select(GameFrame frame,double width,double height,double radius,bool teamCheck,string bone,ulong sticky=0,Func<Avatar,Vector3,bool>? accept=null,double minHealth=0,double maxDistance=0)
     {
         Avatar? best=null;double nearest=radius*radius;
         foreach(var other in frame.Others)
         {
-            if(other.Health<=0||teamCheck&&frame.Local.Team!=0&&other.Team==frame.Local.Team)continue;
+            if(!Eligible(frame,other,teamCheck,minHealth,maxDistance))continue;
             var point=Point(other,bone,frame.ViewProjection,width,height);
             if(accept!=null&&!accept(other,point))continue;
             if(!GameState.Project(point,frame.ViewProjection,width,height,out var screen))continue;
@@ -57,12 +96,12 @@ internal static class Targeting
         }
         return best;
     }
-    internal static Avatar? UnderCrosshair(GameFrame frame,double width,double height,bool teamCheck,Func<Avatar,bool>? accept=null)
+    internal static Avatar? UnderCrosshair(GameFrame frame,double width,double height,bool teamCheck,Func<Avatar,bool>? accept=null,double minHealth=0,double maxDistance=0)
     {
         Avatar? target=null;float distance=float.PositiveInfinity;
         foreach(var avatar in frame.Others)
         {
-            if(avatar.Health<=0||teamCheck&&frame.Local.Team!=0&&frame.Local.Team==avatar.Team)continue;
+            if(!Eligible(frame,avatar,teamCheck,minHealth,maxDistance))continue;
             if(accept!=null&&!accept(avatar))continue;
             if(!GameState.Project(avatar.Head+new Vector3(0,.8f,0),frame.ViewProjection,width,height,out var top)
                 ||!GameState.Project(avatar.Position-new Vector3(0,3.2f,0),frame.ViewProjection,width,height,out var bottom))continue;

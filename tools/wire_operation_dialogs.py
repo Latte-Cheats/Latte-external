@@ -1,0 +1,11 @@
+from pathlib import Path
+p=Path(r'C:/Users/Jayden Pan/Latte - Codex/launcher/LauncherWindow.cs');s=p.read_text(encoding='utf-8-sig')
+a=s.index('Button("Download / Reinstall",async()=>{');b=s.index('},true);form.Children.Add(downloadProgress);',a)
+s=s[:a]+'''Button("Download / Reinstall",async()=>{var success=OperationWindow.Run(this,"Install Latte External","Download, verify, and install Latte on this computer.",async progress=>{var release=await api.Action("download");await Installer.Install(release,progress);progress.Report(new(99,"Creating desktop and Start menu shortcuts"));Installer.SetupLauncher();});if(success){Process.Start(new ProcessStartInfo(Installer.Exe){WorkingDirectory=Installer.AppDir,UseShellExecute=true});await Account();message.Text="Installed successfully · 100% · Latte launched";}'''+s[b:]
+old='if(MessageBox.Show("Remove Latte’s installed application files?","Uninstall Latte",MessageBoxButton.YesNo)==MessageBoxResult.Yes){Installer.Uninstall();await Account();}'
+new='if(OperationWindow.Run(this,"Uninstall Latte External","Remove Latte’s application files and shortcuts. Your account and license stay available.",progress=>Installer.UninstallAsync(progress),true)){await Account();message.Text="Latte External uninstalled · 100%";}'
+assert old in s;s=s.replace(old,new)
+old='header.Children.Add(new TextBlock{Text="♨   Latte Launcher",FontSize=16,VerticalAlignment=VerticalAlignment.Center,Margin=new(22,0,0,0)});'
+new='var brand=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new(20,0,0,0)};brand.Children.Add(new Image{Source=Icon,Width=28,Height=28,Margin=new(0,0,10,0)});brand.Children.Add(new TextBlock{Text="Latte Launcher",FontSize=16,VerticalAlignment=VerticalAlignment.Center});header.Children.Add(brand);'
+assert old in s;s=s.replace(old,new);p.write_text(s,encoding='utf-8-sig')
+p=p.parent/'OperationWindow.cs';s=p.read_text();s=s.replace('HorizontalAlignment=HorizontalAlignment.Left','HorizontalAlignment=HorizontalAlignment.Center,Margin=new(32,0,0,0)');s=s.replace('new Progress<Installer.InstallProgress>(p=>{','new Progress<Installer.InstallProgress>(p=>{if(completed)return;');p.write_text(s,encoding='utf-8-sig')

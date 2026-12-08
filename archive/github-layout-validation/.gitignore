@@ -1,0 +1,18 @@
+bin/
+obj/
+publish/
+data/
+*.exe
+*.pdb
+*.part0
+*.part1
+compressed/
+tests/download-check/
+preview.png
+smoke-test.txt
+
+# Local archives, IDE state and verification snapshots
+archive/
+.vs/
+**/publish-hud-check/
+**/runtime.log

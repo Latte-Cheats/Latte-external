@@ -1,0 +1,11 @@
+# Account binding and cleanup
+
+The application uses the current Windows user's LocalAppData/Latte folder and DPAPI-protected credentials/ownership receipt. An installation binds to the first verified Latte account used by the upgraded installation. A different account must uninstall that installation before binding a new one. Older installations are enrolled on their next successful authenticated launch. The overlay displays the authenticated account's display name, falling back to the email prefix.
+
+The server already enforces a single active External lease per Latte account; Windows also prevents duplicate External instances in the local session. Device keys remain non-exportable and bound server-side. These controls deny normal access from copied files on another Windows user/device; they cannot make executable files physically uncopyable or stop all local patching.
+
+At promotional expiry, server access ends and verified cleanup removes the installed External. On startup, 30 days of local inactivity also requests removal before updating or acquiring a new lease. Daily/login cleanup now attempts inactivity removal even when the online promotion check fails. A switched-off PC cannot delete files until it next runs; trial cleanup needs an online entitlement check to protect valid paid conversions. Cleanup removes External, its ownership receipt and External shortcuts, retaining the launcher/account sign-in capability.
+
+Executable integrity is compared against the trusted GitHub release digest on startup when running that release version. A mismatch blocks launch with a reinstall instruction. Updates are separately hash/size verified. No intentional corruption, vague behavior-based punishment, automatic license revocation or remote file wiping was added. This is not an uncrackability or no-leak guarantee.
+
+Verified: both Release builds, DPAPI roundtrip, account binding accepts the same account and rejects another, damaged receipt fails closed, 29/31-day inactivity boundaries, update integrity rejection/backup, version normalization. Existing server lease and trial SQL regression scripts remain available. The actual long-term expiry, second physical PC and logged-in overlay username were not re-tested live because no saved account session is available.
