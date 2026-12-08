@@ -7,6 +7,7 @@ publish/
 *.log
 *.exe
 *.dll
+!core/build/LatteCore.dll
 *.pdb
 *.before-lead
 *.before-verify
@@ -15,3 +16,9 @@ archive/backup-before-compact/
 archive/backup-before-security/
 archive/backup-v1/
 tools/python-deps/
+core/build/CMakeCache.txt
+core/build/CMakeFiles/
+core/build/Makefile
+core/build/cmake_install.cmake
+core/build/*.sln
+core/build/*.vcxproj*

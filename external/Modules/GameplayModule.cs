@@ -44,6 +44,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     readonly RawMouse rawMouse=new();
     readonly SilentAim silent=new();
     readonly MagicBullet magic=new();
+    readonly InjectionController injection=new();
     readonly KeyActivation magicKey=new();
     string magicStatus="Magic bullet idle";
     readonly LuauProbe probe=new();
@@ -261,6 +262,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             previous=frame;
             if(WantsScene(settings))frame=frame with{Scene=scene.Update(frame,memory.Id,now)};else scene.Dispose();
             GameState.Frame=frame;
+            if(settings.Toggle("silent.enabled")||settings.Toggle("magic.enabled"))injection.Ensure(memory.Id,frame.PlaceId);
             bool focused=GetForegroundWindow()==memory.Window;
             if(writeBlocked&&now>=blockedUntil)writeBlocked=false;
             if(!focused||writeBlocked)
@@ -428,6 +430,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         if(settings==null||memory==null)return;
         bool physical=PhysicalLeftDown();
         if(!settings.Toggle("silent.enabled")){ReleaseSilent(physical);return;}
+        if(frame.PlaceId!=InjectionController.RivalsPlaceId){ReleaseSilent(physical);silent.Block("Silent aim disabled: this experience is not Rivals");return;}
         if(!GetCursorPos(out var point)||!ScreenToClient(memory.Window,ref point)||!GetClientRect(memory.Window,out var bounds)||bounds.Right<=0||bounds.Bottom<=0)
         {ReleaseSilent(physical);return;}
         bool wall=settings.Toggle("silent.wall");
@@ -458,6 +461,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     {
         if(settings==null||memory==null){magic.Reset();magicStatus="Magic bullet idle";return;}
         if(!settings.Toggle("magic.enabled")){magic.Reset();magicKey.Reset();magicStatus="Magic bullet idle";return;}
+        if(frame.PlaceId!=InjectionController.RivalsPlaceId){magic.Reset();magicKey.Reset();magicStatus="Magic bullet disabled: this experience is not Rivals";return;}
         int magicCode=KeyCode(settings.Text("magic.key"));
         bool held=magicKey.Update(settings.Text("magic.key.mode"),magicCode!=0&&Down(magicCode),magicCode!=0&&Pressed(settings.Text("magic.key")));
         bool want=held;
