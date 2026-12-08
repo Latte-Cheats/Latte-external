@@ -29,7 +29,8 @@ public sealed class RobloxInstaller
  public static string PlayerExe(string hash) => Path.Combine(VersionDir(hash),"RobloxPlayerBeta.exe");
  public static bool Installed(string hash) => File.Exists(PlayerExe(hash));
 
- // Hard-coded by RobloxPlayerLauncher — do not touch without checking Bloxstrap's current mapping.
+ // Mapping from Bloxstrap PackageMap. Missing entries extract to install root so unknown packages
+ // (new ones Roblox added between our build hash and now) are not silently dropped.
  static readonly Dictionary<string,string> PackageTargets = new(StringComparer.OrdinalIgnoreCase)
  {
   {"RobloxApp.zip",""},
@@ -54,6 +55,11 @@ public sealed class RobloxInstaller
   {"extracontent-textures.zip","ExtraContent/textures/"},
   {"extracontent-places.zip","ExtraContent/places/"},
  };
+ // After an extraction run these files must all exist or the player will not open.
+ static readonly string[] RequiredFiles = {
+  "RobloxPlayerBeta.exe",
+  "WebView2Loader.dll",
+ };
 
  public sealed record Progress(double Percent,string Message);
 
@@ -74,7 +80,9 @@ public sealed class RobloxInstaller
   foreach(var pkg in packages)
   {
    cancel.ThrowIfCancellationRequested();
-   if(!PackageTargets.TryGetValue(pkg,out var target))continue;
+   // Unknown packages extract to the install root rather than being skipped, so a Roblox-side rename
+   // never leaves a required file behind.
+   if(!PackageTargets.TryGetValue(pkg,out var target))target="";
    double pct=5+i*85.0/packages.Count;
    progress?.Report(new(pct,"Downloading "+pkg));
    var tempZip=Path.Combine(dir,pkg+".tmp");
@@ -93,8 +101,12 @@ public sealed class RobloxInstaller
   }
   progress?.Report(new(95,"Writing AppSettings.xml"));
   File.WriteAllText(Path.Combine(dir,"AppSettings.xml"),
-   "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Settings>\n <ContentFolder>content</ContentFolder>\n <BaseUrl>http://www.roblox.com</BaseUrl>\n</Settings>\n");
-  if(!File.Exists(PlayerExe(hash)))throw new Exception("Install completed but RobloxPlayerBeta.exe is missing from the extracted pack");
+   "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<Settings>\r\n\t<ContentFolder>content</ContentFolder>\r\n\t<BaseUrl>http://www.roblox.com</BaseUrl>\r\n</Settings>\r\n");
+  // Verify every required file is on disk. Missing one almost always means the matching package was
+  // renamed in the manifest or failed to download; name which file is missing so the user can see it.
+  var missing=new List<string>();
+  foreach(var file in RequiredFiles)if(!File.Exists(Path.Combine(dir,file)))missing.Add(file);
+  if(missing.Count>0)throw new Exception("Install finished but required files are missing from the extracted pack: "+string.Join(", ",missing)+". Roblox changed a package name for this build; delete "+dir+" and retry, or report the hash so the map can be updated.");
   progress?.Report(new(100,"Installed"));
  }
 
