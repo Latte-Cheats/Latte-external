@@ -1,5 +1,8 @@
 bin/
 obj/
+external/Latte.deps.json
+external/Latte.runtimeconfig.json
+external/Latte.pdb
 .vs/
 *.user
 *.suo
