@@ -97,20 +97,40 @@ public sealed class RobloxInstaller
    // Unknown packages extract to the install root rather than being skipped, so a Roblox-side rename
    // never leaves a required file behind.
    if(!PackageTargets.TryGetValue(pkg,out var target))target="";
-   double pct=5+i*85.0/packages.Count;
-   progress?.Report(new(pct,$"Downloading {pkg} ({i+1}/{packages.Count})"));
+   double pctStart=5+i*85.0/packages.Count;
+   double pctEnd=5+(i+1)*85.0/packages.Count;
+   progress?.Report(new(pctStart,$"Downloading {pkg} ({i+1}/{packages.Count})"));
    var tempZip=Path.Combine(dir,pkg+".tmp");
    try
    {
     using(var response=await http.GetAsync($"https://setup.rbxcdn.com/{hash}-{pkg}",HttpCompletionOption.ResponseHeadersRead,cancel))
     {
      if(!response.IsSuccessStatusCode)throw new Exception($"HTTP {(int)response.StatusCode} for {pkg}");
+     var total=response.Content.Headers.ContentLength??-1L;
+     using var input=await response.Content.ReadAsStreamAsync(cancel);
      using var output=File.Create(tempZip);
-     await response.Content.CopyToAsync(output,cancel);
+     var buffer=new byte[81920];
+     long read=0;var lastReport=DateTime.UtcNow;
+     while(true)
+     {
+      var n=await input.ReadAsync(buffer.AsMemory(0,buffer.Length),cancel);
+      if(n==0)break;
+      await output.WriteAsync(buffer.AsMemory(0,n),cancel);
+      read+=n;
+      var now=DateTime.UtcNow;
+      if((now-lastReport).TotalMilliseconds>=120)
+      {
+       lastReport=now;
+       double frac=total>0?Math.Clamp((double)read/total,0,1):0;
+       double pct=pctStart+(pctEnd-pctStart)*frac*0.9;
+       string mb=total>0?$"{read/1048576.0:F1}/{total/1048576.0:F1} MB":$"{read/1048576.0:F1} MB";
+       progress?.Report(new(pct,$"Downloading {pkg} ({i+1}/{packages.Count}) - {mb}"));
+      }
+     }
     }
     var zipInfo=new FileInfo(tempZip);
     if(zipInfo.Length<16)throw new Exception($"{pkg} downloaded as {zipInfo.Length} bytes - likely a redirect or error page");
-    progress?.Report(new(pct+1,"Extracting "+pkg));
+    progress?.Report(new(pctEnd-0.5,"Extracting "+pkg));
     var targetDir=string.IsNullOrEmpty(target)?dir:Path.Combine(dir,target);
     Directory.CreateDirectory(targetDir);
     ExtractSafely(tempZip,targetDir);
