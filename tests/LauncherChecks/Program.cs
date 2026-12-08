@@ -30,7 +30,7 @@ try{var target=Path.Combine(updateTest,"Latte.exe");var payload=Path.Combine(upd
 var hash=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(payload)));AutoUpdate.Verify(payload,hash);
 try{AutoUpdate.Verify(payload,new string('0',64));throw new Exception("Bad hash accepted");}catch(Exception e)when(e.Message.StartsWith("Update verification failed")){Console.WriteLine("PASS tampered update rejected");}
 Check(File.ReadAllText(target)=="old version","failed verification preserves installed version");AutoUpdate.Apply(payload,target);
-Check(File.ReadAllText(target)=="new version"&&File.ReadAllText(target+".previous")=="old version","atomic update retains rollback backup");
+Check(File.ReadAllText(target)=="new version"&&!File.Exists(target+".previous"),"atomic update replaces target and cleans the .previous backup so only one copy remains");
 }finally{foreach(var file in Directory.GetFiles(updateTest))File.Delete(file);Directory.Delete(updateTest);}
 
 Check(!AutoUpdate.Newer("3.1.0","3.1.0.0"),"equivalent version formats do not trigger updates");
