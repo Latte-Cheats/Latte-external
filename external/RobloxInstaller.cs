@@ -27,7 +27,18 @@ public sealed class RobloxInstaller
  public static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Latte","RobloxPinned");
  public static string VersionDir(string hash) => Path.Combine(Root,hash);
  public static string PlayerExe(string hash) => Path.Combine(VersionDir(hash),"RobloxPlayerBeta.exe");
- public static bool Installed(string hash) => File.Exists(PlayerExe(hash));
+ public static bool Installed(string hash)
+ {
+  var dir=VersionDir(hash);
+  foreach(var file in RequiredFiles)if(!File.Exists(Path.Combine(dir,file)))return false;
+  return true;
+ }
+ public static List<string> MissingFiles(string hash)
+ {
+  var dir=VersionDir(hash);var missing=new List<string>();
+  foreach(var file in RequiredFiles)if(!File.Exists(Path.Combine(dir,file)))missing.Add(file);
+  return missing;
+ }
 
  // Mapping from Bloxstrap PackageMap. Missing entries extract to install root so unknown packages
  // (new ones Roblox added between our build hash and now) are not silently dropped.
@@ -66,7 +77,10 @@ public sealed class RobloxInstaller
  public static async Task Install(string hash,IProgress<Progress>? progress,CancellationToken cancel)
  {
   if(string.IsNullOrWhiteSpace(hash)||!hash.StartsWith("version-"))throw new Exception("Invalid build hash: "+hash);
-  var dir=VersionDir(hash);Directory.CreateDirectory(dir);
+  var dir=VersionDir(hash);
+  // Wipe any prior half-install so a broken earlier run cannot poison this one.
+  if(Directory.Exists(dir))try{Directory.Delete(dir,recursive:true);}catch(Exception e){throw new Exception("Cannot clear existing install folder at "+dir+": "+e.Message);}
+  Directory.CreateDirectory(dir);
   using var http=new HttpClient{Timeout=TimeSpan.FromMinutes(10)};
   http.DefaultRequestHeaders.UserAgent.ParseAdd("LatteExternalInstaller/1.0");
   progress?.Report(new(0,"Fetching package manifest"));
@@ -84,19 +98,26 @@ public sealed class RobloxInstaller
    // never leaves a required file behind.
    if(!PackageTargets.TryGetValue(pkg,out var target))target="";
    double pct=5+i*85.0/packages.Count;
-   progress?.Report(new(pct,"Downloading "+pkg));
+   progress?.Report(new(pct,$"Downloading {pkg} ({i+1}/{packages.Count})"));
    var tempZip=Path.Combine(dir,pkg+".tmp");
-   using(var response=await http.GetAsync($"https://setup.rbxcdn.com/{hash}-{pkg}",HttpCompletionOption.ResponseHeadersRead,cancel))
+   try
    {
-    response.EnsureSuccessStatusCode();
-    using var output=File.Create(tempZip);
-    await response.Content.CopyToAsync(output,cancel);
+    using(var response=await http.GetAsync($"https://setup.rbxcdn.com/{hash}-{pkg}",HttpCompletionOption.ResponseHeadersRead,cancel))
+    {
+     if(!response.IsSuccessStatusCode)throw new Exception($"HTTP {(int)response.StatusCode} for {pkg}");
+     using var output=File.Create(tempZip);
+     await response.Content.CopyToAsync(output,cancel);
+    }
+    var zipInfo=new FileInfo(tempZip);
+    if(zipInfo.Length<16)throw new Exception($"{pkg} downloaded as {zipInfo.Length} bytes - likely a redirect or error page");
+    progress?.Report(new(pct+1,"Extracting "+pkg));
+    var targetDir=string.IsNullOrEmpty(target)?dir:Path.Combine(dir,target);
+    Directory.CreateDirectory(targetDir);
+    ZipFile.ExtractToDirectory(tempZip,targetDir,overwriteFiles:true);
    }
-   progress?.Report(new(pct+1,"Extracting "+pkg));
-   var targetDir=string.IsNullOrEmpty(target)?dir:Path.Combine(dir,target);
-   Directory.CreateDirectory(targetDir);
-   try{ZipFile.ExtractToDirectory(tempZip,targetDir,overwriteFiles:true);}
-   finally{try{File.Delete(tempZip);}catch{}}
+   catch(OperationCanceledException){throw;}
+   catch(Exception e){throw new Exception($"Failed on {pkg}: {e.Message}",e);}
+   finally{try{if(File.Exists(tempZip))File.Delete(tempZip);}catch{}}
    i++;
   }
   progress?.Report(new(95,"Writing AppSettings.xml"));
@@ -116,6 +137,8 @@ public sealed class RobloxInstaller
  public static void Launch(string hash,ulong? placeId=null)
  {
   var exe=PlayerExe(hash);
+  var missing=MissingFiles(hash);
+  if(missing.Count>0)throw new Exception("Cannot launch: install is incomplete. Missing: "+string.Join(", ",missing)+". Reinstall to fix.");
   if(!File.Exists(exe))throw new Exception("Pinned Roblox not installed: "+exe);
   var info=new ProcessStartInfo(exe){UseShellExecute=false,WorkingDirectory=VersionDir(hash)};
   if(placeId.HasValue)
