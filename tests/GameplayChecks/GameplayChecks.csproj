@@ -29,5 +29,8 @@
     <Compile Include="../../external/Modules/AmmoReader.cs" Link="AmmoReader.cs"/>
     <Compile Include="../../external/Modules/ActiveFeatures.cs" Link="ActiveFeatures.cs"/>
     <Compile Include="../../external/Modules/TargetShield.cs" Link="TargetShield.cs"/>
+    <Compile Include="../../external/Modules/MagicBullet.cs" Link="MagicBullet.cs"/>
+    <Compile Include="../../external/Modules/LuauProbe.cs" Link="LuauProbe.cs"/>
+    <Compile Include="../../external/Modules/FireDiffProbe.cs" Link="FireDiffProbe.cs"/>
   </ItemGroup>
 </Project>

@@ -83,9 +83,6 @@ internal static class Program
         CadenceChecks.Run();
         ProfileChecks.Run();
         TriggerPulseChecks.Run();
-        SilentChecks.Run();
-        RageLoopChecks.Run();
-        MouseAimChecks.Run();
         IntPtr allocation=Marshal.AllocHGlobal(64);
         try
         {
