@@ -19,7 +19,7 @@ public static class Installer
  public static bool AppRunning(){foreach(var process in Process.GetProcessesByName("Latte"))using(process)try{if(string.Equals(process.MainModule?.FileName,Exe,StringComparison.OrdinalIgnoreCase))return true;}catch(InvalidOperationException){}return false;}
  public static async Task<bool> AccessCleanupRequired(){var api=new LicenseClient();await api.Restore();var state=await api.Action("status");return AccessState.NoAccess(state)&&InstallBinding.BelongsTo(api.UserId);}
  public static async Task WaitForApplicationExit(){for(int i=0;i<80;i++){bool found=false;foreach(var process in Process.GetProcessesByName("Latte"))using(process)try{if(string.Equals(process.MainModule?.FileName,Exe,StringComparison.OrdinalIgnoreCase))found=true;}catch(InvalidOperationException){}if(!found)return;await Task.Delay(250);}throw new Exception("Close Latte to finish removing the expired promotion");}
- public static void Cleanup(){if(File.Exists(Stamp)&&DateTime.TryParse(File.ReadAllText(Stamp),null,System.Globalization.DateTimeStyles.RoundtripKind,out var last)&&Expired(last.ToUniversalTime(),DateTime.UtcNow))Uninstall();}
+ public static void Cleanup(){var text=LatteLicensing.ProtectedFile.Read(Stamp);if(text!=null&&DateTime.TryParse(text,null,System.Globalization.DateTimeStyles.RoundtripKind,out var last)&&Expired(last.ToUniversalTime(),DateTime.UtcNow))Uninstall();}
  public static void Uninstall()=>UninstallAsync().GetAwaiter().GetResult();
  public static Task UninstallAsync(IProgress<InstallProgress>? progress=null)=>Task.Run(()=>{
   if(Process.GetProcessesByName("Latte").Any())throw new Exception("Close Latte before uninstalling");
@@ -64,8 +64,9 @@ public static class Installer
    if(Process.GetProcessesByName("Latte").Any())throw new Exception("Close Latte before installing");
    progress?.Report(new(97,"Installing"));
    if(release["account_id"] is not null)InstallBinding.Bind(release["account_id"]!.ToString());
-   File.Move(temp,Exe,true);File.WriteAllText(Stamp,DateTime.UtcNow.ToString("O"));
+   File.Move(temp,Exe,true);LatteLicensing.ProtectedFile.Write(Stamp,DateTime.UtcNow.ToString("O"));
    File.WriteAllText(Path.Combine(AppDir,"version.txt"),release["version"]?.ToString()??"unknown");
+   LatteLicensing.AutoUpdate.CleanLeftovers(Exe);
    progress?.Report(new(100,"Installed"));
   }finally{File.Delete(temp);}
  }

@@ -45,5 +45,13 @@ public static class AutoUpdate
    Process.Start(new ProcessStartInfo(job.Target){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(job.Target)});File.Delete(args[1]);
   }catch(Exception e){Directory.CreateDirectory(LicenseClient.Home);File.WriteAllText(Path.Combine(LicenseClient.Home,"update-error.txt"),e.Message);System.Windows.MessageBox.Show(e.Message+"\nYour previous installation is retained. Reopen Latte to retry.","Latte update");}return true;
  }
- public static void Apply(string payload,string target){var replacement=target+".update";try{File.Copy(payload,replacement,true);File.Replace(replacement,target,target+".previous",true);}finally{File.Delete(replacement);}}
+ public static void Apply(string payload,string target){var replacement=target+".update";try{File.Copy(payload,replacement,true);File.Replace(replacement,target,target+".previous",true);}finally{File.Delete(replacement);}CleanLeftovers(target);}
+ public static void CleanLeftovers(string target)
+ {
+  var dir=Path.GetDirectoryName(target);if(dir==null)return;
+  foreach(var pattern in new[]{"*.previous","*.update","*.before-lead","*.before-verify","*.download"})
+   foreach(var file in Directory.EnumerateFiles(dir,pattern))try{File.Delete(file);}catch{}
+  var updates=Path.Combine(LicenseClient.Home,"Updates");
+  if(Directory.Exists(updates))foreach(var sub in Directory.EnumerateDirectories(updates))try{Directory.Delete(sub,true);}catch{}
+ }
 }
