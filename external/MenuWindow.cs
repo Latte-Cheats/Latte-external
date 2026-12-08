@@ -259,6 +259,18 @@ public sealed class MenuWindow : Window
 
     Border Panel(double w,double h)=>new(){Background=Surface,CornerRadius=new CornerRadius(14),BorderBrush=(Brush)FindResource("Line"),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,16,16)};
 
+    static readonly string[] RobloxProcessNames={"RobloxPlayerBeta","Roblox","Windows10Universal","RobloxPlayerLauncher","RobloxStudioBeta"};
+    static DateTime nextProcessCheck=DateTime.MinValue;
+    static bool cachedProcessUp;
+    static bool RobloxRunning()
+    {
+        if(DateTime.UtcNow<nextProcessCheck)return cachedProcessUp;
+        nextProcessCheck=DateTime.UtcNow.AddSeconds(2);
+        foreach(var name in RobloxProcessNames)
+            try{if(System.Diagnostics.Process.GetProcessesByName(name).Length>0){cachedProcessUp=true;return true;}}catch{}
+        cachedProcessUp=false;return false;
+    }
+
     void RefreshStatusPill()
     {
         if(statusDot==null||statusLabel==null||statusTimer==null)return;
@@ -266,7 +278,7 @@ public sealed class MenuWindow : Window
         statusTimer.Text=$"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
         bool liveFrame=Latte.Modules.GameState.Frame!=null;
         bool attached=Latte.Modules.GameState.Attached;
-        bool processUp=Latte.Modules.GameState.ProcessPresent;
+        bool processUp=Latte.Modules.GameState.ProcessPresent||RobloxRunning();
         string hex; string label;
         if(liveFrame){hex="#4BD16A";label="Injected";}
         else if(attached){hex="#FFA868";label="Attached";}

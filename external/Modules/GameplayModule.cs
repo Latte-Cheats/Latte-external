@@ -212,12 +212,14 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         GameState.Status=message;
         if(status==message)return;status=message;context?.Log(message);
     }
+    static readonly string[] RobloxProcessNames={"RobloxPlayerBeta","Roblox","Windows10Universal","RobloxPlayerLauncher"};
     void Connect()
     {
         if(memory!=null||DateTime.UtcNow<nextConnect)return;
         nextConnect=DateTime.UtcNow.AddSeconds(2);
-        var processes=Process.GetProcessesByName("RobloxPlayerBeta");
-        GameState.ProcessPresent=processes.Length>0;
+        var processes=new List<Process>();
+        foreach(var name in RobloxProcessNames)try{processes.AddRange(Process.GetProcessesByName(name));}catch{}
+        GameState.ProcessPresent=processes.Count>0;
         foreach(var process in processes)
         {
             try{memory=new(process);reader=new(memory);GameState.Attached=true;Report("Pinned client connected; reading game state");return;}
