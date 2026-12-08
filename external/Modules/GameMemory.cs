@@ -84,12 +84,16 @@ internal sealed class ProcessMemory : IDisposable
             var sizeOk=module.ModuleMemorySize==GameLayout.ImageSize;
             if(!buildOk||!versionOk||!sizeOk)
             {
+                GameState.MismatchActualVersion=actualVersion;
+                GameState.MismatchActualSize=module.ModuleMemorySize;
+                GameState.MismatchDetected=true;
                 var reasons=new List<string>();
                 if(!buildOk)reasons.Add($"build hash (expected '{GameLayout.Build}')");
                 if(!versionOk)reasons.Add($"file version (got {actualVersion}, expected {GameLayout.ClientVersion})");
                 if(!sizeOk)reasons.Add($"image size (got {module.ModuleMemorySize:N0}, expected {GameLayout.ImageSize:N0})");
                 throw new InvalidOperationException("Client build mismatch - "+string.Join(" + ",reasons)+" - layout pack needs an update for this Roblox version");
             }
+            GameState.MismatchDetected=false;
         }
         Image=(ulong)module.BaseAddress.ToInt64();read=OpenProcess(0x410,false,process.Id);
         if(read.IsInvalid)throw new Win32Exception(Marshal.GetLastPInvokeError());
@@ -165,6 +169,9 @@ internal static class GameState
     internal static string Status="Waiting for an experience";
     internal static volatile bool Attached;
     internal static volatile bool ProcessPresent;
+    internal static string? MismatchActualVersion;
+    internal static long MismatchActualSize;
+    internal static bool MismatchDetected;
     internal static volatile LiveFeatures Live=LiveFeatures.None;
     static volatile bool paused;
     internal static bool Paused {get=>paused;set{if(paused==value)return;paused=value;Changed?.Invoke();}}
