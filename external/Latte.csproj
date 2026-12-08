@@ -28,8 +28,9 @@
     <EmbeddedResource Include="../core/build/LatteCore.dll" Link="LatteCore.dll" LogicalName="LatteCore.dll" Condition="Exists('../core/build/LatteCore.dll')" />
   </ItemGroup>
   <Target Name="CopyLatteExeToSource" AfterTargets="Build">
-    <Copy SourceFiles="$(OutputPath)Latte.exe" DestinationFolder="$(ProjectDir)" SkipUnchangedFiles="false" />
-    <Copy SourceFiles="$(OutputPath)Latte.dll;$(OutputPath)Latte.runtimeconfig.json;$(OutputPath)Latte.deps.json" DestinationFolder="$(ProjectDir)" SkipUnchangedFiles="false" />
+    <Copy SourceFiles="$(OutputPath)Latte.exe" DestinationFolder="$(ProjectDir)" SkipUnchangedFiles="false" ContinueOnError="true" />
+    <Copy SourceFiles="$(OutputPath)Latte.dll;$(OutputPath)Latte.runtimeconfig.json;$(OutputPath)Latte.deps.json" DestinationFolder="$(ProjectDir)" SkipUnchangedFiles="false" ContinueOnError="true" />
+    <Warning Text="Latte.exe in external/ was locked (Latte is running). Close it and rebuild to refresh." Condition="!Exists('$(ProjectDir)Latte.exe') Or '$(MSBuildLastTaskResult)' == 'false'" />
   </Target>
   <ItemGroup>
   </ItemGroup>

@@ -113,7 +113,7 @@ public sealed class RobloxInstaller
     progress?.Report(new(pct+1,"Extracting "+pkg));
     var targetDir=string.IsNullOrEmpty(target)?dir:Path.Combine(dir,target);
     Directory.CreateDirectory(targetDir);
-    ZipFile.ExtractToDirectory(tempZip,targetDir,overwriteFiles:true);
+    ExtractSafely(tempZip,targetDir);
    }
    catch(OperationCanceledException){throw;}
    catch(Exception e){throw new Exception($"Failed on {pkg}: {e.Message}",e);}
@@ -129,6 +129,37 @@ public sealed class RobloxInstaller
   foreach(var file in RequiredFiles)if(!File.Exists(Path.Combine(dir,file)))missing.Add(file);
   if(missing.Count>0)throw new Exception("Install finished but required files are missing from the extracted pack: "+string.Join(", ",missing)+". Roblox changed a package name for this build; delete "+dir+" and retry, or report the hash so the map can be updated.");
   progress?.Report(new(100,"Installed"));
+ }
+
+ // Custom extractor: Roblox packages ship entries with backslashes and names that .NET's
+ // ZipFile.ExtractToDirectory rejects under its Zip-Slip guard. We normalize paths ourselves and
+ // write each entry under targetDir, refusing only entries whose resolved path escapes targetDir.
+ static void ExtractSafely(string zipPath,string targetDir)
+ {
+  var normalizedTarget=Path.GetFullPath(targetDir).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
+  using var archive=ZipFile.OpenRead(zipPath);
+  foreach(var entry in archive.Entries)
+  {
+   if(string.IsNullOrEmpty(entry.FullName))continue;
+   // Normalize backslashes to forward, strip leading separators, then combine with target.
+   var rel=entry.FullName.Replace('\\','/').TrimStart('/');
+   if(string.IsNullOrEmpty(rel))continue;
+   var dest=Path.GetFullPath(Path.Combine(targetDir,rel));
+   if(!dest.StartsWith(normalizedTarget,StringComparison.OrdinalIgnoreCase))
+   {
+    // Resolved outside the target (path traversal). Skip; do not fail the install.
+    continue;
+   }
+   if(entry.FullName.EndsWith("/")||entry.FullName.EndsWith("\\"))
+   {
+    Directory.CreateDirectory(dest);
+    continue;
+   }
+   Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+   using var input=entry.Open();
+   using var output=File.Create(dest);
+   input.CopyTo(output);
+  }
  }
 
  // Launches the pinned Roblox. placeId optional - with one it opens straight into that experience through
