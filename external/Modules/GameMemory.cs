@@ -76,9 +76,21 @@ internal sealed class ProcessMemory : IDisposable
         this.process=process;
         var module=process.MainModule??throw new InvalidOperationException("Player image unavailable");
         if(selfControl&&process.Id!=Environment.ProcessId)throw new InvalidOperationException("Control reads are restricted to this process");
-        if(!selfControl&&(!module.FileName.Contains(GameLayout.Build,StringComparison.OrdinalIgnoreCase)
-            ||module.FileVersionInfo.FileVersion?.Replace(",",".").Replace(" ","")!=GameLayout.ClientVersion
-            ||module.ModuleMemorySize!=GameLayout.ImageSize))throw new InvalidOperationException("Unsupported Roblox client build or image metadata");
+        if(!selfControl)
+        {
+            var actualVersion=module.FileVersionInfo.FileVersion?.Replace(",",".").Replace(" ","")??"unknown";
+            var buildOk=module.FileName.Contains(GameLayout.Build,StringComparison.OrdinalIgnoreCase);
+            var versionOk=actualVersion==GameLayout.ClientVersion;
+            var sizeOk=module.ModuleMemorySize==GameLayout.ImageSize;
+            if(!buildOk||!versionOk||!sizeOk)
+            {
+                var reasons=new List<string>();
+                if(!buildOk)reasons.Add($"build hash (expected '{GameLayout.Build}')");
+                if(!versionOk)reasons.Add($"file version (got {actualVersion}, expected {GameLayout.ClientVersion})");
+                if(!sizeOk)reasons.Add($"image size (got {module.ModuleMemorySize:N0}, expected {GameLayout.ImageSize:N0})");
+                throw new InvalidOperationException("Client build mismatch - "+string.Join(" + ",reasons)+" - layout pack needs an update for this Roblox version");
+            }
+        }
         Image=(ulong)module.BaseAddress.ToInt64();read=OpenProcess(0x410,false,process.Id);
         if(read.IsInvalid)throw new Win32Exception(Marshal.GetLastPInvokeError());
     }
@@ -151,6 +163,8 @@ internal static class GameState
     internal static event Action? Changed;
     internal static GameFrame? Frame {get=>frame;set{if(ReferenceEquals(frame,value))return;frame=value;Changed?.Invoke();}}
     internal static string Status="Waiting for an experience";
+    internal static volatile bool Attached;
+    internal static volatile bool ProcessPresent;
     internal static volatile LiveFeatures Live=LiveFeatures.None;
     static volatile bool paused;
     internal static bool Paused {get=>paused;set{if(paused==value)return;paused=value;Changed?.Invoke();}}

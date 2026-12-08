@@ -216,11 +216,14 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     {
         if(memory!=null||DateTime.UtcNow<nextConnect)return;
         nextConnect=DateTime.UtcNow.AddSeconds(2);
-        foreach(var process in Process.GetProcessesByName("RobloxPlayerBeta"))
+        var processes=Process.GetProcessesByName("RobloxPlayerBeta");
+        GameState.ProcessPresent=processes.Length>0;
+        foreach(var process in processes)
         {
-            try{memory=new(process);reader=new(memory);Report("Pinned client connected; reading game state");return;}
-            catch{process.Dispose();throw;}
+            try{memory=new(process);reader=new(memory);GameState.Attached=true;Report("Pinned client connected; reading game state");return;}
+            catch(Exception e){process.Dispose();GameState.Attached=false;Report(e.Message);return;}
         }
+        GameState.Attached=false;
     }
     void Tick(object? sender,EventArgs args)
     {
@@ -242,7 +245,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             {
                 Cadence(false);
                 Timing(false);
-                SafeRestore();scene.Dispose();GameState.Frame=null;memory?.Dispose();memory=null;reader=null;previous=null;Volatile.Write(ref inputTarget,0);
+                SafeRestore();scene.Dispose();GameState.Frame=null;GameState.Attached=false;memory?.Dispose();memory=null;reader=null;previous=null;Volatile.Write(ref inputTarget,0);
                 Report("All gameplay features off");return;
             }
             Timing(true);

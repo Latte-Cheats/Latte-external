@@ -264,21 +264,19 @@ public sealed class MenuWindow : Window
         if(statusDot==null||statusLabel==null||statusTimer==null)return;
         var elapsed=DateTime.UtcNow-sessionStart;
         statusTimer.Text=$"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
-        bool connected=Latte.Modules.GameState.Frame!=null;
-        if(connected)
-        {
-            statusDot.Fill=Color("#4BD16A");
-            statusDot.Effect=new DropShadowEffect{Color=(System.Windows.Media.Color)ColorConverter.ConvertFromString("#4BD16A"),BlurRadius=8,ShadowDepth=0,Opacity=.7};
-            statusLabel.Text="Injected";
-            statusLabel.Foreground=Color("#4BD16A");
-        }
-        else
-        {
-            statusDot.Fill=Color("#E24A3A");
-            statusDot.Effect=new DropShadowEffect{Color=(System.Windows.Media.Color)ColorConverter.ConvertFromString("#E24A3A"),BlurRadius=8,ShadowDepth=0,Opacity=.7};
-            statusLabel.Text="Disconnected";
-            statusLabel.Foreground=Color("#E24A3A");
-        }
+        bool liveFrame=Latte.Modules.GameState.Frame!=null;
+        bool attached=Latte.Modules.GameState.Attached;
+        bool processUp=Latte.Modules.GameState.ProcessPresent;
+        string hex; string label;
+        if(liveFrame){hex="#4BD16A";label="Injected";}
+        else if(attached){hex="#FFA868";label="Attached";}
+        else if(processUp){hex="#FFA868";label="Build mismatch";}
+        else{hex="#E24A3A";label="Roblox not running";}
+        var color=(System.Windows.Media.Color)ColorConverter.ConvertFromString(hex);
+        statusDot.Fill=new SolidColorBrush(color);
+        statusDot.Effect=new DropShadowEffect{Color=color,BlurRadius=8,ShadowDepth=0,Opacity=.7};
+        statusLabel.Text=label;
+        statusLabel.Foreground=new SolidColorBrush(color);
     }
 
     string Get(string k,string fallback)=>values.TryGetValue(k,out var v)?v:fallback;
