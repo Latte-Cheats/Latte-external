@@ -1,5 +1,5 @@
 {
-  "aim.enabled": "False",
+  "aim.enabled": "True",
   "aim.type": "Smooth",
   "aim.method": "Mouse",
   "aim.fov": "250",

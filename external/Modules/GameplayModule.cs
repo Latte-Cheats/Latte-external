@@ -45,6 +45,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     readonly SilentAim silent=new();
     readonly MagicBullet magic=new();
     readonly InjectionController injection=new();
+    string lastInjectionStatus="";
     readonly KeyActivation magicKey=new();
     string magicStatus="Magic bullet idle";
     readonly LuauProbe probe=new();
@@ -262,7 +263,11 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             previous=frame;
             if(WantsScene(settings))frame=frame with{Scene=scene.Update(frame,memory.Id,now)};else scene.Dispose();
             GameState.Frame=frame;
-            if(settings.Toggle("silent.enabled")||settings.Toggle("magic.enabled"))injection.Ensure(memory.Id,frame.PlaceId);
+            if(settings.Toggle("silent.enabled")||settings.Toggle("magic.enabled"))
+            {
+                injection.Ensure(memory.Id,frame.PlaceId);
+                if(injection.Status!=lastInjectionStatus){lastInjectionStatus=injection.Status;context?.Log("[inj] "+injection.Status);}
+            }
             bool focused=GetForegroundWindow()==memory.Window;
             if(writeBlocked&&now>=blockedUntil)writeBlocked=false;
             if(!focused||writeBlocked)

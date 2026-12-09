@@ -82,7 +82,7 @@
   "move.speed": "2.8",
   "move.flight": "True",
   "move.flight.speed": "150",
-  "move.noclip": "True",
+  "move.noclip": "False",
   "move.teleport": "False",
   "move.infinitejump": "False",
   "move.speed.enabled": "False",

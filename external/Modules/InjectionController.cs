@@ -82,23 +82,55 @@ internal sealed class InjectionController : IDisposable
             Status = "Injection: new process detected, will attempt";
         }
 
+        long now = Environment.TickCount64;
+
         if (injectionAttempted)
         {
-            if (injectionError != null) Status = "Injection: failed (" + injectionError + ")";
-            else if (bridge.Connected)
+            if (bridge.Connected)
             {
                 Status = $"Injection: live @ 0x{(long)remoteBase:X} | hook={HookStateName(HookState)} rays={RaycastCount} redirect={RedirectCount}";
                 injectionLive = true;
+                return;
             }
-            else Status = injectionLive
-                    ? "Injection: IPC dropped — DLL may have detached"
-                    : $"Injection: mapped @ 0x{(long)remoteBase:X}, awaiting IPC handshake";
-            return;
+
+            if (injectionError != null)
+            {
+                // Retry a failed attempt every 10s — process mitigations that rejected the first write can
+                // clear (initial Hyperion scan window, transient security descriptor state). Hard cap so we
+                // do not burn cycles forever on a truly blocked process.
+                Status = "Injection: failed (" + injectionError + ") — retrying";
+                if (now >= nextAttemptMs)
+                {
+                    injectionAttempted = false;
+                    injectionError = null;
+                }
+                else return;
+            }
+            else if (injectionLive)
+            {
+                Status = "Injection: IPC dropped — DLL may have detached, will remap";
+                if (now >= nextAttemptMs)
+                {
+                    injectionAttempted = false;
+                    injectionLive = false;
+                }
+                else return;
+            }
+            else
+            {
+                // Mapped but IPC never handshook. After 10s, assume DllMain didn't run and remap.
+                Status = $"Injection: mapped @ 0x{(long)remoteBase:X}, awaiting IPC handshake";
+                if (now >= nextAttemptMs)
+                {
+                    injectionAttempted = false;
+                    injectionError = "DllMain never opened IPC pipe within handshake window";
+                }
+                else return;
+            }
         }
 
-        long now = Environment.TickCount64;
         if (now < nextAttemptMs) return;
-        nextAttemptMs = now + 2000;
+        nextAttemptMs = now + 10000;
 
         try
         {
