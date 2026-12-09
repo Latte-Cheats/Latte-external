@@ -15,7 +15,7 @@
   "aim.health": "True",
   "aim.hp": "1",
   "aim.range": "800",
-  "silent.enabled": "True",
+  "silent.enabled": "False",
   "silent.fov": "2000",
   "silent.chance": "100",
   "silent.bone": "Head",

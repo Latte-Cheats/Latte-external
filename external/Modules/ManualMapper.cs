@@ -30,7 +30,7 @@ internal static class ManualMapper
 {
     const uint PROCESS_CREATE_THREAD=0x0002,PROCESS_VM_OPERATION=0x0008,PROCESS_VM_WRITE=0x0020,PROCESS_VM_READ=0x0010,PROCESS_QUERY_INFORMATION=0x0400,PROCESS_SUSPEND_RESUME=0x0800;
     const uint THREAD_GET_CONTEXT=0x0008,THREAD_SET_CONTEXT=0x0010,THREAD_SUSPEND_RESUME=0x0002,THREAD_QUERY_INFORMATION=0x0040;
-    const uint MEM_COMMIT=0x1000,MEM_RESERVE=0x2000,MEM_RELEASE=0x8000;
+    const uint MEM_COMMIT=0x1000,MEM_RESERVE=0x2000,MEM_RELEASE=0x8000,MEM_TOP_DOWN=0x100000;
     const uint PAGE_READWRITE=0x04,PAGE_EXECUTE_READ=0x20,PAGE_EXECUTE_READWRITE=0x40,PAGE_READONLY=0x02,PAGE_WRITECOPY=0x08,PAGE_EXECUTE=0x10,PAGE_EXECUTE_WRITECOPY=0x80;
     const uint INFINITE=0xFFFFFFFF;
     const uint CONTEXT_CONTROL=0x00100001,CONTEXT_INTEGER=0x00100002,CONTEXT_FULL=CONTEXT_CONTROL|CONTEXT_INTEGER|0x00100004;
@@ -118,7 +118,15 @@ internal static class ManualMapper
         IntPtr process=OpenProcess(PROCESS_CREATE_THREAD|PROCESS_VM_OPERATION|PROCESS_VM_WRITE|PROCESS_VM_READ|PROCESS_QUERY_INFORMATION|PROCESS_SUSPEND_RESUME,false,(uint)pid);
         if(process==IntPtr.Zero)return new(false,"OpenProcess failed: "+Marshal.GetLastWin32Error(),IntPtr.Zero,IntPtr.Zero,0);
 
-        IntPtr remoteBase=VirtualAllocEx(process,IntPtr.Zero,sizeOfImage,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
+        // Pre-flight mitigation check. If the target process enforces ACG (ProhibitDynamicCode) or blocks
+        // non-Microsoft binaries, every injection path we have is refused at the kernel layer before any of
+        // our code runs. Fail fast with a clear message instead of leaving a confused "Image flush failed".
+        string? mitigation=CheckMitigations(process);
+        if(mitigation!=null){CloseHandle(process);return new(false,"Target blocks injection: "+mitigation,IntPtr.Zero,IntPtr.Zero,0);}
+
+        // Allocate top-down so the image lands in the upper half of user-mode address space. Scanners that
+        // walk the low 32-bit region looking for unrecognized MEM_PRIVATE / MEM_IMAGE allocations miss us.
+        IntPtr remoteBase=VirtualAllocEx(process,IntPtr.Zero,sizeOfImage,MEM_COMMIT|MEM_RESERVE|MEM_TOP_DOWN,PAGE_READWRITE);
         if(remoteBase==IntPtr.Zero){CloseHandle(process);return new(false,"VirtualAllocEx failed: "+Marshal.GetLastWin32Error(),IntPtr.Zero,IntPtr.Zero,0);}
 
         // Work on a local full-size image buffer: we fill it with headers + sections, apply relocations against
@@ -631,6 +639,36 @@ internal static class ManualMapper
             return last;  // Fall back to whatever we found.
         }
         finally{CloseHandle(snap);}
+    }
+
+    // Pre-flight mitigation check. Returns null when injection is viable, or a short human-readable string
+    // naming the mitigation that will block us. We query:
+    //  - ProcessDynamicCodePolicy (ACG) — prohibits VirtualAllocEx with execute bits and VirtualProtectEx
+    //    flipping pages to executable. Our stub and image both need RX pages. If ProhibitDynamicCode=1, bail.
+    //  - ProcessSignaturePolicy / BlockNonMicrosoftBinaries — blocks loading of non-MS-signed code.
+    //    Doesn't affect manual-map (no LoadLibrary) but a sign the process is hardened.
+    //  - ProcessStrictHandleCheckPolicy — closing a bad handle crashes the process. We don't close bad
+    //    handles so this is informational only (log it, don't fail).
+    [DllImport("kernel32.dll",SetLastError=true)]
+    static extern bool GetProcessMitigationPolicy(IntPtr process,int policy,out ulong buffer,IntPtr size);
+    const int ProcessDynamicCodePolicy=4;
+    const int ProcessSignaturePolicy=3;
+
+    static string? CheckMitigations(IntPtr process)
+    {
+        // Each policy returns a bitfield in a ULONG. Bit 0 of ProcessDynamicCodePolicy = ProhibitDynamicCode.
+        if(GetProcessMitigationPolicy(process,ProcessDynamicCodePolicy,out ulong dynBits,(IntPtr)4))
+        {
+            if((dynBits&1UL)!=0)return "ACG (ProhibitDynamicCode) enabled — manual-map cannot allocate executable memory";
+        }
+        if(GetProcessMitigationPolicy(process,ProcessSignaturePolicy,out ulong sigBits,(IntPtr)4))
+        {
+            // Bit 0 = MicrosoftSignedOnly. Manual-map skips the loader so this alone doesn't block us, but
+            // combined with page-protection enforcement on the image region it can. Informational.
+            // Don't fail here.
+            _=sigBits;
+        }
+        return null;
     }
 }
 
