@@ -170,6 +170,93 @@ uintptr_t scan_class(uintptr_t base, size_t size, PatternClass want,
     return bestHit;
 }
 
+// String-xref anchored scan: find a null-terminated ASCII literal in a readable region of the main module,
+// then search executable regions for `lea rax, [rip+disp32]` (opcode 48 8D 05 XX XX XX XX) or
+// `lea rcx, [rip+disp32]` (48 8D 0D ...) whose displacement resolves to the string address. From each xref
+// walk backwards up to 256 bytes for a function prologue — the first `48 89 5C 24 ??` (mov [rsp+?], rbx),
+// `40 55` (push rbp), or `48 83 EC` (sub rsp, imm8) is our candidate. This is Luau-binding-flavored since
+// the binding registers call a resolve by string name near the function entry.
+//
+// Returns 0 on no hit. Does not touch the shared pattern pool — strictly a fallback / augmentation path.
+uintptr_t find_string_in_module(uintptr_t base, size_t size, const char* literal) {
+    if (!literal) return 0;
+    size_t litLen = 0;
+    while (literal[litLen]) ++litLen;
+    if (litLen == 0 || litLen > 64) return 0;
+    MEMORY_BASIC_INFORMATION mbi{};
+    uintptr_t addr = base;
+    uintptr_t end = base + size;
+    while (addr < end) {
+        if (!VirtualQuery(reinterpret_cast<void*>(addr), &mbi, sizeof(mbi))) { addr += 0x1000; continue; }
+        uintptr_t regionEnd = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+        if (regionEnd > end) regionEnd = end;
+        // Only search readable, non-executable regions — strings live in .rdata.
+        bool readable = (mbi.State == MEM_COMMIT) && !(mbi.Protect & PAGE_GUARD) &&
+                        (mbi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY));
+        if (!readable || mbi.Type != MEM_IMAGE) { addr = regionEnd; continue; }
+        uintptr_t scanEnd = regionEnd >= litLen + 1 ? regionEnd - (litLen + 1) : addr;
+        for (uintptr_t i = addr; i < scanEnd; ++i) {
+            auto* p = reinterpret_cast<const char*>(i);
+            if (p[0] != literal[0]) continue;
+            bool match = true;
+            for (size_t k = 1; k < litLen; ++k) { if (p[k] != literal[k]) { match = false; break; } }
+            if (match && p[litLen] == 0) return i;
+        }
+        addr = regionEnd;
+    }
+    return 0;
+}
+
+uintptr_t walk_prologue_back(uintptr_t xref, uintptr_t base, uintptr_t end) {
+    // Scan backwards up to 256 bytes for a plausible function head.
+    uintptr_t lo = xref > 256 ? xref - 256 : base;
+    if (lo < base) lo = base;
+    for (uintptr_t a = xref; a > lo; --a) {
+        if (a + 4 >= end) continue;
+        auto* b = reinterpret_cast<const uint8_t*>(a);
+        // 48 89 5C 24 ??  mov [rsp+?], rbx — classic MSVC prologue
+        if (b[0] == 0x48 && b[1] == 0x89 && b[2] == 0x5C && b[3] == 0x24) return a;
+        // 40 55  push rbp
+        if (b[0] == 0x40 && b[1] == 0x55) return a;
+        // 48 83 EC XX  sub rsp, imm8 (also commonly the first real instruction)
+        if (b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC) return a;
+    }
+    return 0;
+}
+
+uintptr_t scan_xref_anchored(uintptr_t base, size_t size, const char* anchorString) {
+    uintptr_t strAddr = find_string_in_module(base, size, anchorString);
+    if (!strAddr) return 0;
+    uintptr_t end = base + size;
+    MEMORY_BASIC_INFORMATION mbi{};
+    uintptr_t addr = base;
+    while (addr < end) {
+        if (!VirtualQuery(reinterpret_cast<void*>(addr), &mbi, sizeof(mbi))) { addr += 0x1000; continue; }
+        uintptr_t regionEnd = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+        if (regionEnd > end) regionEnd = end;
+        bool exec = (mbi.State == MEM_COMMIT) && !(mbi.Protect & PAGE_GUARD) &&
+                    (mbi.Protect & (PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY));
+        if (!exec || mbi.Type != MEM_IMAGE) { addr = regionEnd; continue; }
+        uintptr_t scanEnd = regionEnd >= 7 ? regionEnd - 7 : addr;
+        for (uintptr_t i = addr; i < scanEnd; ++i) {
+            auto* b = reinterpret_cast<const uint8_t*>(i);
+            // 48 8D 05 XX XX XX XX  lea rax, [rip+disp32]
+            // 48 8D 0D XX XX XX XX  lea rcx, [rip+disp32]
+            // 48 8D 15 XX XX XX XX  lea rdx, [rip+disp32]
+            if (b[0] == 0x48 && b[1] == 0x8D && (b[2] == 0x05 || b[2] == 0x0D || b[2] == 0x15)) {
+                int32_t disp = *reinterpret_cast<const int32_t*>(b + 3);
+                uintptr_t target = i + 7 + static_cast<intptr_t>(disp);
+                if (target == strAddr) {
+                    uintptr_t prologue = walk_prologue_back(i, base, end);
+                    if (prologue) return prologue;
+                }
+            }
+        }
+        addr = regionEnd;
+    }
+    return 0;
+}
+
 }  // namespace
 
 namespace latte {
@@ -194,6 +281,13 @@ bool luau_scan(LuauTargets& out) {
     out.raycastImpl    = scan_class(base, size, PatternClass::RaycastImpl,    shared, sharedCount);
     out.raycastBinding = scan_class(base, size, PatternClass::RaycastBinding, shared, sharedCount);
     out.weaponFire     = scan_class(base, size, PatternClass::WeaponFire,     shared, sharedCount);
+
+    // Augment with string-xref anchored hits. If a byte-pattern scan missed, chase a Luau binding string the
+    // registration code almost certainly references by name. This survives most minor Roblox updates because
+    // it anchors on the literal, not on opcode bytes that drift with compiler versions.
+    if (!out.raycastBinding) out.raycastBinding = scan_xref_anchored(base, size, "Raycast");
+    if (!out.raycastImpl)    out.raycastImpl    = scan_xref_anchored(base, size, "WorldRoot");
+    if (!out.weaponFire)     out.weaponFire     = scan_xref_anchored(base, size, "FireServer");
 
     return out.raycastImpl != 0 || out.raycastBinding != 0 || out.weaponFire != 0;
 }

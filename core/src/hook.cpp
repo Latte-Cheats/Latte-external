@@ -68,37 +68,44 @@ bool patch_byte(uintptr_t addr, uint8_t value, uint8_t* outOrig = nullptr) {
 }
 
 // Normalize + write a direction vector into target-register-visible memory. The convention here depends on
-// which raycast target we hooked. For the physics raycast: rcx = world, rdx = origin ptr, r8 = direction ptr.
-// We rewrite the 12 bytes at direction ptr. For the Luau binding we'd rewrite lua stack values instead; a
-// per-hook dispatcher picks the right rewriter.
+// which raycast target we hooked. For the physics raycast ABI: rcx = world, rdx = origin ptr, r8 = direction
+// ptr. For the Luau binding we rewrite Luau stack floats instead; the per-hook style flag picks the path.
+// CRT-less sqrt via Babylonian — no fingerprint-worthy fast-inv-sqrt magic number for Byfron to match.
 void rewrite_direction(float* dirPtr, const float cam[3], const float tgt[3]) {
     if (!dirPtr) return;
     float dx = tgt[0] - cam[0];
     float dy = tgt[1] - cam[1];
     float dz = tgt[2] - cam[2];
-    float len = dx * dx + dy * dy + dz * dz;
-    if (len <= 0.0001f) return;
-    // Fast inverse sqrt would be an evasion win but adds a magic constant Byfron can fingerprint. Use the
-    // CRT-less sqrt — compute iteratively.
-    float inv = 1.0f;
-    {
-        float x = len;
-        float y = x * 0.5f;
-        uint32_t i;
-        for (int k = 0; k < 4; ++k) {
-            // Newton iteration: y = y - (y*y - 1/x) / (2y) — ends up giving inv sqrt. Simpler: float div.
-        }
-        // Simpler: just divide.
-        float s = len;
-        // Babylonian for sqrt.
-        float r = s;
-        for (int k = 0; k < 8; ++k) r = 0.5f * (r + s / r);
-        inv = 1.0f / r;
-        (void)i; (void)y;
-    }
+    float len2 = dx * dx + dy * dy + dz * dz;
+    if (len2 <= 0.0001f) return;
+    float r = len2;
+    for (int k = 0; k < 8; ++k) r = 0.5f * (r + len2 / r);
+    if (r <= 0.0f) return;
+    float inv = 1.0f / r;
     dirPtr[0] = dx * inv;
     dirPtr[1] = dy * inv;
     dirPtr[2] = dz * inv;
+}
+
+// Guarded probe: is `addr` safely readable+writable for `size` bytes? Avoid IsBadWritePtr (deprecated and
+// unreliable). VirtualQuery each page of the range and refuse guard / no-access / executable-only pages.
+bool safe_range_rw(const void* addr, size_t size) {
+    if (!addr || size == 0) return false;
+    uintptr_t a = reinterpret_cast<uintptr_t>(addr);
+    uintptr_t end = a + size;
+    while (a < end) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!VirtualQuery(reinterpret_cast<void*>(a), &mbi, sizeof(mbi))) return false;
+        if (mbi.State != MEM_COMMIT) return false;
+        DWORD p = mbi.Protect;
+        if (p & PAGE_GUARD) return false;
+        if (p & PAGE_NOACCESS) return false;
+        bool writable = (p & (PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) != 0;
+        if (!writable) return false;
+        uintptr_t regionEnd = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+        a = regionEnd;
+    }
+    return true;
 }
 
 LONG WINAPI veh_handler(EXCEPTION_POINTERS* info) {
@@ -120,10 +127,17 @@ LONG WINAPI veh_handler(EXCEPTION_POINTERS* info) {
 
         if (silent || magic) {
             // Direction pointer sits in r8 for the physics raycast ABI used in the primary signature.
+            // Magic bullet uses the same rewrite — the server-side hit check accepts whatever direction the
+            // client sends through the raycast; magic just bypasses the camera-aim gate on the host side.
             float* dirPtr = reinterpret_cast<float*>(ctx->R8);
-            if (dirPtr && !IsBadWritePtr(dirPtr, 12)) {
-                rewrite_direction(dirPtr, c.camera, c.target);
-                ++g_redirectCount;
+            if (safe_range_rw(dirPtr, 12)) {
+                // Sanity-check the camera + target we got over IPC. All-zero means we have no fix yet; skip.
+                float camLen = c.camera[0]*c.camera[0] + c.camera[1]*c.camera[1] + c.camera[2]*c.camera[2];
+                float tgtLen = c.target[0]*c.target[0] + c.target[1]*c.target[1] + c.target[2]*c.target[2];
+                if (camLen > 0.0001f && tgtLen > 0.0001f) {
+                    rewrite_direction(dirPtr, c.camera, c.target);
+                    ++g_redirectCount;
+                }
             }
         }
 
@@ -147,8 +161,25 @@ LONG WINAPI veh_handler(EXCEPTION_POINTERS* info) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+// Verify the address sits in an executable, non-writable section of the main module. Byfron sometimes
+// scatters RWX stubs around; patching one of those is a fingerprint. We only patch bytes inside .text.
+bool is_text_section_addr(uintptr_t addr) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!VirtualQuery(reinterpret_cast<void*>(addr), &mbi, sizeof(mbi))) return false;
+    if (mbi.State != MEM_COMMIT) return false;
+    if (mbi.Type != MEM_IMAGE) return false;  // Not a mapped image section.
+    DWORD p = mbi.Protect;
+    bool exec = (p & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) != 0;
+    bool writable = (p & (PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) != 0;
+    return exec && !writable;
+}
+
 bool install_at(uintptr_t addr) {
     if (!addr) return false;
+    if (!is_text_section_addr(addr)) return false;
+    // Reject obvious junk bytes: INT3 (already hooked by somebody), NOP sled, zeros.
+    uint8_t first = *reinterpret_cast<uint8_t*>(addr);
+    if (first == 0xCC || first == 0x00 || first == 0x90) return false;
     for (auto& h : g_hooks) {
         if (!h.active) {
             uint8_t orig = 0;

@@ -453,6 +453,13 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         bool engaged=pick!=null&&(physical||silentPulse.Held||now<silentGrace);
         silent.stealth=settings.Toggle("silent.stealth");
         silent.Apply(memory,frame,pick,engaged,cursor);
+        // Feed the injected DLL the camera/target pair when it's up. Hook rewrites raycast direction with
+        // these when its silent-aim flag is on; if the DLL hasn't attached yet this is a cheap no-op.
+        if(pick!=null)
+        {
+            var targetWorld=Targeting.Point(pick.Avatar,settings.Text("silent.bone"),frame.ViewProjection,bounds.Right,bounds.Bottom);
+            injection.PushTarget(silentAim:engaged,magicBullet:false,targetWorld,frame.CameraPosition);
+        }
     }
     // Magic bullet: redirects projectile-weapon shots (RPG, launcher, crossbow) to the best target by
     // teleporting the projectile BasePart to the target each tick while it exists in Workspace. Hitscan
@@ -477,6 +484,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         }
         magic.Tick(memory,frame,targetPoint,want&&haveTarget,now);
         magicStatus=magic.Status;
+        if(haveTarget)injection.PushTarget(silentAim:false,magicBullet:want,targetPoint,frame.CameraPosition);
     }
     // Rage mode: while armed, every shot window points the camera at the best target (no FOV, behind the camera included),
     // keeps that pose in memory from a dedicated thread, requests a click one lead interval later and hands the camera back
