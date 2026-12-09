@@ -21,6 +21,10 @@ public static class LicenseGate
   deadlineTimer.Start();
  }
  public static async Task<bool> Open(){
+  // Dev-build bypass matching UpdateScreen.Run: version 99.x local builds skip the license round-trip
+  // (same DPAPI / SessionLock / Supabase hang risks under UAC elevation), run with a synthetic user.
+  var ver=System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
+  if(ver!=null&&ver.Major>=90){Username="LatteDev";return true;}
   try{
    await api.Restore();var result=await api.Action("start");
    if(result["licensed"]?.GetValue<bool>()!=true){if(AccessState.NoAccess(result)){AccessState.Record(result);AccessState.RequestCleanup();return false;}throw new Exception("A valid license is required");}

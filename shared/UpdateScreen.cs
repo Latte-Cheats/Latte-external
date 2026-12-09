@@ -37,5 +37,13 @@ public sealed class UpdateScreen:Window
  async Task Check(){retry.Visibility=Visibility.Collapsed;bar.IsIndeterminate=true;percent.Text="…";heading.Text="Checking for updates";subtitle.Text="Getting Latte ready for you.";try{var offer=await AutoUpdate.Check(product);if(offer==null){DialogResult=true;return;}heading.Text="Keeping Latte up to date";subtitle.Text="Downloading the latest version for you.";status.Text="Downloading version "+offer.Version;bar.IsIndeterminate=false;transferring=true;close.IsEnabled=false;
   var path=await AutoUpdate.Download(offer,new Progress<double>(p=>{bar.Value=p;percent.Text=$"{p:0}%";status.Text=p>=98?"Verifying download":"Downloading version "+offer.Version;}));bar.Value=100;percent.Text="100%";status.Text="Verified · Restarting Latte";AutoUpdate.Handoff(path,offer);Restarting=true;transferring=false;DialogResult=false;
  }catch(Exception e){transferring=false;close.IsEnabled=true;bar.IsIndeterminate=false;heading.Text="Let's try that again";subtitle.Text="Your current installation has been preserved.";status.Text=e.Message;percent.Text="—";retry.Visibility=Visibility.Visible;}}
- public static bool Run(string product){var screen=new UpdateScreen(product);return screen.ShowDialog()==true;}
+ public static bool Run(string product){
+  // Dev-build bypass: local builds run version 99.x so AutoUpdate's version compare never offers an
+  // update, but Check still awaits SessionLock + DPAPI + a Supabase round-trip that can hang when the
+  // process just elevated via UAC (session.bin encrypted under the pre-elevation token may fail to
+  // decrypt; session.lock may be held by the pre-elevation Latte). Skip the whole flow for dev builds.
+  var ver=System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
+  if(ver!=null&&ver.Major>=90)return true;
+  var screen=new UpdateScreen(product);return screen.ShowDialog()==true;
+ }
 }
