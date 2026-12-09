@@ -43,6 +43,20 @@ internal static class ManualMapper
 
     [DllImport("kernel32.dll",SetLastError=true)]static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
     [DllImport("kernel32.dll",SetLastError=true)]static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Ansi)]static extern IntPtr LoadLibraryA(string name);
+    [DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Ansi)]static extern IntPtr GetModuleHandleA(string name);
+    [DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Ansi)]static extern IntPtr GetProcAddress(IntPtr mod,string name);
+    [DllImport("kernel32.dll",SetLastError=true,EntryPoint="GetProcAddress")]static extern IntPtr GetProcAddressByOrdinal(IntPtr mod,IntPtr ordinal);
+    // GetModuleHandleA first (does not load); only LoadLibrary when the module is not already in our process.
+    // Loading extra DLLs into Latte itself is harmless — they stay in our address space, not Roblox's.
+    static IntPtr NativeLoad(string dllName)
+    {
+        var h=GetModuleHandleA(dllName);
+        if(h!=IntPtr.Zero)return h;
+        return LoadLibraryA(dllName);
+    }
+    static IntPtr NativeGetProcAddress(IntPtr mod,string name)=>GetProcAddress(mod,name);
+    static IntPtr NativeGetProcByOrdinal(IntPtr mod,ushort ordinal)=>GetProcAddressByOrdinal(mod,(IntPtr)ordinal);
     [DllImport("kernel32.dll",SetLastError=true)]static extern IntPtr VirtualAllocEx(IntPtr p,IntPtr addr,ulong size,uint type,uint protect);
     [DllImport("kernel32.dll",SetLastError=true)]static extern bool VirtualFreeEx(IntPtr p,IntPtr addr,ulong size,uint type);
     [DllImport("kernel32.dll",SetLastError=true)]static extern bool VirtualProtectEx(IntPtr p,IntPtr addr,ulong size,uint newProtect,out uint oldProtect);
@@ -260,8 +274,14 @@ internal static class ManualMapper
             string dllName=ReadAsciiStringFromImage(image,(int)nameRva);
             if(string.IsNullOrEmpty(dllName))continue;
 
+            // Local-resolve fast path. System DLLs (kernel32, kernelbase, ntdll, user32, advapi32, and the
+            // api-ms-win-* forwarder sets) load at the same address in every process of a Windows boot thanks
+            // to shared-image ASLR. GetProcAddress here follows the forwarder chain for us — the returned
+            // pointer is valid in the Roblox process too. This sidesteps the forwarder-RVA case the old
+            // ExportResolver returned 0 for, which was the "import not found" failure.
+            IntPtr localModule=NativeLoad(dllName);
             (IntPtr moduleBase,byte[] moduleImage)=FindModuleInTarget(process,dllName);
-            if(moduleBase==IntPtr.Zero)return "module not loaded in target: "+dllName;
+            if(localModule==IntPtr.Zero&&moduleBase==IntPtr.Zero)return "module not loaded in target: "+dllName;
 
             uint thunkRead=origFirstThunk!=0?origFirstThunk:firstThunk;
             int writeOffset=(int)firstThunk;
@@ -270,19 +290,24 @@ internal static class ManualMapper
             {
                 ulong thunk=BitConverter.ToUInt64(image,readOffset);
                 if(thunk==0)break;
-                ulong resolved;
+                ulong resolved=0;
+                string what;
                 if((thunk&0x8000000000000000UL)!=0)
                 {
                     ushort ordinal=(ushort)(thunk&0xFFFF);
-                    resolved=ExportResolver.ResolveByOrdinal(process,moduleBase,moduleImage,ordinal);
+                    what="#"+ordinal;
+                    if(localModule!=IntPtr.Zero){var p=NativeGetProcByOrdinal(localModule,ordinal);if(p!=IntPtr.Zero)resolved=(ulong)p.ToInt64();}
+                    if(resolved==0&&moduleBase!=IntPtr.Zero)resolved=ExportResolver.ResolveByOrdinal(process,moduleBase,moduleImage,ordinal);
                 }
                 else
                 {
                     uint hintNameRva=(uint)(thunk&0x7FFFFFFF);
                     string fnName=ReadAsciiStringFromImage(image,(int)hintNameRva+2);
-                    resolved=ExportResolver.ResolveByName(process,moduleBase,moduleImage,fnName);
+                    what=fnName;
+                    if(localModule!=IntPtr.Zero){var p=NativeGetProcAddress(localModule,fnName);if(p!=IntPtr.Zero)resolved=(ulong)p.ToInt64();}
+                    if(resolved==0&&moduleBase!=IntPtr.Zero)resolved=ExportResolver.ResolveByName(process,moduleBase,moduleImage,fnName);
                 }
-                if(resolved==0)return "export not found in "+dllName;
+                if(resolved==0)return $"export not found in {dllName}: {what}";
                 byte[] be=BitConverter.GetBytes(resolved);
                 Array.Copy(be,0,image,writeOffset,8);
                 readOffset+=8;
