@@ -430,7 +430,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         if(settings==null||memory==null)return;
         bool physical=PhysicalLeftDown();
         if(!settings.Toggle("silent.enabled")){ReleaseSilent(physical);return;}
-        if(frame.PlaceId!=InjectionController.RivalsPlaceId){ReleaseSilent(physical);silent.Block("Silent aim disabled: this experience is not Rivals");return;}
+        if(!injection.AllowedForPlace(frame.PlaceId)){ReleaseSilent(physical);silent.Block($"Silent aim disabled: PlaceId {frame.PlaceId} is not a known Rivals place (hub is 17625359962; report this id so match maps can be whitelisted)");return;}
         if(!GetCursorPos(out var point)||!ScreenToClient(memory.Window,ref point)||!GetClientRect(memory.Window,out var bounds)||bounds.Right<=0||bounds.Bottom<=0)
         {ReleaseSilent(physical);return;}
         bool wall=settings.Toggle("silent.wall");
@@ -468,7 +468,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     {
         if(settings==null||memory==null){magic.Reset();magicStatus="Magic bullet idle";return;}
         if(!settings.Toggle("magic.enabled")){magic.Reset();magicKey.Reset();magicStatus="Magic bullet idle";return;}
-        if(frame.PlaceId!=InjectionController.RivalsPlaceId){magic.Reset();magicKey.Reset();magicStatus="Magic bullet disabled: this experience is not Rivals";return;}
+        if(!injection.AllowedForPlace(frame.PlaceId)){magic.Reset();magicKey.Reset();magicStatus=$"Magic bullet disabled: PlaceId {frame.PlaceId} is not a known Rivals place (report this id)";return;}
         int magicCode=KeyCode(settings.Text("magic.key"));
         bool held=magicKey.Update(settings.Text("magic.key.mode"),magicCode!=0&&Down(magicCode),magicCode!=0&&Pressed(settings.Text("magic.key")));
         bool want=held;

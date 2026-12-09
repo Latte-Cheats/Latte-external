@@ -38,11 +38,23 @@ internal sealed class InjectionController : IDisposable
 
     public void Dispose() => bridge.Dispose();
 
-    // Rivals is the only experience the DLL is sanctioned to run in. Any other placeId is refused,
-    // the DLL is not mapped, and silent aim + magic bullet fall back to disabled (not v6).
+    // Rivals is the only experience the DLL is sanctioned to run in. Rivals ships as a universe with a hub
+    // place (users land here from the discover page) and per-mode match places (teleport destinations when
+    // you press Play). Every PlaceId that belongs to the Rivals universe is allowed.
+    //
+    // The hub is 17625359962. Match PlaceIds are added as Olivia reports them from live matches via the
+    // "Silent aim disabled" log line, which now includes the actual PlaceId for exactly this reason.
     internal const ulong RivalsPlaceId = 17625359962UL;
+    internal static readonly ulong[] RivalsPlaceIds =
+    {
+        17625359962UL,  // Hub (discover page landing)
+    };
 
-    public bool AllowedForPlace(ulong placeId) => placeId == RivalsPlaceId;
+    public bool AllowedForPlace(ulong placeId)
+    {
+        for (int i = 0; i < RivalsPlaceIds.Length; i++) if (RivalsPlaceIds[i] == placeId) return true;
+        return false;
+    }
 
     public void Ensure(int robloxPid, ulong placeId)
     {
