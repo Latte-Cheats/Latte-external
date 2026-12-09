@@ -454,30 +454,24 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         if(pick!=null&&(physical||silentPulse.Held))silentGrace=now+.03;
         bool engaged=pick!=null&&(physical||silentPulse.Held||now<silentGrace);
         silent.stealth=settings.Toggle("silent.stealth");
-        // Split-camera path: when the DLL is live, feed it the camera + target every tick and skip the
-        // external camera-rotation write entirely. The hook rewrites the raycast direction inside Roblox
-        // so the fire-sample reads an aim at the target, while the view camera never moves — zero flick.
-        // When the DLL is NOT live, fall back to the v7 race-restore external aim so silent still fires.
-        bool dllLive=injection.BridgeConnected;
-        if(dllLive)
+        // Silent aim is DLL-only. External writes to CameraRotation are the camera flick, period — they
+        // are never performed here. The DLL's VEH hook rewrites the raycast direction inside Roblox so
+        // the fire-sample reads an aim at the target while the view camera never moves. If the DLL is
+        // not hooked, silent aim is armed-but-inert: zero visible effect, zero flick, operator sees the
+        // bridge / hook status in Live Log.
+        silent.Release(memory,cursor);
+        if(pick!=null)
         {
-            silent.Release(memory,cursor);  // Clear any saved camera rotation from an earlier fallback tick.
-            if(pick!=null)
-            {
-                var targetWorld=Targeting.Point(pick.Avatar,settings.Text("silent.bone"),frame.ViewProjection,bounds.Right,bounds.Bottom);
-                injection.PushTarget(silentAim:engaged,magicBullet:false,targetWorld,frame.CameraPosition);
-                silent.Block(engaged?$"Silent aim: DLL hooked → {pick.Avatar.Name} · no camera flick":$"Silent aim armed · DLL hooked · target: {pick.Avatar.Name}");
-            }
-            else injection.PushTarget(silentAim:false,magicBullet:false,System.Numerics.Vector3.Zero,frame.CameraPosition);
+            var targetWorld=Targeting.Point(pick.Avatar,settings.Text("silent.bone"),frame.ViewProjection,bounds.Right,bounds.Bottom);
+            injection.PushTarget(silentAim:engaged,magicBullet:false,targetWorld,frame.CameraPosition);
+            if(injection.BridgeConnected)
+                silent.Block(engaged?$"Silent aim: DLL hooked → {pick.Avatar.Name} · zero camera flick":$"Silent aim armed · DLL hooked · target: {pick.Avatar.Name}");
+            else
+                silent.Block($"Silent aim armed · DLL not attached (status: {injection.Status}) · inert until injection is live");
         }
         else
         {
-            silent.Apply(memory,frame,pick,engaged,cursor);
-            if(pick!=null)
-            {
-                var targetWorld=Targeting.Point(pick.Avatar,settings.Text("silent.bone"),frame.ViewProjection,bounds.Right,bounds.Bottom);
-                injection.PushTarget(silentAim:engaged,magicBullet:false,targetWorld,frame.CameraPosition);
-            }
+            injection.PushTarget(silentAim:false,magicBullet:false,System.Numerics.Vector3.Zero,frame.CameraPosition);
         }
     }
     // Magic bullet: redirects projectile-weapon shots (RPG, launcher, crossbow) to the best target by
