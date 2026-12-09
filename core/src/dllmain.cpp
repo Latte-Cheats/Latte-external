@@ -94,7 +94,12 @@ extern "C" BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID reserved) {
 
     if (reason == DLL_PROCESS_ATTACH) {
         latte::evasion_cleanup_peb();
-        scrub_headers(hinst);
+        // scrub_headers deliberately NOT called here — Roblox (or its anti-tamper layer) treats a
+        // VirtualProtect on the host module's image + a byte wipe inside the headers as tampering and
+        // kills the process with "Roblox encountered an unexpected error". The function stays defined
+        // for an eventual delayed-scrub experiment, but the synchronous call at DLL_PROCESS_ATTACH is
+        // too eager and too visible.
+        (void)scrub_headers;
         g_worker = CreateThread(nullptr, 0, worker_main, nullptr, 0, nullptr);
         if (g_worker) latte::evasion_hide_thread(g_worker);
     }

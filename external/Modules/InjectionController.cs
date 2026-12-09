@@ -25,9 +25,15 @@ internal sealed class InjectionController : IDisposable
     bool injectionLive;
     string? injectionError;
     long nextAttemptMs;
+    long lastAttemptMs;
     IntPtr remoteBase;
     string? tuningError;
     bool tuned;
+    // Session-wide circuit breaker. If a map attempt is followed within 5 seconds by Roblox dying, we
+    // assume our attempt caused it (Hyperion kill, bad trampoline, resource corruption) and stop trying
+    // for this Latte session. Operator closes Latte to try again after addressing the root cause.
+    bool crashLockout;
+    int crashLockoutPid;
 
     public string Status { get; private set; } = "Injection: not attempted";
 
@@ -67,6 +73,27 @@ internal sealed class InjectionController : IDisposable
             Status = "Injection: disabled (silent aim + magic bullet are Rivals-only)";
             return;
         }
+
+        // Crash-watchdog: if we attempted a map and Roblox died within 5s, assume our map caused it. Latch
+        // off for this session on THIS pid, then persist the lockout even if a new pid shows up (Roblox
+        // auto-restart after crash) since whatever killed the first pid will almost certainly kill the next.
+        if (crashLockout && crashLockoutPid != 0)
+        {
+            Status = $"Injection: locked out this session — Roblox {crashLockoutPid} died within 5s of last map. Restart Latte to retry.";
+            return;
+        }
+        if (lastAttemptMs > 0 && Environment.TickCount64 - lastAttemptMs < 5000)
+        {
+            try { System.Diagnostics.Process.GetProcessById(lastInjectedPid); }
+            catch (ArgumentException)
+            {
+                crashLockout = true;
+                crashLockoutPid = lastInjectedPid;
+                Status = $"Injection: Roblox {lastInjectedPid} died within 5s of map attempt — session lockout engaged. Restart Latte to retry.";
+                return;
+            }
+        }
+
         if (robloxPid <= 0) { Status = "Injection: no roblox process"; return; }
 
         if (lastInjectedPid != robloxPid)
@@ -154,6 +181,7 @@ internal sealed class InjectionController : IDisposable
 
             bridge.Start();
 
+            lastAttemptMs = Environment.TickCount64;
             var result = ManualMapper.Map(robloxPid, mapSource);
             if (!result.Success)
             {
