@@ -435,16 +435,24 @@ internal static class ManualMapper
     // saved_rip there before SetThreadContext.
     static string? HijackAndInvoke(IntPtr process,uint pid,IntPtr remoteBase,IntPtr remoteEntry)
     {
-        // Per-process alloc for shellcode + data vars + completion flag.
+        // TWO separate allocations so VirtualProtect page rounding doesn't lock the completion byte:
+        //   stub page — code (RX)  + read-only data vars (base/entry pointers, done_var pointer). Fine as RX,
+        //               since the stub only reads from offsets inside this page.
+        //   flag page — single byte the stub writes to signal DllMain returned. Stays PAGE_READWRITE.
+        // When both lived in one page, the 0x80-byte VirtualProtectEx rounded up to the full page, turning
+        // the done-flag offset read-only too. The stub's `mov byte ptr [rax], 1` then faulted and the flag
+        // never got written — the 2s poll in Latte timed out with "DllMain did not signal completion".
         IntPtr stub=VirtualAllocEx(process,IntPtr.Zero,0x200,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
         if(stub==IntPtr.Zero)return "stub alloc failed: "+Marshal.GetLastWin32Error();
+        IntPtr flagPage=VirtualAllocEx(process,IntPtr.Zero,0x1000,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
+        if(flagPage==IntPtr.Zero){VirtualFreeEx(process,stub,0,MEM_RELEASE);return "flag alloc failed: "+Marshal.GetLastWin32Error();}
 
         // Data layout at stub+0:
         //   +0x00  shellcode (up to 0x80 bytes)
         //   +0x80  base_var (qword)
         //   +0x88  entry_var (qword)
-        //   +0x90  done_var (pointer to done_flag)
-        //   +0x98  done_flag (byte, written 1 by stub)
+        //   +0x90  done_var (qword — pointer to flagPage, where done flag lives)
+        // flagPage+0 — done_flag (byte). Written 1 by stub via [done_var].
         byte[] scData=new byte[0x200];
         int sc=0;
 
@@ -484,7 +492,6 @@ internal static class ManualMapper
         int varBase=0x80;
         int varEntry=0x88;
         int varDone=0x90;
-        int flagDone=0x98;
 
         // Fixup RIP-relative displacements. Each disp is relative to the NEXT instruction, i.e. (varOffset) - (fixupOffset + 4).
         void WriteDisp(int fixupAt,int targetOffset)
@@ -497,22 +504,30 @@ internal static class ManualMapper
         WriteDisp(entryDispFixup,varEntry);
         WriteDisp(doneDispFixup,varDone);
 
-        // Fill vars.
+        // Fill vars. done_var points at flagPage (separate RW allocation — stays writable after stub flip).
         Array.Copy(BitConverter.GetBytes((long)remoteBase),0,scData,varBase,8);
         Array.Copy(BitConverter.GetBytes((long)remoteEntry),0,scData,varEntry,8);
-        Array.Copy(BitConverter.GetBytes((long)stub+flagDone),0,scData,varDone,8);
-        scData[flagDone]=0;
+        Array.Copy(BitConverter.GetBytes((long)flagPage),0,scData,varDone,8);
 
         if(!WriteProcessMemory(process,stub,scData,(ulong)scData.Length,out _))
         {
             VirtualFreeEx(process,stub,0,MEM_RELEASE);
+            VirtualFreeEx(process,flagPage,0,MEM_RELEASE);
             return "stub write failed";
         }
 
-        // Flip stub code pages to RX. Data vars live past the code — keep them RW by splitting the region
-        // into two protections.
-        VirtualProtectEx(process,stub,0x80,PAGE_EXECUTE_READ,out _);
-        // Data region (varBase..flagDone+1) stays PAGE_READWRITE (initial protection), no re-protect needed.
+        // Zero the flag page explicitly.
+        byte[] zero=new byte[1];
+        if(!WriteProcessMemory(process,flagPage,zero,1,out _))
+        {
+            VirtualFreeEx(process,stub,0,MEM_RELEASE);
+            VirtualFreeEx(process,flagPage,0,MEM_RELEASE);
+            return "flag init failed";
+        }
+
+        // Flip the ENTIRE stub page to RX. All reads the stub does land here; writes go to the separate
+        // flagPage which stays RW.
+        VirtualProtectEx(process,stub,0x200,PAGE_EXECUTE_READ,out _);
 
         // Find a target thread to hijack. Pick a non-main thread if possible — the main thread often drives
         // UI message pumps and suspending it visibly stutters the game. Threads later in the snapshot are
@@ -521,6 +536,7 @@ internal static class ManualMapper
         if(targetTid==0)
         {
             VirtualFreeEx(process,stub,0,MEM_RELEASE);
+            VirtualFreeEx(process,flagPage,0,MEM_RELEASE);
             return "no thread candidate found";
         }
 
@@ -528,6 +544,7 @@ internal static class ManualMapper
         if(thread==IntPtr.Zero)
         {
             VirtualFreeEx(process,stub,0,MEM_RELEASE);
+            VirtualFreeEx(process,flagPage,0,MEM_RELEASE);
             return "OpenThread failed: "+Marshal.GetLastWin32Error();
         }
 
@@ -591,26 +608,24 @@ internal static class ManualMapper
             }
             finally{Marshal.FreeHGlobal(ctxRaw);}
 
-            // Poll completion flag (up to ~2 seconds). DllMain spawns a thread and returns quickly so this is
-            // usually < 100ms.
+            // Poll completion flag (up to ~5 seconds). DllMain spawns a worker thread and returns quickly,
+            // but Hyperion-aware pages add latency; keep the window generous.
             byte[] flagBuf=new byte[1];
             bool done=false;
-            for(int i=0;i<200;i++)
+            for(int i=0;i<500;i++)
             {
                 Thread.Sleep(10);
-                if(ReadProcessMemory(process,(IntPtr)((long)stub+flagDone),flagBuf,1,out _)&&flagBuf[0]!=0)
+                if(ReadProcessMemory(process,flagPage,flagBuf,1,out _)&&flagBuf[0]!=0)
                 {
                     done=true;
                     break;
                 }
             }
-            if(!done)return "DllMain did not signal completion within 2s";
+            if(!done){VirtualFreeEx(process,stub,0,MEM_RELEASE);VirtualFreeEx(process,flagPage,0,MEM_RELEASE);return "DllMain did not signal completion within 5s";}
 
-            // Leave the stub allocated — some Byfron update may look at a free immediately after inject and
-            // find the pattern suspicious. Freeing after a short idle is cleaner. Phase 4 will also wipe the
-            // stub bytes before freeing.
-            // For Phase 2, free it now — we've confirmed DllMain returned.
-            VirtualFreeEx(process,stub,0,MEM_RELEASE);
+            // Leave allocations in place — freeing immediately after inject has shown up as a signature on
+            // some scanners. The pages are small (0x200 + 0x1000) and MEM_PRIVATE anonymous; they stay until
+            // Roblox exits. The bridge thread inside the DLL now owns the lifecycle.
             return null;
         }
         finally{CloseHandle(thread);}
