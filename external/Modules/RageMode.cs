@@ -489,7 +489,7 @@ internal static class RageMouseLock
         float radius=Vector2.Distance(spot,above.Value)*.8f;
         return float.IsFinite(radius)?Math.Clamp(radius,MinimumTolerance,MaximumTolerance):FallbackTolerance;
     }
-    internal static bool OnTarget(Vector2 error,float tolerance)=>MouseCalibration.Finite(error)&&error.Length()<=tolerance;
+    internal static bool OnTarget(Vector2 error,float tolerance)=>GameState.Finite(error)&&error.Length()<=tolerance;
 }
 
 // Aim confirmation: the click is only sent when the camera, read back from game memory just before it, really points at

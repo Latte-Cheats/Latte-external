@@ -42,20 +42,11 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     readonly UtilityActions utilities=new(new DesktopUtilityInput());
     readonly FreeCamera freeCamera=new();
     readonly RawMouse rawMouse=new();
-    readonly SilentAim silent=new();
-    readonly MagicBullet magic=new();
-    readonly InjectionController injection=new();
-    string lastInjectionStatus="";
-    readonly KeyActivation magicKey=new();
-    string magicStatus="Magic bullet idle";
     readonly LuauProbe probe=new();
     readonly FireDiffProbe fireDiff=new();
     bool probeLatch;
     bool fireDiffLatch;
     double nextProbeAt;
-    readonly TriggerPulse silentPulse=new(TriggerInput.Button);
-    readonly TriggerSequence silentSequence=new();
-    double silentGrace;
     readonly RageController rage=new();
     readonly KeyActivation rageKey=new();
     readonly TriggerPulse ragePulse=new(TriggerInput.Button);
@@ -86,7 +77,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     // The shot being watched for damage; it outlives the strike so the player can leave the moment the click is done.
     bool pendOpen,pendHit;string pendName="";ulong pendTarget;double pendClickAt;float pendBase;int pendShots,pendAmmo;
     readonly Dictionary<ulong,(double At,string? Why)> shieldCache=new();readonly Dictionary<ulong,string> shieldSeen=new();readonly Dictionary<ulong,double> noHitUntil=new();readonly Dictionary<ulong,int> noHitStreak=new();ulong strikeTarget;string strikeName="";
-    bool liveRage,liveRageBusy,liveAim,liveSilent,liveTrigger;
+    bool liveRage,liveRageBusy,liveAim,liveTrigger;
     float lastLocalHp=float.NaN;bool autoSafe;
     bool levelPending;double levelUntil,holdOffUntil;int levelSign=-1,abortStreak;float levelPrev=float.NaN;
     float strikeHealth=float.NaN,bestDamage;bool strikeHit;int statStrikes,statFirst,statRetry,statNone;
@@ -110,7 +101,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     // flying is the live state and drops whenever movement is restored (focus loss, respawn, a retry), then re-arms.
     bool flying,flightWanted,writeBlocked;
     double lastFlightSkip=-10;
-    readonly KeyActivation aimKey=new(),silentKey=new(),triggerKey=new();
+    readonly KeyActivation aimKey=new(),triggerKey=new();
     double blockedUntil;
     bool visibilitySkipped;
     readonly MouseAimController mouseAim=new();
@@ -190,7 +181,6 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     {
         settings=change.Settings;profilePlace=change.PlaceId;writeBlocked=false;speedRejected=false;
         ConfigureInput();
-        if(settings.Toggle("silent.enabled"))context?.Log("Silent aim armed: mouse writes stay gated until MouseService.MousePosition calibrates against the cursor");
         SafeRestore();scene.Dispose();aimLatched=false;stickyTarget=0;held.Clear();trigger.Reset();inputPrimed=false;
         if(visible)Cadence(true);
     }
@@ -233,8 +223,8 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     {
         if(!visible||disposed||context!.Lifetime.IsCancellationRequested)return;
         double now=clock.Elapsed.TotalSeconds,dt=Math.Clamp(now-last,0,.1);last=now;
-        GameState.Live=new LiveFeatures(liveRage,liveRageBusy,liveAim,liveSilent,liveTrigger,flying,freeCamera.Active);
-        liveRage=liveRageBusy=liveAim=liveSilent=liveTrigger=false;
+        GameState.Live=new LiveFeatures(liveRage,liveRageBusy,liveAim,liveTrigger,flying,freeCamera.Active);
+        liveRage=liveRageBusy=liveAim=liveTrigger=false;
         try
         {
             input?.BeginFrame();
@@ -255,7 +245,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             Timing(true);
             Connect();if(reader==null||memory==null)return;
             Volatile.Write(ref inputTarget,memory.Window.ToInt64());
-            var frame=reader.ReadFrame(settings!.Toggle("esp.skeleton")||settings.Toggle("aim.enabled")||settings.Toggle("silent.enabled")||settings.Toggle("rage.enabled"));
+            var frame=reader.ReadFrame(settings!.Toggle("esp.skeleton")||settings.Toggle("aim.enabled")||settings.Toggle("rage.enabled"));
             double readMilliseconds=(clock.Elapsed.TotalSeconds-now)*1000;
             if(frame==null){GameState.Frame=null;SafeRestore();Report(reader.Status);return;}
             if(profilePlace!=0&&profilePlace!=frame.PlaceId){SafeRestore();GameState.Frame=null;Report("Waiting for this game's saved settings");return;}
@@ -263,11 +253,6 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             previous=frame;
             if(WantsScene(settings))frame=frame with{Scene=scene.Update(frame,memory.Id,now)};else scene.Dispose();
             GameState.Frame=frame;
-            if(settings.Toggle("silent.enabled")||settings.Toggle("magic.enabled"))
-            {
-                injection.Ensure(memory.Id,frame.PlaceId);
-                if(injection.Status!=lastInjectionStatus){lastInjectionStatus=injection.Status;context?.Log("[inj] "+injection.Status);}
-            }
             bool focused=GetForegroundWindow()==memory.Window;
             if(writeBlocked&&now>=blockedUntil)writeBlocked=false;
             if(!focused||writeBlocked)
@@ -284,8 +269,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 LoadRageIgnore();
                 if(GetForegroundWindow()==memory!.Window&&Pressed(settings!.Text("rage.ignore")))RageIgnoreNearest(frame);
                 // Rage owns the camera while its shot window is open, so the other camera writers wait.
-                if(!Rage(frame,now)){Aim(frame,(float)dt);Silent(frame,now);}
-                Magic(frame,now);
+                if(!Rage(frame,now))Aim(frame,(float)dt);
                 Trigger(frame,now);
                 if(settings!.Toggle("move.enabled"))Move(frame,(float)dt);
                 else{flightWanted=false;if(settings.Toggle("move.flight")&&Pressed(settings.Text("move.fly")))context?.Log("Flight key received · enable Movement to use armed flight");Restore(frame);}
@@ -333,7 +317,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             }
             if(!diffKey)fireDiffLatch=false;
 
-            Report($"Live data ready · {frame.Others.Length} remote avatars · "+(freeCamera.Active?"free camera (IJKL / UO / arrows / RMB)":flying?"flight active":"actions ready")+(WantsScene(settings)?" · "+scene.Status:"")+(settings.Toggle("silent.enabled")?" · "+silent.Status:"")+(settings.Toggle("magic.enabled")?" · "+magicStatus:"")+(settings.Toggle("rage.enabled")?" · "+rageStatus:"")+probeStatus);
+            Report($"Live data ready · {frame.Others.Length} remote avatars · "+(freeCamera.Active?"free camera (IJKL / UO / arrows / RMB)":flying?"flight active":"actions ready")+(WantsScene(settings)?" · "+scene.Status:"")+(settings.Toggle("rage.enabled")?" · "+rageStatus:"")+probeStatus);
         }
         catch(Exception e)when(e is Win32Exception or InvalidOperationException or ArgumentException)
         {
@@ -346,8 +330,8 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     internal static bool WantsWorld(ControlSettings settings)=>settings.Toggle("world.bright")||settings.Toggle("world.fog")||settings.Toggle("world.shadow")||settings.Toggle("world.camera.enabled");
     internal static bool WantsScene(ControlSettings settings)=>settings.Toggle("esp.enabled")&&settings.Toggle("esp.items")
         ||settings.Toggle("aim.enabled")&&settings.Toggle("aim.visible")||settings.Toggle("move.enabled")&&settings.Toggle("move.teleport")
-        ||settings.Toggle("trigger.enabled")&&settings.Toggle("trigger.visible")||settings.Toggle("silent.enabled")&&settings.Toggle("silent.wall")||settings.Toggle("rage.enabled")&&(settings.Toggle("rage.wall")||settings.Text("rage.gate")=="Clear Line")||settings.Toggle("misc.interact");
-    internal static bool WantsGameData(ControlSettings settings)=>settings.Toggle("esp.enabled")||settings.Toggle("aim.enabled")||settings.Toggle("move.enabled")||settings.Toggle("trigger.enabled")||settings.Toggle("silent.enabled")||settings.Toggle("rage.enabled")||settings.Toggle("magic.enabled")||WantsWorld(settings)
+        ||settings.Toggle("trigger.enabled")&&settings.Toggle("trigger.visible")||settings.Toggle("rage.enabled")&&(settings.Toggle("rage.wall")||settings.Text("rage.gate")=="Clear Line")||settings.Toggle("misc.interact");
+    internal static bool WantsGameData(ControlSettings settings)=>settings.Toggle("esp.enabled")||settings.Toggle("aim.enabled")||settings.Toggle("move.enabled")||settings.Toggle("trigger.enabled")||settings.Toggle("rage.enabled")||WantsWorld(settings)
         ||settings.Toggle("world.free.enabled")||settings.Toggle("misc.interact")||settings.Toggle("misc.afk");
     void Camera(GameFrame frame,float dt)
     {
@@ -419,90 +403,12 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     }
     // Radians per second; uncalibrated, chosen so a 90 degree flick takes about a tenth of a second.
     const float MaxTurnPerSecond=15f;
+    // Seconds of lead used by RageLead's target-velocity projection; uncalibrated, no latency model.
+    const float LeadSeconds=.06f;
     Vector3 Lead(Avatar avatar)
     {
         var velocity=memory!.Read<Vector3>(avatar.Primitive+GameLayout.Velocity);
-        return GameState.Finite(velocity)&&velocity.Length()<300?velocity*SilentAim.LeadSeconds:Vector3.Zero;
-    }
-    void ReleaseSilent(bool physical)
-    {
-        silentSequence.Reset();silentPulse.Reset(physical);silentGrace=0;
-        if(memory!=null&&GetCursorPos(out var point)&&ScreenToClient(memory.Window,ref point))silent.Release(memory,new Vector2(point.X,point.Y));
-        else silent.Release(null,null);
-    }
-    void Silent(GameFrame frame,double now)
-    {
-        if(settings==null||memory==null)return;
-        bool physical=PhysicalLeftDown();
-        if(!settings.Toggle("silent.enabled")){ReleaseSilent(physical);return;}
-        // No PlaceId gate — Rivals teleports matches to their own PlaceIds and we cannot enumerate them.
-        // The operator sees the current PlaceId in the Silent aim status line so unknown ones can be
-        // reported if the hook pattern needs per-place tuning.
-        if(!GetCursorPos(out var point)||!ScreenToClient(memory.Window,ref point)||!GetClientRect(memory.Window,out var bounds)||bounds.Right<=0||bounds.Bottom<=0)
-        {ReleaseSilent(physical);return;}
-        bool wall=settings.Toggle("silent.wall");
-        // A big map can exceed the scene scan budget. Blocking silent aim on that made it never fire, so the wall
-        // filter is skipped for that tick and the status says so.
-        bool wallReady=wall&&frame.Scene?.Complete==true;
-        var cursor=new Vector2(point.X,point.Y);
-        int silentCode=KeyCode(settings.Text("silent.key"));
-        bool silentHeld=silentKey.Update(settings.Text("silent.key.mode"),silentCode!=0&&Down(silentCode),silentCode!=0&&Pressed(settings.Text("silent.key")));
-        liveSilent=silentHeld;
-        bool autoKey=settings.Toggle("silent.auto")&&silentHeld;
-        var pick=silent.Pick(memory,frame,settings,cursor,bounds.Right,bounds.Bottom,physical||autoKey||silentPulse.Held,now,
-            wallReady?(_,world)=>SceneGeometry.Visible(frame.Scene!,frame.CameraPosition,world):null,Lead);
-        if(wall&&!wallReady)silent.Block(silent.Status+" · wall check skipped: scene incomplete");
-        bool fire=autoKey&&pick!=null&&silentSequence.Step(pick.Avatar.Player,true,now,.03,1);
-        if(!autoKey||pick==null)silentSequence.Reset();
-        if(fire&&!(GetForegroundWindow()==memory.Window&&reader!.StillCurrent(frame))){silentSequence.Reset();fire=false;}
-        silentPulse.Tick(fire,physical,now);
-        if(pick!=null&&(physical||silentPulse.Held))silentGrace=now+.03;
-        bool engaged=pick!=null&&(physical||silentPulse.Held||now<silentGrace);
-        silent.stealth=settings.Toggle("silent.stealth");
-        // Silent aim is DLL-only. External writes to CameraRotation are the camera flick, period — they
-        // are never performed here. The DLL's VEH hook rewrites the raycast direction inside Roblox so
-        // the fire-sample reads an aim at the target while the view camera never moves. If the DLL is
-        // not hooked, silent aim is armed-but-inert: zero visible effect, zero flick, operator sees the
-        // bridge / hook status in Live Log.
-        silent.Release(memory,cursor);
-        if(pick!=null)
-        {
-            var targetWorld=Targeting.Point(pick.Avatar,settings.Text("silent.bone"),frame.ViewProjection,bounds.Right,bounds.Bottom);
-            injection.PushTarget(silentAim:engaged,magicBullet:false,targetWorld,frame.CameraPosition);
-            if(injection.BridgeConnected)
-                silent.Block(engaged?$"Silent aim: DLL hooked → {pick.Avatar.Name} · zero camera flick":$"Silent aim armed · DLL hooked · target: {pick.Avatar.Name}");
-            else
-                silent.Block($"Silent aim armed · DLL not attached (status: {injection.Status}) · inert until injection is live");
-        }
-        else
-        {
-            injection.PushTarget(silentAim:false,magicBullet:false,System.Numerics.Vector3.Zero,frame.CameraPosition);
-        }
-    }
-    // Magic bullet: redirects projectile-weapon shots (RPG, launcher, crossbow) to the best target by
-    // teleporting the projectile BasePart to the target each tick while it exists in Workspace. Hitscan
-    // weapons spawn no projectile so this module no-ops on them; silent aim covers hitscan.
-    void Magic(GameFrame frame,double now)
-    {
-        if(settings==null||memory==null){magic.Reset();magicStatus="Magic bullet idle";return;}
-        if(!settings.Toggle("magic.enabled")){magic.Reset();magicKey.Reset();magicStatus="Magic bullet idle";return;}
-        // No PlaceId gate — magic bullet runs anywhere silent aim does. See note in Silent().
-        int magicCode=KeyCode(settings.Text("magic.key"));
-        bool held=magicKey.Update(settings.Text("magic.key.mode"),magicCode!=0&&Down(magicCode),magicCode!=0&&Pressed(settings.Text("magic.key")));
-        bool want=held;
-        Vector3 targetPoint=Vector3.Zero;bool haveTarget=false;
-        if(want&&GetClientRect(memory.Window,out var bounds)&&bounds.Right>0&&bounds.Bottom>0)
-        {
-            var aim=Targeting.Select(frame,bounds.Right,bounds.Bottom,2000,settings.Toggle("magic.team"),settings.Text("magic.bone"),0,null,0,settings.Number("magic.range"));
-            if(aim!=null)
-            {
-                targetPoint=Targeting.Point(aim,settings.Text("magic.bone"),frame.ViewProjection,bounds.Right,bounds.Bottom);
-                haveTarget=GameState.Finite(targetPoint);
-            }
-        }
-        magic.Tick(memory,frame,targetPoint,want&&haveTarget,now);
-        magicStatus=magic.Status;
-        if(haveTarget)injection.PushTarget(silentAim:false,magicBullet:want,targetPoint,frame.CameraPosition);
+        return GameState.Finite(velocity)&&velocity.Length()<300?velocity*LeadSeconds:Vector3.Zero;
     }
     // Rage mode: while armed, every shot window points the camera at the best target (no FOV, behind the camera included),
     // keeps that pose in memory from a dedicated thread, requests a click one lead interval later and hands the camera back
@@ -1163,7 +1069,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     // Mouse Lock: while a target exists, relative mouse moves turn the game's own camera onto it every game frame (Instant,
     // closed loop, the same controller Aim Assist's Mouse method uses; its pixels-per-count gain is learned and starts at a
     // cautious guess), and a click is sent whenever the crosshair is within the head's projected radius, at the Shots / sec
-    // rate. Returns true while it owns the mouse so Aim Assist and Silent Aim stay out. Not run against Roblox.
+    // rate. Returns true while it owns the mouse so Aim Assist stays out. Not run against Roblox.
     bool RageLock(GameFrame frame,double now,bool physical,RagePick? pick,bool haveBounds,ClientRect bounds,bool armed)
     {
         if(memory==null||reader==null||settings==null)return false;
@@ -1271,7 +1177,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     }
     // Polling fallback: any press this module is holding itself must not read as the user's own button, or the pulse
     // would treat its release as the user's and leave the synthetic button down.
-    bool PhysicalLeftDown()=>input?.Running==true?input.LeftPhysicalDown:Down(1)&&!clickPulse.Held&&!silentPulse.Held&&!ragePulse.Held;
+    bool PhysicalLeftDown()=>input?.Running==true?input.LeftPhysicalDown:Down(1)&&!clickPulse.Held&&!ragePulse.Held;
     bool Down(int key)=>(GetAsyncKeyState(key)&0x8000)!=0;
     void Timing(bool enabled)
     {
@@ -1286,7 +1192,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     void ConfigureInput()
     {
         if(input==null||settings==null)return;
-        var keys=new[]{"aim.key","silent.key","trigger.key","rage.key","rage.ignore","move.fly","move.jump","move.tp","world.free","misc.key"}.Select(k=>KeyCode(settings.Text(k)));
+        var keys=new[]{"aim.key","trigger.key","rage.key","rage.ignore","move.fly","move.jump","move.tp","world.free","misc.key"}.Select(k=>KeyCode(settings.Text(k)));
         if(settings.Toggle("move.enabled")&&settings.Toggle("move.flight"))keys=keys.Concat(new[]{0x57,0x41,0x53,0x44,0x20,0xa2});
         if(settings.Toggle("world.free.enabled"))keys=keys.Concat(new[]{0x49,0x4b,0x4c,0x4a,0x55,0x4f,0x25,0x26,0x27,0x28});
         input.Configure(keys.Where(k=>k!=0).Distinct().ToArray());
@@ -1608,7 +1514,6 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             }
         }
         Attempt(utilities.Reset,"Input");
-        Attempt(()=>ReleaseSilent(PhysicalLeftDown()),"Silent aim");
         rage.Reset();ragePrefer=0;
         Attempt(ReleaseReloadKey,"Reload key");reloading=false;
         Attempt(ReturnFromSafety,"Safety teleport");

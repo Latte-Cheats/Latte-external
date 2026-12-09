@@ -28,7 +28,7 @@ internal sealed class MouseAimController
     internal const double LockRate=66;
     internal (int X,int Y) Step(ulong player,Vector2 error,double now,double smoothing,string mode)
     {
-        if(!MouseCalibration.Finite(error)){Reset();return default;}
+        if(!GameState.Finite(error)){Reset();return default;}
         if(player!=target){Reset();target=player;}
         // One correction per game frame: a faster one would stack on movement the game has not applied yet.
         if(now<nextStep)return default;

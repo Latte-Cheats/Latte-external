@@ -49,9 +49,9 @@ public sealed class BuildMismatchNotice:Window
  }
  void StartInstall(string hash)
  {
-  if(RobloxInstaller.Installed(hash)){try{RobloxInstaller.Launch(hash,Latte.Modules.InjectionController.RivalsPlaceId);Close();}catch(Exception e){ShowError(e.Message);}return;}
+  if(RobloxInstaller.Installed(hash)){try{RobloxInstaller.Launch(hash,RobloxInstaller.RivalsPlaceId);Close();}catch(Exception e){ShowError(e.Message);}return;}
   var progress=new InstallProgressWindow(hash){Owner=this};progress.ShowDialog();
-  if(progress.LaunchAfter){try{RobloxInstaller.Launch(hash,Latte.Modules.InjectionController.RivalsPlaceId);Close();}catch(Exception e){ShowError(e.Message);}}
+  if(progress.LaunchAfter){try{RobloxInstaller.Launch(hash,RobloxInstaller.RivalsPlaceId);Close();}catch(Exception e){ShowError(e.Message);}}
  }
  void ShowError(string message)
  {

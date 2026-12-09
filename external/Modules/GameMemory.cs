@@ -54,10 +54,6 @@ internal static class GameLayout
     internal const ulong HumanoidState=0x8a8,HumanoidStateId=0x20;
     // Integer microseconds since midnight: the live 14 h baseline was 50,400,000,000.
     internal const ulong ClockTime=0xb0;
-    // [offset 188 = 0xBC | build version-a6be0dc9d0dd480e | reference/memory-layout-a6be0dc9d0dd480e.json MouseService.MousePosition | NOT verified live]
-    // Treated as a hypothesis: SilentAim refuses to write until MouseCalibration shows the field tracks the physical cursor.
-    internal const ulong MouseServicePosition=0xbc;
-    internal const string MouseServiceClass="MouseService";
     internal const ulong PromptHold=0x108, PromptKey=0x10c, PromptRange=0x110, PromptEnabled=0x11e, PromptLineOfSight=0x11f;
 }
 
@@ -220,6 +216,7 @@ internal static class GameState
         return float.IsFinite(screen.X)&&float.IsFinite(screen.Y)&&Math.Abs(screen.X)<width*4&&Math.Abs(screen.Y)<height*4;
     }
     internal static bool Finite(Vector3 v)=>float.IsFinite(v.X)&&float.IsFinite(v.Y)&&float.IsFinite(v.Z)&&v.LengthSquared()<1e14f;
+    internal static bool Finite(Vector2 v)=>float.IsFinite(v.X)&&float.IsFinite(v.Y)&&Math.Abs(v.X)<1e6f&&Math.Abs(v.Y)<1e6f;
     internal static bool ValidCamera(Vector3 eye,Matrix4x4 view,Matrix4x4 rotation)
     {
         bool FiniteMatrix(Matrix4x4 m)=>float.IsFinite(m.M11)&&float.IsFinite(m.M12)&&float.IsFinite(m.M13)&&float.IsFinite(m.M14)

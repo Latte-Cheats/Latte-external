@@ -136,8 +136,8 @@ public sealed class LocalHudModule : IExternalModule, IOverlayModule
     internal static async Task SmokeTest()
     {
         var input=new System.Collections.Generic.Dictionary<string,string> { ["misc.fps"]="True", ["misc.keys"]="True", ["misc.cross"]="True", ["misc.watermark"]="True",
-            ["rage.enabled"]="True",["rage.safe"]="True",["aim.enabled"]="True",["silent.enabled"]="True",["trigger.enabled"]="True",["esp.enabled"]="True",["move.enabled"]="True",["move.flight"]="True",["move.noclip"]="True" };
-        GameState.Live=new LiveFeatures(true,true,true,false,true,true,false);
+            ["rage.enabled"]="True",["rage.safe"]="True",["aim.enabled"]="True",["trigger.enabled"]="True",["esp.enabled"]="True",["move.enabled"]="True",["move.flight"]="True",["move.noclip"]="True" };
+        GameState.Live=new LiveFeatures(true,true,true,true,true,false);
         using var hud=new LocalHudModule();
         hud.Initialize(new(new(input),"TestAccount",CancellationToken.None,_=>{}));
         hud.SetViewport(new(20,20,960,540,true));
@@ -158,7 +158,7 @@ public sealed class LocalHudModule : IExternalModule, IOverlayModule
         var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(on));
         using(var file=File.Create(Path.Combine(AppContext.BaseDirectory,"hud-preview.png")))encoder.Save(file);
         GameState.Live=LiveFeatures.None;
-        var cleared=new[]{"misc.cross","misc.watermark","misc.fps","misc.keys","rage.enabled","rage.safe","aim.enabled","silent.enabled","trigger.enabled","esp.enabled","move.enabled","move.flight","move.noclip"};
+        var cleared=new[]{"misc.cross","misc.watermark","misc.fps","misc.keys","rage.enabled","rage.safe","aim.enabled","trigger.enabled","esp.enabled","move.enabled","move.flight","move.noclip"};
         foreach(var key in cleared)input[key]="False";
         hud.ApplySettings(new(new(input),cleared,"control"));
         hud.drawing!.UpdateLayout();hud.drawing.InvalidateVisual();

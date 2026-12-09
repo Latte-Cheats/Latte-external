@@ -9,7 +9,7 @@ namespace Latte.Modules;
 // Pure-external Luau/DataModel probe. Attaches to a running Roblox via the existing ProcessMemory primitives
 // and walks the entire instance tree from the DataModel root, dumping address + class + name + child count
 // for every instance it finds. Also raw-memory-dumps ±128 bytes around each "interesting" node (local player,
-// character primitives, camera, weapons) so we can hand-pick offsets for silent aim / magic bullet.
+// character primitives, camera, weapons) so we can hand-pick offsets for future gameplay features.
 //
 // Trigger: F10 while Latte is running. Output goes to probe.log next to Latte.exe.
 //

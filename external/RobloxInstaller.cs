@@ -24,6 +24,8 @@ namespace Latte;
 // Failures are surfaced; nothing is silent.
 public sealed class RobloxInstaller
 {
+ // Rivals' root/hub place, used to launch the pinned build straight into the hub rather than Roblox's generic landing page.
+ public const ulong RivalsPlaceId = 17625359962UL;
  public static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Latte","RobloxPinned");
  public static string VersionDir(string hash) => Path.Combine(Root,hash);
  public static string PlayerExe(string hash) => Path.Combine(VersionDir(hash),"RobloxPlayerBeta.exe");

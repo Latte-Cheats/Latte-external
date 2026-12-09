@@ -52,12 +52,6 @@ public static class ControlCatalog
         Number("aim.fov", 120, 10, 250); Number("aim.smooth", 35, 0, 100);
         Choice("aim.bone", "Head", "Torso", "Nearest"); Key("aim.key", "Mouse 5"); Mode("aim.key.mode", "Hold");
         Toggle("aim.team"); Toggle("aim.visible"); Toggle("aim.circle"); Toggle("aim.sticky"); Key("aim.toggle", "Q"); Toggle("aim.health"); Number("aim.hp", 10, 1, 100); Number("aim.range", 800, 50, 3000);
-        Toggle("silent.enabled");
-        Number("silent.fov", 180, 10, 2000); Number("silent.chance", 100, 0, 100);
-        Choice("silent.bone", "Head", "Torso", "Random"); Toggle("silent.wall");
-        Toggle("silent.visible"); Toggle("silent.predict"); Toggle("silent.auto"); Key("silent.key", "Mouse 2"); Mode("silent.key.mode", "Hold");
-        Toggle("silent.stealth");
-        Toggle("magic.enabled"); Key("magic.key", "Mouse 2"); Mode("magic.key.mode", "Hold"); Toggle("magic.team"); Choice("magic.bone", "Head", "Torso"); Number("magic.range", 800, 50, 3000);
         Toggle("rage.enabled"); Key("rage.key", "Z"); Mode("rage.key.mode", "Toggle");
         Choice("rage.order", "Closest", "Lowest Health", "Crosshair"); Choice("rage.bone", "Head", "Torso", "Hit Scan");
         Toggle("rage.predict"); Choice("rage.cursor", "Center", "Leave"); Toggle("rage.safe"); Number("rage.safe.height", 5000, 50, 50000); Choice("rage.gate", "Clear Line", "Always"); Choice("rage.method", "Mouse Lock", "Camera Snap", "Teleport Strike");

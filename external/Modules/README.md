@@ -39,15 +39,15 @@ public void ApplySettings(SettingsChange change)
 
 ## Variables, schema version 2
 
-All 69 current controls are defined in `ControlSettings.cs`, including defaults,
-types, choices, and numeric bounds. `Toggle(key)` reads bool values, `Number(key)`
-reads doubles, and `Text(key)` reads choices or keybind names. `Values` exposes
-the complete read-only string map. Old snapshots do not change after later edits.
+All current controls are defined in `ControlSettings.cs` (`ControlCatalog.All.Count`
+gives the live total), including defaults, types, choices, and numeric bounds.
+`Toggle(key)` reads bool values, `Number(key)` reads doubles, and `Text(key)` reads
+choices or keybind names. `Values` exposes the complete read-only string map. Old
+snapshots do not change after later edits.
 
 | Group | Key suffixes (prepend the group and a dot) |
 | --- | --- |
 | `aim` | `enabled`, `type`, `method`, `fov`, `smooth`, `bone`, `key`, `team`, `visible`, `circle`, `sticky`, `toggle` |
-| `silent` | `enabled`, `mode`, `fov`, `chance`, `bone`, `wall`, `visible`, `predict`, `auto`, `key` |
 | `trigger` | `enabled`, `delay`, `burst`, `key`, `visible` |
 | `move` | `enabled`, `fly`, `jump`, `tp`, `speed`, `flight`, `flight.speed`, `noclip`, `teleport`, `infinitejump`, `speed.enabled` |
 | `esp` | `enabled`, `players`, `box`, `names`, `health`, `weapons`, `skeleton`, `distance`, `items`, `style`, `range`, `enemy`, `team` |
@@ -55,7 +55,7 @@ the complete read-only string map. Old snapshots do not change after later edits
 | `misc` | `cross`, `watermark`, `fps`, `keys`, `interact`, `afk`, `size`, `key` |
 | `ui` | `streamproof` |
 
-Numeric units match the GUI: aim/silent FOV in pixels, smoothing/chance in percent,
+Numeric units match the GUI: aim FOV in pixels, smoothing in percent,
 trigger delay in milliseconds, burst in shots, movement speed as a multiplier,
 ESP range in displayed meters, camera FOV in degrees, time in hours, crosshair size
 in pixels. Keybinds are configuration strings interpreted explicitly by GameplayModule.

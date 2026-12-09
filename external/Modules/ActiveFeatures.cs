@@ -4,9 +4,9 @@ namespace Latte.Modules;
 
 // What the gameplay module is doing this instant, published once per tick for the HUD. A feature that is merely switched on
 // in the menu is not "live": aim is live while its key is held (or its mode is Always), rage while armed, flight while flying.
-internal sealed record LiveFeatures(bool Rage,bool RageBusy,bool Aim,bool Silent,bool Trigger,bool Flight,bool FreeCamera)
+internal sealed record LiveFeatures(bool Rage,bool RageBusy,bool Aim,bool Trigger,bool Flight,bool FreeCamera)
 {
-    internal static readonly LiveFeatures None=new(false,false,false,false,false,false,false);
+    internal static readonly LiveFeatures None=new(false,false,false,false,false,false);
 }
 
 internal sealed record ActiveEntry(string Name,string Detail,string Key,bool Busy);
@@ -22,7 +22,6 @@ internal static class ActiveFeatures
         string Key(string key,string mode)=>s.Text(mode)=="Always"?"always":s.Text(key);
         if(live.Rage&&s.Toggle("rage.enabled"))list.Add(new("Rage",s.Text("rage.method")+(s.Toggle("rage.safe")?" · safety":"")+Mode("rage.key.mode"),Key("rage.key","rage.key.mode"),live.RageBusy));
         if(live.Aim&&s.Toggle("aim.enabled"))list.Add(new("Aim Assist",s.Text("aim.method")+Mode("aim.key.mode"),Key("aim.key","aim.key.mode"),true));
-        if(live.Silent&&s.Toggle("silent.enabled"))list.Add(new("Silent Aim",Mode("silent.key.mode").TrimStart(' ','·'),Key("silent.key","silent.key.mode"),true));
         if(live.Trigger&&s.Toggle("trigger.enabled"))list.Add(new("Triggerbot",Mode("trigger.key.mode").TrimStart(' ','·'),Key("trigger.key","trigger.key.mode"),true));
         if(s.Toggle("esp.enabled"))list.Add(new("ESP","",string.Empty,false));
         if(live.Flight&&s.Toggle("move.enabled"))list.Add(new("Flight","",Key("move.fly","move.fly.mode"),true));

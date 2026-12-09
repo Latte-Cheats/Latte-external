@@ -25,7 +25,6 @@
     <Resource Include="assets/preview/model.json" />
     <Resource Include="assets/preview/diffuse.png" />
   <Resource Include="../launcher/Assets/BrandIcon.png" Link="BrandIcon.png" /><Resource Include="../launcher/Assets/Wordmark.png" Link="Wordmark.png" /><Resource Include="../launcher/Assets/ExternalWordmark.png" Link="ExternalWordmark.png" />
-    <EmbeddedResource Include="../core/build/LatteCore.dll" Link="LatteCore.dll" LogicalName="LatteCore.dll" Condition="Exists('../core/build/LatteCore.dll')" />
   </ItemGroup>
   <Target Name="CopyLatteExeToSource" AfterTargets="Build">
     <Copy SourceFiles="$(OutputPath)Latte.exe" DestinationFolder="$(ProjectDir)" SkipUnchangedFiles="false" ContinueOnError="true" />

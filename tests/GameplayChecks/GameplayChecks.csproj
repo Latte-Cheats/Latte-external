@@ -21,7 +21,6 @@
     <Compile Include="../../external/Modules/HighResolutionTicker.cs" Link="HighResolutionTicker.cs"/>
     <Compile Include="../../external/Modules/GameProfiles.cs" Link="GameProfiles.cs"/>
     <Compile Include="../../external/Modules/JumpOverride.cs" Link="JumpOverride.cs"/>
-    <Compile Include="../../external/Modules/SilentAim.cs" Link="SilentAim.cs"/>
     <Compile Include="../../external/Modules/MouseAim.cs" Link="MouseAim.cs"/>
     <Compile Include="../../external/Modules/KeyMode.cs" Link="KeyMode.cs"/>
     <Compile Include="../../external/Modules/RageMode.cs" Link="RageMode.cs"/>
@@ -29,15 +28,7 @@
     <Compile Include="../../external/Modules/AmmoReader.cs" Link="AmmoReader.cs"/>
     <Compile Include="../../external/Modules/ActiveFeatures.cs" Link="ActiveFeatures.cs"/>
     <Compile Include="../../external/Modules/TargetShield.cs" Link="TargetShield.cs"/>
-    <Compile Include="../../external/Modules/MagicBullet.cs" Link="MagicBullet.cs"/>
     <Compile Include="../../external/Modules/LuauProbe.cs" Link="LuauProbe.cs"/>
     <Compile Include="../../external/Modules/FireDiffProbe.cs" Link="FireDiffProbe.cs"/>
-    <Compile Include="../../external/Modules/InjectionController.cs" Link="InjectionController.cs"/>
-    <Compile Include="../../external/Modules/ManualMapper.cs" Link="ManualMapper.cs"/>
-    <Compile Include="../../external/Modules/CoreBridge.cs" Link="CoreBridge.cs"/>
-    <Compile Include="../../external/Modules/PatternBridge.cs" Link="PatternBridge.cs"/>
-    <Compile Include="../../external/Modules/PatternFeed.cs" Link="PatternFeed.cs"/>
-    <Compile Include="../../external/Modules/PatternTuner.cs" Link="PatternTuner.cs"/>
-    <Compile Include="../../external/Modules/DllCipher.cs" Link="DllCipher.cs"/>
   </ItemGroup>
 </Project>
