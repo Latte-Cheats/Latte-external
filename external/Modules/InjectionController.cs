@@ -38,23 +38,25 @@ internal sealed class InjectionController : IDisposable
 
     public void Dispose() => bridge.Dispose();
 
-    // Rivals is the only experience the DLL is sanctioned to run in. Rivals ships as a universe with a hub
-    // place (users land here from the discover page) and per-mode match places (teleport destinations when
-    // you press Play). Every PlaceId that belongs to the Rivals universe is allowed.
-    //
-    // The hub is 17625359962. Match PlaceIds are added as Olivia reports them from live matches via the
-    // "Silent aim disabled" log line, which now includes the actual PlaceId for exactly this reason.
+    // Rivals' root/hub place. Match maps teleport to their own PlaceIds and we have no reliable way to
+    // enumerate every one of them (Roblox's /v1/universes/{id}/places is auth-gated). The check is now
+    // soft: silent aim + magic bullet run anywhere, and `IsKnownRivalsPlace` is used only to tag the
+    // Live Log line so the operator sees whether the current place has been validated.
     internal const ulong RivalsPlaceId = 17625359962UL;
-    internal static readonly ulong[] RivalsPlaceIds =
+    internal const ulong RivalsUniverseId = 6035872082UL;
+    internal static readonly ulong[] KnownRivalsPlaces =
     {
         17625359962UL,  // Hub (discover page landing)
     };
 
-    public bool AllowedForPlace(ulong placeId)
+    public bool IsKnownRivalsPlace(ulong placeId)
     {
-        for (int i = 0; i < RivalsPlaceIds.Length; i++) if (RivalsPlaceIds[i] == placeId) return true;
+        for (int i = 0; i < KnownRivalsPlaces.Length; i++) if (KnownRivalsPlaces[i] == placeId) return true;
         return false;
     }
+
+    // Retained as an alias so older call sites compile; now always returns true (gate removed).
+    public bool AllowedForPlace(ulong placeId) => true;
 
     public void Ensure(int robloxPid, ulong placeId)
     {

