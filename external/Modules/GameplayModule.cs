@@ -615,6 +615,14 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         bool clickedBefore=strike.Clicked;int shotsUsed=strike.Shots;
         // Hard cap on the time at the target: the click has to fit inside Max Stay together with the tail.
         double stay=verify?settings.Number("rage.verify.stay")/1000:settings.Number("rage.strike.stay")/1000;
+        // Weapon-adaptive stay: when the learned cooldown gap is long (shotgun, sniper, bursts) one shot ends the visit;
+        // when the gap is short (AR, SMG, anything sustained) the striker stays and keeps clicking until the target dies
+        // or the stay runs out. 0.25 s is the split point and comes from the gap the RageWeapon model learns.
+        if(verify&&weapon.Known)
+        {
+            bool burst=weapon.Gap>.25;
+            stay=burst?.5:2.5;
+        }
         settle=verify?Math.Min(settle,stay*.4):Math.Min(settle,Math.Max(0,stay-tail-.015));
         // Damage to the local player is logged with where it happened, and the first hit switches the sky return on for the session.
         float lhp=frame.Local.Health;

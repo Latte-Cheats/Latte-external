@@ -324,12 +324,14 @@ public sealed class MenuWindow : Window
             Force("rage.safe","True");
             Force("rage.verify","On");
             Force("rage.strike.auto","Auto");
-            Force("rage.strike.lead","Auto");
+            // No lead, no prediction: TP to the replicated head, not where the module thinks it is going next.
+            Force("rage.strike.lead","Off");
+            Force("rage.predict","False");
             Force("rage.strike.learn","Auto");
             Force("rage.shield","Auto");
             Force("rage.reload","Auto");
             Force("rage.strike.distance","0.5");
-            Force("rage.verify.stay","1500");
+            Force("rage.verify.stay","2500");
             Force("rage.strike.stay","600");
             Force("rage.strike.retries","5");
             Force("rage.strike.confirm","250");
@@ -337,8 +339,27 @@ public sealed class MenuWindow : Window
             Force("rage.order","Crosshair");
             Force("rage.team","True");
             Force("rage.wall","False");
-            Force("rage.predict","True");
             Force("rage.gate","Always");
+            // Hand the shot off to the assist / trigger pair: aim at max FOV with no smoothing, trigger armed.
+            // The previous aim/trigger values are not kept; disabling rage restores the stock defaults.
+            Force("aim.enabled","True");
+            Force("aim.smooth","0");
+            Force("aim.fov","250");
+            Force("aim.bone","Head");
+            Force("aim.visible","False");
+            Force("aim.team","True");
+            Force("trigger.enabled","True");
+            Force("trigger.delay","0");
+            Force("trigger.team","True");
+            Force("trigger.visible","False");
+        }
+        if(k=="rage.enabled"&&v=="False")
+        {
+            Force("aim.enabled","False");
+            Force("aim.smooth","35");
+            Force("aim.fov","120");
+            Force("trigger.enabled","False");
+            Force("trigger.delay","35");
         }
         Save("preferences.json");characterPreview?.Refresh();
         SettingsChanged?.Invoke(new(CurrentSettings,changed.AsReadOnly(),"control",activePlace));
