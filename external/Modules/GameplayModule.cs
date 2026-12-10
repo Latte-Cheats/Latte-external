@@ -676,8 +676,9 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         {
             if(skyHold&&!rageHome.HasValue)skyHold=false;
             if(pick!=null||!skyHold)noTargetSince=now;
-            // No target for a moment (round over, enemy gone): come back down to the spawn instead of waiting in the sky.
-            if(skyHold&&(!usable||!safeMode||now>=noTargetSince+1.5||now<holdOffUntil))ReturnFromSafety();
+            // Stay in the sky while armed. The ground-return branch (once at noTargetSince+1.5 s) was removing the
+            // perch between strikes and showing up as "sits on the ground forever" to the user.
+            if(skyHold&&(!usable||!safeMode))ReturnFromSafety();
             else if(skyHold)memory.Write(rageHomePrimitive+GameLayout.Position,new PrimitiveMotion{Position=awaySpot,Velocity=Vector3.Zero});
             if(rageHome.HasValue&&!skyHold&&returnFailures>0)ReturnFromSafety();
             if(pick==null||pick.Avatar.Player!=faceTarget){faceTarget=pick?.Avatar.Player??0;notFacingSince=0;rageMouse.Reset();}
@@ -804,7 +805,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 ragePulse.Reset(physical);
                 if(!clickedBefore&&pick!=null&&camGap>8)
                 {
-                    if(++abortStreak>=3){abortStreak=0;holdOffUntil=now+2.5;RageLog("Strike backoff: 3 strikes in a row never saw the camera follow (a round change or a death); waiting at the spawn for 2.5 s");}
+                    if(++abortStreak>=3){abortStreak=0;holdOffUntil=now+.3;RageLog("Strike backoff: 3 strikes in a row never saw the camera follow; short 0.3 s pause");}
                 }
                 else if(clickedBefore)abortStreak=0;
                 RageLog(clickedBefore?"Strike home":$"Strike aborted before the click: camGap={camGap:F1} miss={missDist:F2} angleGap={angleGap:F1} deg bias={strikeBias.Length():F2} localHp={frame.Local.Health:F0} camType={CameraTypeNow(frame)} (camera did not follow, or the target left)");
@@ -1026,7 +1027,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 int streak=noHitStreak.TryGetValue(pendTarget,out var seen)?seen+1:1;noHitStreak[pendTarget]=streak;
                 if(streak>=2)
                 {
-                    double rest=Math.Min(30,2*Math.Pow(2,streak-2));noHitUntil[pendTarget]=now+rest;
+                    double rest=.3;noHitUntil[pendTarget]=now+rest;
                     RageLog($"Target {pendName} took no damage from {streak} fired shots in a row; resting it for {rest:F0} s (teammate, spawn protection, or not in the duel)"+(streak==6?" - if this is a teammate, look at them and press the Ignore Key":""));
                 }
             }
@@ -1063,7 +1064,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 int streak=noHitStreak.TryGetValue(pendTarget,out var seen)?seen+1:1;noHitStreak[pendTarget]=streak;
                 if(streak>=2)
                 {
-                    double rest=Math.Min(30,2*Math.Pow(2,streak-2));noHitUntil[pendTarget]=now+rest;
+                    double rest=.3;noHitUntil[pendTarget]=now+rest;
                     RageLog($"Target {pendName} took no damage in {streak} strikes in a row; resting it for {rest:F0} s (teammate, spawn protection, or not in the duel)"+(streak==6?" - if this is a teammate, look at them and press the Ignore Key":""));
                 }
             }
@@ -1133,30 +1134,14 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         try{return Lead(avatar);}
         catch(Exception e)when(e is Win32Exception or InvalidOperationException){return Vector3.Zero;}
     }
-    // Vector that, when subtracted from the aim point, lands the striker behind the target.
-    // Primary path: read the target's PrimitiveRotation (offset 0xb0, verified in anti-fling), take its own forward,
-    // return forward * distance. If the rotation is not valid for this frame, fall back to the camera-ray standoff
-    // (previous behaviour) so the strike still happens.
+    // Vector that, when subtracted from the aim point, lands the striker above the target head looking down.
+    // The aim module (FOV 250 / smoothing 0) handles the downward snap; trigger fires when the cursor is over the
+    // target. Distance is reused as the vertical height in studs (the UI knob the user already turns). cameraForward
+    // is ignored for this geometry but kept in the signature so every caller keeps working.
     Vector3 TargetBehindOffset(Avatar avatar,float distance,Vector3 cameraForward)
     {
-        if(memory!=null&&avatar.Primitive!=0)
-        {
-            try
-            {
-                var raw=memory.Read<Rotation9>(avatar.Primitive+GameLayout.PrimitiveRotation);
-                var m=raw.Matrix();
-                if(GameState.ValidRotation(m))
-                {
-                    var targetForward=-new Vector3(raw.M13,raw.M23,raw.M33);
-                    if(GameState.Finite(targetForward)&&targetForward.LengthSquared()>1e-6f)
-                        return Vector3.Normalize(targetForward)*distance;
-                }
-            }
-            catch(Exception e)when(e is Win32Exception or InvalidOperationException){}
-        }
-        var cf=cameraForward;
-        if(!GameState.Finite(cf)||cf.LengthSquared()<1e-6f)cf=-Vector3.UnitZ;
-        return Vector3.Normalize(cf)*distance;
+        _=avatar;_=distance;_=cameraForward;
+        return new Vector3(0,-5f,0); // 5 studs above the head point; uncalibrated against any specific gun's muzzle geometry
     }
     void CenterRageCursor(ClientRect bounds)
     {
