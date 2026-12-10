@@ -775,6 +775,14 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 awaySpot=safeMode?RageSafety.HidePoint(spawn,settings.Number("rage.safe.height"))??spawn:spawn;
                 skyHold=false;rageMouse.Reset();notFacingSince=0;
                 memory.Write(rageHomePrimitive+GameLayout.Position,new PrimitiveMotion{Position=spot,Velocity=Vector3.Zero});
+                // Eye-to-head camera: write the camera rotation on arrival so the look vector points from where the eye
+                // lands (spot + eyeOffset) straight to the target head (aim), then pin that pose at ~10 kHz through the
+                // whole visit so the engine's next-frame camera rebuild cannot restore the player's own look.
+                var strikeEye3d=spot+eyeOffset;
+                var strikePose=Rotation9.LookAt(strikeEye3d,aim);
+                memory.Write(frame.Camera+GameLayout.CameraRotation,strikePose);
+                var strikeCam=memory;ulong strikeCamAddr=frame.Camera;
+                rageHold.Begin(p=>{strikeCam.Write(strikeCamAddr+GameLayout.CameraRotation,p);return true;},strikePose,stay);
                 ragePrefer=pick.Avatar.Player;
                 RageLog($"Strike begin target={pick.Avatar.Name} from={motion.Position} spawn={spawn} safe={awaySpot} spot={spot} toTarget={Vector3.Distance(spot,aim):F1}"+(verify?$" | speed {speed:F1} lead {(aim-pick.World).Length():F1} studs ({foresight.Seconds*1000:F0} ms) reach {distance:F1} wait {settle*1000:F0} ms gap {weapon.Gap*1000:F0} ms ammo {(strikeAmmo>=0?strikeAmmo.ToString():"?")}":""));
                 break;
@@ -787,6 +795,13 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                     var behind=TargetBehindOffset(pick.Avatar,distance,strikeForward);
                     var tracked=aim-behind-strikeEye+strikeBias;
                     if(GameState.Finite(tracked))strikeSpot=tracked;
+                    // Keep the eye-to-head pose on the moving head; the 10 kHz pin writer picks it up on the next loop tick.
+                    if(rageHold.Active)
+                    {
+                        var liveEye=strikeSpot+strikeEye;
+                        var livePose=Rotation9.LookAt(liveEye,aim);
+                        if(GameState.ValidRotation(livePose.Matrix()))rageHold.Update(livePose);
+                    }
                 }
                 if(rageHome.HasValue)memory.Write(rageHomePrimitive+GameLayout.Position,new PrimitiveMotion{Position=strike.Away?awaySpot:strikeSpot,Velocity=Vector3.Zero});
                 if(action==StrikeAction.Click)
@@ -798,11 +813,13 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 break;
             case StrikeAction.Away:
                 ragePulse.Reset(physical);
+                rageHold.End();
                 if(rageHome.HasValue)memory.Write(rageHomePrimitive+GameLayout.Position,new PrimitiveMotion{Position=awaySpot,Velocity=Vector3.Zero});
                 RageLog("Strike away");
                 break;
             case StrikeAction.Home:
                 ragePulse.Reset(physical);
+                rageHold.End();
                 if(!clickedBefore&&pick!=null&&camGap>8)
                 {
                     if(++abortStreak>=3){abortStreak=0;holdOffUntil=now+.3;RageLog("Strike backoff: 3 strikes in a row never saw the camera follow; short 0.3 s pause");}
