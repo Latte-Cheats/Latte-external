@@ -77,6 +77,10 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     // The shot being watched for damage; it outlives the strike so the player can leave the moment the click is done.
     bool pendOpen,pendHit;string pendName="";ulong pendTarget;double pendClickAt;float pendBase;int pendShots,pendAmmo;
     readonly Dictionary<ulong,(double At,string? Why)> shieldCache=new();readonly Dictionary<ulong,string> shieldSeen=new();readonly Dictionary<ulong,double> noHitUntil=new();readonly Dictionary<ulong,int> noHitStreak=new();ulong strikeTarget;string strikeName="";
+    // Seconds a freshly-seen enemy is treated as spawn-immune. Uncalibrated: an approximation of the server-side
+    // ForceField the real client applies on spawn; we have no verified ForceField offset for this build.
+    const double SpawnImmunity=5;
+    readonly Dictionary<ulong,double> rageFirstSeen=new();
     bool liveRage,liveRageBusy,liveAim,liveTrigger;
     float lastLocalHp=float.NaN;bool autoSafe;
     bool levelPending;double levelUntil,holdOffUntil;int levelSign=-1,abortStreak;float levelPrev=float.NaN;
@@ -458,9 +462,17 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 // Teleport Strike measures the range from the spawn, not from the camera: from the sky every enemy is thousands of
                 // studs from the camera and a camera-based limit dropped them all.
                 double range=settings.Number("aim.range");var origin=safeSpawn??frame.Local.Position;
+                // Spawn-immunity proxy: a player we have not seen for at least SpawnImmunity seconds is treated as freshly
+                // spawned / just joined and skipped. We have no confirmed ForceField offset for this build, so this is a
+                // behavioural heuristic, not a read of the game's own immunity flag.
+                foreach(var av in frame.Others)if(!rageFirstSeen.ContainsKey(av.Player))rageFirstSeen[av.Player]=now;
+                var seen=rageFirstSeen; // capture for the closure
                 var options=new RageOptions(settings.Text("rage.order"),settings.Text("rage.bone"),settings.Toggle("rage.team"),
                     settings.Toggle("rage.health")?settings.Number("rage.hp"):0,strikeMethod?0:range,
-                    a=>strikeMethod&&range>0&&Vector3.Distance(origin,a.Head)>range||noHitUntil.TryGetValue(a.Player,out var rest)&&now<rest||RageShielded(a,now,false)!=null);
+                    a=>strikeMethod&&range>0&&Vector3.Distance(origin,a.Head)>range
+                        ||noHitUntil.TryGetValue(a.Player,out var rest)&&now<rest
+                        ||RageShielded(a,now,false)!=null
+                        ||seen.TryGetValue(a.Player,out var firstAt)&&now-firstAt<SpawnImmunity);
                 pick=RageTargeting.Choose(frame,bounds.Right,bounds.Bottom,options,ragePrefer,
                     wallReady?(avatar,world)=>SceneGeometry.Visible(frame.Scene!,frame.CameraPosition,world):null,
                     settings.Toggle("rage.predict")?RageLead:null);
@@ -738,7 +750,10 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 // Eye offset from the avatar's own head, not the camera: the camera lags a few frames after every teleport.
                 var eyeOffset=frame.Local.Head-motion.Position;
                 if(!GameState.Finite(eyeOffset)||eyeOffset.Length()>6)eyeOffset=new Vector3(0,1.6f,0);
-                var spot=aim-Vector3.Normalize(forward)*distance-eyeOffset;
+                // Behind the target: read the target's own PrimitiveRotation and place the strike 0.5 studs opposite to its
+                // facing. Fallback to the camera-ray standoff if the rotation is invalid for this frame.
+                var behind=TargetBehindOffset(pick!.Avatar,distance,Vector3.Normalize(forward));
+                var spot=aim-behind-eyeOffset;
                 // Home is always the fixed safe spawn; the current position is only a fallback when none was captured.
                 var spawn=safeSpawn??motion.Position;
                 if(!GameState.Finite(motion.Position)||!GameState.Finite(spot)||!GameState.Finite(spawn)||Vector3.Distance(spot,spawn)>3000)
@@ -759,8 +774,9 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             case StrikeAction.Click:
                 if(!strike.Away&&pick!=null)
                 {
-                    // The target keeps moving: re-aim the pinned pose at where it is now, along the live look direction.
-                    var tracked=aim-strikeForward*distance-strikeEye+strikeBias;
+                    // The target keeps moving and turning: re-read its facing every tick so the strike stays behind it.
+                    var behind=TargetBehindOffset(pick.Avatar,distance,strikeForward);
+                    var tracked=aim-behind-strikeEye+strikeBias;
                     if(GameState.Finite(tracked))strikeSpot=tracked;
                 }
                 if(rageHome.HasValue)memory.Write(rageHomePrimitive+GameLayout.Position,new PrimitiveMotion{Position=strike.Away?awaySpot:strikeSpot,Velocity=Vector3.Zero});
@@ -1108,6 +1124,31 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     {
         try{return Lead(avatar);}
         catch(Exception e)when(e is Win32Exception or InvalidOperationException){return Vector3.Zero;}
+    }
+    // Vector that, when subtracted from the aim point, lands the striker behind the target.
+    // Primary path: read the target's PrimitiveRotation (offset 0xb0, verified in anti-fling), take its own forward,
+    // return forward * distance. If the rotation is not valid for this frame, fall back to the camera-ray standoff
+    // (previous behaviour) so the strike still happens.
+    Vector3 TargetBehindOffset(Avatar avatar,float distance,Vector3 cameraForward)
+    {
+        if(memory!=null&&avatar.Primitive!=0)
+        {
+            try
+            {
+                var raw=memory.Read<Rotation9>(avatar.Primitive+GameLayout.PrimitiveRotation);
+                var m=raw.Matrix();
+                if(GameState.ValidRotation(m))
+                {
+                    var targetForward=-new Vector3(raw.M13,raw.M23,raw.M33);
+                    if(GameState.Finite(targetForward)&&targetForward.LengthSquared()>1e-6f)
+                        return Vector3.Normalize(targetForward)*distance;
+                }
+            }
+            catch(Exception e)when(e is Win32Exception or InvalidOperationException){}
+        }
+        var cf=cameraForward;
+        if(!GameState.Finite(cf)||cf.LengthSquared()<1e-6f)cf=-Vector3.UnitZ;
+        return Vector3.Normalize(cf)*distance;
     }
     void CenterRageCursor(ClientRect bounds)
     {
