@@ -35,8 +35,11 @@ internal sealed class JumpOverride
         if(original.HasValue)
         {
             if(humanoid!=frame.Local.Humanoid)throw new InvalidOperationException("Jump Humanoid changed");
-            memory.Write(humanoid+GameLayout.PlatformStand,(byte)1);
-            memory.Write(humanoid+GameLayout.EvaluateStateMachine,(byte)0);
+            // PlatformStand + EvaluateStateMachine were pinned here every tick to keep the Humanoid quiet across the
+            // jump, but that freezes the Humanoid's horizontal driver too, so WASD can't steer mid-air. Drop them:
+            // the single write in the arm branch above still captures originals for restore, and the Jump flag is all
+            // we actually need to re-fire a jump each frame while held. Letting the state machine run gives the user
+            // Humanoid-driven lateral control between jumps.
             var current=memory.Read<Vector3>(frame.Local.Primitive+GameLayout.Velocity);
             if(!GameState.Finite(current))throw new InvalidOperationException("Jump velocity failed validation");
             if(now<until){memory.Write(humanoid+GameLayout.Jump,(byte)1);current.Y=requestedPower;memory.Write(frame.Local.Primitive+GameLayout.Velocity,current);}

@@ -49,7 +49,11 @@ public static class ControlCatalog
         void Key(string key, string value) => d.Add(key, new(key, ControlKind.Keybind, value));
         void Mode(string key, string value) => d.Add(key, new(key, ControlKind.Choice, value, Choices: new[] { "Always", "Toggle", "Hold" }));
         Toggle("aim.enabled"); Choice("aim.type", "Smooth", "Linear", "Instant"); Choice("aim.method", "Mouse", "Camera");
-        Number("aim.fov", 120, 10, 250); Number("aim.smooth", 35, 0, 100);
+        Number("aim.fov", 120, 10, 250);
+        // Smoothing slider: 0 = full lock (camera cannot be dragged off target while aim is engaged), 45 = maximum
+        // observable damping. The internal rate law flattens above 45, so capping the slider there preserves
+        // perceptible per-tick change across the whole range the user can set.
+        Number("aim.smooth", 20, 0, 45);
         Choice("aim.bone", "Head", "Torso", "Nearest"); Key("aim.key", "Mouse 5"); Mode("aim.key.mode", "Hold");
         Toggle("aim.team"); Toggle("aim.visible"); Toggle("aim.circle"); Toggle("aim.sticky"); Key("aim.toggle", "Q"); Toggle("aim.health"); Number("aim.hp", 10, 1, 100); Number("aim.range", 800, 50, 3000);
         Toggle("rage.enabled"); Key("rage.key", "Z"); Mode("rage.key.mode", "Toggle");
@@ -68,6 +72,10 @@ public static class ControlCatalog
         Key("move.tp", "Mouse 3"); Number("move.speed", 1.25, 1, 3);
         Toggle("move.flight"); Number("move.flight.speed",32,1,150);
         Toggle("move.noclip"); Toggle("move.teleport"); Toggle("move.infinitejump"); Toggle("move.speed.enabled");
+        // Noclip and walk-speed each get their own keybind + mode (Always / Toggle / Hold), matching Aim and Rage.
+        // Enabled in the card = armed. The key gates whether the write actually happens.
+        Key("move.noclip.key", "N"); Mode("move.noclip.key.mode", "Always");
+        Key("move.speed.key", "B"); Mode("move.speed.key.mode", "Always");
         Toggle("esp.enabled");
         foreach (var key in new[] { "players", "box", "names", "health", "weapons" }) Toggle("esp." + key);
         foreach (var key in new[] { "skeleton", "distance", "items" }) Toggle("esp." + key);

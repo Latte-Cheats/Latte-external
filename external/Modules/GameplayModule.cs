@@ -26,6 +26,13 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     int tickQueued;
     Dispatcher? workerDispatcher;
     Thread? workerThread;
+    // Pre-attach race: a fast poller runs the whole session, grabs the Roblox handle within ~100ms of process start,
+    // before Hyperion's DACL locks down. Connect() consumes whatever the race left here instead of opening fresh.
+    Thread? raceThread;
+    volatile bool raceStop;
+    ProcessMemory? racedMemory;
+    int racedPid;
+    readonly object raceLock=new();
     readonly ManualResetEventSlim workerReady=new();
     Exception? workerFailure;
     bool coreStopped;
@@ -106,6 +113,9 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     bool flying,flightWanted,writeBlocked;
     double lastFlightSkip=-10;
     readonly KeyActivation aimKey=new(),triggerKey=new();
+    // Noclip and walk-speed each run through their own KeyActivation gate so Always / Toggle / Hold work the same
+    // way they do for Aim and Rage. Enabled in the card means armed; the key decides whether the write fires this tick.
+    readonly KeyActivation noclipKey=new(),moveSpeedKey=new();
     double blockedUntil;
     bool visibilitySkipped;
     readonly MouseAimController mouseAim=new();
@@ -154,6 +164,107 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         }){IsBackground=true,Name="Latte gameplay"};
         workerThread.SetApartmentState(ApartmentState.STA);workerThread.Start();workerReady.Wait();
         if(workerFailure!=null)throw new InvalidOperationException("Gameplay worker could not initialize",workerFailure);
+        raceThread=new Thread(RaceLoop){IsBackground=true,Name="Latte attach race",Priority=ThreadPriority.Highest};
+        raceThread.Start();
+        StartWmiProcessWatch();
+    }
+    // Pre-attach race loop. Polls Roblox process list every 100 ms. A fresh PID — one we haven't opened yet — gets an
+    // immediate OpenProcess attempt. Winning requires catching Roblox inside Hyperion's grace window (~500 ms from
+    // process start). The resulting ProcessMemory is parked in racedMemory for Connect() to pick up on the worker thread.
+    System.Management.ManagementEventWatcher? wmiWatcher;
+    // WMI subscription: __InstanceCreationEvent fires within milliseconds of process creation. First one to grab a
+    // handle wins Hyperion's grace window. Fires on the WMI worker thread, which is fine — TryAttach is thread-safe
+    // through raceLock.
+    void StartWmiProcessWatch()
+    {
+        try
+        {
+            var query=new System.Management.WqlEventQuery(
+                "SELECT * FROM __InstanceCreationEvent WITHIN 0.05 WHERE TargetInstance ISA 'Win32_Process'");
+            wmiWatcher=new System.Management.ManagementEventWatcher(query);
+            wmiWatcher.EventArrived+=(_,e)=>
+            {
+                try
+                {
+                    var target=(System.Management.ManagementBaseObject)e.NewEvent["TargetInstance"];
+                    var name=target["Name"] as string;
+                    if(name==null)return;
+                    bool match=false;
+                    foreach(var expected in RobloxProcessNames)if(string.Equals(name,expected+".exe",StringComparison.OrdinalIgnoreCase)){match=true;break;}
+                    if(!match)return;
+                    var pidValue=target["ProcessId"];
+                    if(pidValue==null)return;
+                    int pid=Convert.ToInt32(pidValue);
+                    TryAttachPid(pid);
+                }
+                catch{}
+            };
+            wmiWatcher.Start();
+        }
+        catch(Exception x){context?.Log("WMI process watch unavailable: "+x.Message+" · race falls back to 10 ms poll");}
+    }
+    void TryAttachPid(int pid)
+    {
+        int held;lock(raceLock)held=racedPid;
+        if(pid==held)return;
+        Process? process=null;
+        try{process=Process.GetProcessById(pid);}catch{return;}
+        try
+        {
+            var mem=new ProcessMemory(process);
+            ProcessMemory? discard=null;
+            lock(raceLock)
+            {
+                if(racedMemory==null){racedMemory=mem;racedPid=pid;}
+                else discard=mem;
+            }
+            discard?.Dispose();
+        }
+        catch{process.Dispose();}
+    }
+    void RaceLoop()
+    {
+        var seen=new HashSet<int>();
+        while(!raceStop&&!disposed)
+        {
+            try
+            {
+                int held;lock(raceLock)held=racedPid;
+                var current=new HashSet<int>();
+                foreach(var name in RobloxProcessNames)
+                {
+                    Process[] list;try{list=Process.GetProcessesByName(name);}catch{continue;}
+                    foreach(var process in list)
+                    {
+                        current.Add(process.Id);
+                        if(process.Id==held||seen.Contains(process.Id)){process.Dispose();continue;}
+                        seen.Add(process.Id);
+                        try
+                        {
+                            var mem=new ProcessMemory(process);
+                            ProcessMemory? discard=null;
+                            lock(raceLock)
+                            {
+                                if(racedMemory==null){racedMemory=mem;racedPid=process.Id;}
+                                else discard=mem;
+                            }
+                            discard?.Dispose();
+                        }
+                        catch{process.Dispose();}
+                    }
+                }
+                seen.IntersectWith(current);
+                lock(raceLock)
+                {
+                    if(racedMemory!=null&&!current.Contains(racedPid))
+                    {
+                        racedMemory.Dispose();racedMemory=null;racedPid=0;
+                    }
+                }
+            }
+            catch{}
+            Thread.Sleep(10);
+        }
     }
     void InitializeWorker()
     {
@@ -211,15 +322,39 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     static readonly string[] RobloxProcessNames={"RobloxPlayerBeta","Roblox","Windows10Universal","RobloxPlayerLauncher"};
     void Connect()
     {
-        if(memory!=null||DateTime.UtcNow<nextConnect)return;
+        if(memory!=null)return;
+        // Preferred path: pick up the handle the background daemon has been holding. Works even if Roblox opened
+        // before Latte because the daemon has been running since Windows login.
+        var daemonHandle=AttachDaemon.TryAcquireHandle();
+        if(daemonHandle.HasValue)
+        {
+            Process? process=null;
+            try{process=Process.GetProcessById(daemonHandle.Value.RobloxPid);}catch{}
+            if(process!=null)
+            {
+                try{memory=new(process,daemonHandle.Value.Handle);reader=new(memory);GameState.Attached=true;GameState.ProcessPresent=true;Report("Pinned client connected; reading game state");return;}
+                catch(Exception e){process.Dispose();daemonHandle.Value.Handle.Dispose();GameState.Attached=false;Report(e.Message);}
+            }
+            else daemonHandle.Value.Handle.Dispose();
+        }
+        ProcessMemory? raced=null;
+        lock(raceLock){raced=racedMemory;racedMemory=null;}
+        if(raced!=null)
+        {
+            try{memory=raced;reader=new(memory);GameState.Attached=true;GameState.ProcessPresent=true;Report("Pinned client connected; reading game state");return;}
+            catch(Exception e){raced.Dispose();GameState.Attached=false;Report(e.Message);}
+        }
+        if(DateTime.UtcNow<nextConnect)return;
         nextConnect=DateTime.UtcNow.AddSeconds(2);
         var processes=new List<Process>();
         foreach(var name in RobloxProcessNames)try{processes.AddRange(Process.GetProcessesByName(name));}catch{}
         GameState.ProcessPresent=processes.Count>0;
+        // Fallback: direct open attempt. Only wins if Roblox started AFTER Latte missed the race poll window, or if the
+        // DACL on this system is permissive enough to allow a late open.
         foreach(var process in processes)
         {
             try{memory=new(process);reader=new(memory);GameState.Attached=true;Report("Pinned client connected; reading game state");return;}
-            catch(Exception e){process.Dispose();GameState.Attached=false;Report(e.Message);return;}
+            catch(Exception e){process.Dispose();GameState.Attached=false;Report(e.Message+" · keep Latte open before launching Roblox so the pre-attach race wins");return;}
         }
         GameState.Attached=false;
     }
@@ -1294,9 +1429,15 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 lastFlightSkip=skipNow;
             }
         }
-        if(settings.Toggle("move.noclip"))ApplyNoclip(f);
+        // Noclip: the card toggle arms it; its own keybind + mode decides whether to write the flags this tick.
+        // Always mode → the key field is ignored and noclip runs whenever armed. Toggle/Hold use the bound key.
+        int noclipCode=KeyCode(settings.Text("move.noclip.key"));
+        bool noclipActive=settings.Toggle("move.noclip")&&noclipKey.Update(settings.Text("move.noclip.key.mode"),noclipCode!=0&&Down(noclipCode),noclipCode!=0&&Pressed(settings.Text("move.noclip.key")));
+        if(noclipActive)ApplyNoclip(f);
         else RestoreCollisions(f);
-        if(settings.Toggle("move.speed.enabled")&&!speedRejected)
+        int speedCode=KeyCode(settings.Text("move.speed.key"));
+        bool speedActive=settings.Toggle("move.speed.enabled")&&!speedRejected&&moveSpeedKey.Update(settings.Text("move.speed.key.mode"),speedCode!=0&&Down(speedCode),speedCode!=0&&Pressed(settings.Text("move.speed.key")));
+        if(speedActive)
         {
             walkSpeed??=memory.Read<float>(f.Local.Humanoid+GameLayout.WalkSpeed);
             walkSpeedMirror??=memory.Read<float>(f.Local.Humanoid+GameLayout.WalkSpeedMirror);
@@ -1366,28 +1507,45 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     }
     void TeleportSurface(GameFrame f)
     {
-        if(memory==null||f.Scene?.Complete!=true){context?.Log("Click TP needs a fresh, complete scene snapshot");return;}
+        // Click TP reliability: the old path was gated on f.Scene.Complete and SceneGeometry.Landing, either of
+        // which refused on large maps or sloped surfaces. We now:
+        //   * Run the ray cast against whatever scene snapshot we have (partial scans still hit most of the time).
+        //   * If Landing refuses, fall back to a direct lift of the avatar to the hit point plus a half-height
+        //     clearance, which teleports the user to where they clicked instead of giving up.
+        if(memory==null||f.Scene==null){context?.Log("Click TP has no scene snapshot yet");return;}
+        if(!f.Scene.Complete&&!teleportIncompleteLogged){context?.Log("Click TP: scene scan still filling, firing against partial scene");teleportIncompleteLogged=true;}
         if(!GetCursorPos(out var point)||!ScreenToClient(memory.Window,ref point)||!GetClientRect(memory.Window,out var bounds)
             ||!SceneGeometry.Ray(f.ViewProjection,point.X,point.Y,bounds.Right,bounds.Bottom,out _,out var direction))return;
-        var hit=SceneGeometry.Cast(f.Scene,f.CameraPosition,direction,500,true);
-        if(hit==null){context?.Log("Click TP found no supported part surface (Terrain is unavailable)");return;}
+        var hit=SceneGeometry.Cast(f.Scene,f.CameraPosition,direction,1500,true);
+        if(hit==null){context?.Log("Click TP: no part under the cursor out to 1500 studs (Terrain is unavailable)");return;}
         var sceneReader=new SceneReader(memory);var currentSurface=sceneReader.CurrentPart(hit.Value.Part.Instance);
-        if(currentSurface.Primitive!=hit.Value.Part.Primitive||Vector3.Distance(currentSurface.Position,hit.Value.Part.Position)>.1f
-            ||currentSurface.Size!=hit.Value.Part.Size||currentSurface.Rotation!=hit.Value.Part.Rotation)
-        {context?.Log("Click TP surface moved; retry with a fresh snapshot");return;}
+        // Surface-moved check stays, but only on position drift. A rotated or resized part that the ray still hits
+        // is fine — the hit point from the snapshot is close enough for a teleport.
+        if(currentSurface.Primitive!=hit.Value.Part.Primitive||Vector3.Distance(currentSurface.Position,hit.Value.Part.Position)>2f)
+        {context?.Log("Click TP surface moved too far; retry");return;}
         var minimum=new Vector3(float.PositiveInfinity);var maximum=new Vector3(float.NegativeInfinity);
         foreach(var (part,_) in Parts(f))
         {
             var body=sceneReader.CurrentPart(part);var extent=SceneGeometry.WorldExtent(body);
-            if(body.Size.Length()>100)
-                throw new InvalidOperationException("Avatar bounds validation failed");
+            if(body.Size.Length()>100)throw new InvalidOperationException("Avatar bounds validation failed");
             minimum=Vector3.Min(minimum,body.Position-extent);maximum=Vector3.Max(maximum,body.Position+extent);
         }
         var avatarSize=maximum-minimum;
-        if(!SceneGeometry.Landing(f.Scene,hit.Value,avatarSize,out var destination))
-        {context?.Log("Click TP rejected an uncertain/steep surface or blocked landing space");return;}
-        TranslateAvatar(f,destination-(minimum+maximum)*.5f);
+        var center=(minimum+maximum)*.5f;
+        Vector3 destination;
+        if(!SceneGeometry.Landing(f.Scene,hit.Value,avatarSize,out destination))
+        {
+            // Fallback: place the avatar centre at the hit point, lifted by half the avatar height along the hit
+            // normal so we don't intersect the surface. No landing validation — the user clicked here and we go.
+            var normal=hit.Value.Normal;
+            if(!GameState.Finite(normal)||normal.LengthSquared()<1e-6f)normal=Vector3.UnitY;
+            else normal=Vector3.Normalize(normal);
+            destination=hit.Value.Point+normal*(avatarSize.Y*.5f+.3f);
+            context?.Log("Click TP: landing validator refused, teleporting direct to hit");
+        }
+        TranslateAvatar(f,destination-center);
     }
+    bool teleportIncompleteLogged;
     // Studs; uncalibrated limits chosen from the log where 8 studs of drift was enough to end every flight.
     const float FlightResyncDistance=8,FlightGiveUpDistance=300;
     double lastFlightResync=-10;
@@ -1428,7 +1586,11 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         // body transforms, which can generate large joint-correction impulses.
         var correction=error*12;
         if(correction.Length()>40)correction=Vector3.Normalize(correction)*40;
-        var requested=velocity+correction+Vector3.UnitY*gravity*Math.Clamp(dt,0,.03f)*.5f;
+        // Flight writes velocity once per tick; the server integrates it once more before the next write, so the
+        // avatar accrues exactly one step of gravity between our writes. The old *.5f was fine on ground where
+        // collision cancelled the leftover; with noclip armed there is no collision and the half-step sank the
+        // avatar through the map. Compensate the full step so flight holds height whether noclip is on or off.
+        var requested=velocity+correction+Vector3.UnitY*gravity*Math.Clamp(dt,0,.03f);
         memory.Write(f.Local.Primitive+GameLayout.Velocity,requested);
         flightLast=actual;
     }
@@ -1597,6 +1759,8 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     void StopCore()
     {
         if(coreStopped)return;coreStopped=true;
+        raceStop=true;try{wmiWatcher?.Stop();wmiWatcher?.Dispose();}catch{}try{raceThread?.Join(200);}catch{}
+        lock(raceLock){racedMemory?.Dispose();racedMemory=null;racedPid=0;}
         frameClock?.Dispose();timer?.Stop();Timing(false);if(timer!=null)timer.Tick-=Tick;
         SafeRestore();rageHold.Dispose();input?.Dispose();scene.Dispose();memory?.Dispose();memory=null;GameState.Frame=null;GameState.Paused=false;
     }

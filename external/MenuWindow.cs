@@ -209,9 +209,9 @@ public sealed class MenuWindow : Window
 
         Icon=BitmapFrame.Create(new Uri("pack://application:,,,/Latte;component/BrandIcon.png"));var brand=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(16,5,0,5)};brand.Children.Add(new Image{Source=new BitmapImage(new Uri("pack://application:,,,/Latte;component/BrandIcon.png")),Width=38,Height=38});brand.Children.Add(new Image{Source=new CroppedBitmap(new BitmapImage(new Uri("pack://application:,,,/Latte;component/ExternalWordmark.png")),new Int32Rect(43,99,2084,511)),Width=205,Height=40,Margin=new Thickness(10,0,0,0)});header.Children.Add(brand);
 
-        var pill=new Border{Background=Color("#1A1310"),BorderBrush=Color("#4A3220"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(16),Padding=new Thickness(14,0,16,0),Height=30,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,14,0),Effect=new DropShadowEffect{Color=(System.Windows.Media.Color)ColorConverter.ConvertFromString("#FF8C42"),BlurRadius=14,ShadowDepth=0,Opacity=.35}};
+        var pill=new Border{Background=Color("#1A1310"),BorderBrush=Color("#4A3220"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(16),Padding=new Thickness(14,0,16,0),Height=30,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,14,0)};
         var pillStack=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-        statusDot=new Ellipse{Width=9,Height=9,Fill=Color("#E24A3A"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0),Effect=new DropShadowEffect{Color=(System.Windows.Media.Color)ColorConverter.ConvertFromString("#E24A3A"),BlurRadius=8,ShadowDepth=0,Opacity=.7}};pillStack.Children.Add(statusDot);
+        statusDot=new Ellipse{Width=9,Height=9,Fill=Color("#E24A3A"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0)};pillStack.Children.Add(statusDot);
         var pillHeading=Label("Status:",12);pillHeading.Foreground=(Brush)FindResource("Dim");pillHeading.VerticalAlignment=VerticalAlignment.Center;pillHeading.Margin=new Thickness(0,0,6,0);pillStack.Children.Add(pillHeading);
         statusLabel=Label("Idle",12,true);statusLabel.Foreground=Color("#E24A3A");statusLabel.VerticalAlignment=VerticalAlignment.Center;pillStack.Children.Add(statusLabel);
         var pillSep=Label(" | ",12);pillSep.Foreground=(Brush)FindResource("Dim");pillSep.VerticalAlignment=VerticalAlignment.Center;pillSep.Margin=new Thickness(10,0,10,0);pillStack.Children.Add(pillSep);
@@ -282,14 +282,18 @@ public sealed class MenuWindow : Window
         bool mismatch=Latte.Modules.GameState.MismatchDetected;
         if(mismatch)BuildMismatchNotice.ShowOnce(Latte.Modules.GameLayout.Build,Latte.Modules.GameLayout.ClientVersion,Latte.Modules.GameLayout.ImageSize,Latte.Modules.GameState.MismatchActualVersion,Latte.Modules.GameState.MismatchActualSize);
         string hex; string label;
-        if(liveFrame){hex="#4BD16A";label="Injected";}
-        else if(attached){hex="#FFA868";label="Attached";}
+        // State ladder: Roblox not running → Connecting → Attached (green) → Injected (green, feature firing).
+        // Attached means the handle is held and a live GameFrame is being read every tick. Injected lights up
+        // whenever any of the firing features in LiveFeatures is active, i.e. aim engaged, trigger pulling,
+        // rage striking, or flight carrying. Build mismatch sits across from Attached as its own red state.
+        bool injected=liveFrame&&(Latte.Modules.GameState.Live.Rage||Latte.Modules.GameState.Live.Aim||Latte.Modules.GameState.Live.Trigger||Latte.Modules.GameState.Live.Flight||Latte.Modules.GameState.Live.FreeCamera);
+        if(injected){hex="#4BD16A";label="Injected";}
+        else if(liveFrame||attached){hex="#4BD16A";label="Attached";}
         else if(mismatch){hex="#E24A3A";label="Build mismatch";}
         else if(processUp){hex="#FFA868";label="Connecting...";}
         else{hex="#E24A3A";label="Roblox not running";}
         var color=(System.Windows.Media.Color)ColorConverter.ConvertFromString(hex);
         statusDot.Fill=new SolidColorBrush(color);
-        statusDot.Effect=new DropShadowEffect{Color=color,BlurRadius=8,ShadowDepth=0,Opacity=.7};
         statusLabel.Text=label;
         statusLabel.Foreground=new SolidColorBrush(color);
     }
@@ -532,7 +536,7 @@ public sealed class MenuWindow : Window
 
     }
 
-    void Aim(double x=0,double y=0,double h=268){var c=Card("⌖   Aim Assist","",x,y,508,h,"aim.enabled");Select(c,"Method","aim.method","Mouse","Camera");Select(c,"Aim Type","aim.type","Smooth","Linear","Instant");Range(c,"FOV","aim.fov",10,250,120," px");Range(c,"Smoothing","aim.smooth",0,100,35," %");Select(c,"Target Bone","aim.bone","Head","Torso","Nearest");Bind(c,"Keybind","aim.key","Mouse 5","aim.key.mode","Hold");var g=new Grid();g.ColumnDefinitions.Add(new ColumnDefinition());g.ColumnDefinitions.Add(new ColumnDefinition());var left=new StackPanel();var right=new StackPanel();Grid.SetColumn(right,1);Check(left,"Team Check","aim.team",true);Check(left,"Visible Check (parts)","aim.visible",true);Check(left,"Draw FOV","aim.circle",true);Check(right,"Health Check","aim.health",true);Check(right,"Sticky Target","aim.sticky");g.Children.Add(left);g.Children.Add(right);c.Children.Add(g);Range(c,"Min Health","aim.hp",1,100,10," %");Range(c,"Max Distance","aim.range",50,3000,800," studs");}
+    void Aim(double x=0,double y=0,double h=268){var c=Card("⌖   Aim Assist","",x,y,508,h,"aim.enabled");Select(c,"Method","aim.method","Mouse","Camera");Select(c,"Aim Type","aim.type","Smooth","Linear","Instant");Range(c,"FOV","aim.fov",10,250,120," px");Range(c,"Smoothing","aim.smooth",0,45,20," ");Select(c,"Target Bone","aim.bone","Head","Torso","Nearest");Bind(c,"Keybind","aim.key","Mouse 5","aim.key.mode","Hold");var g=new Grid();g.ColumnDefinitions.Add(new ColumnDefinition());g.ColumnDefinitions.Add(new ColumnDefinition());var left=new StackPanel();var right=new StackPanel();Grid.SetColumn(right,1);Check(left,"Team Check","aim.team",true);Check(left,"Visible Check (parts)","aim.visible",true);Check(left,"Draw FOV","aim.circle",true);Check(right,"Health Check","aim.health",true);Check(right,"Sticky Target","aim.sticky");g.Children.Add(left);g.Children.Add(right);c.Children.Add(g);Range(c,"Min Health","aim.hp",1,100,10," %");Range(c,"Max Distance","aim.range",50,3000,800," studs");}
 
 
     // Rage Mode is intentionally minimal: three controls. Every other rage.* value is set to a sane preset
@@ -540,7 +544,7 @@ public sealed class MenuWindow : Window
     void Rage(double x=524,double y=280){var c=Card("☠   Rage Mode","Perches in the sky, strikes targets from behind, returns.",x,y,508,500,"rage.enabled");Bind(c,"Rage key","rage.key","Z","rage.key.mode","Toggle");Range(c,"Sky Height","rage.safe.height",50,50000,5000," studs");Range(c,"Max Distance","aim.range",50,3000,2000," studs");}
     void Trigger(){var c=Card("ϟ   Trigger","",0,280,508,330,"trigger.enabled");Range(c,"Delay","trigger.delay",0,100,35," ms");Range(c,"Burst","trigger.burst",1,10,3," shots");Bind(c,"Keybind","trigger.key","Mouse 4","trigger.key.mode","Hold");var tg=new Grid();tg.ColumnDefinitions.Add(new ColumnDefinition());tg.ColumnDefinitions.Add(new ColumnDefinition());var tl=new StackPanel();var tr=new StackPanel();Grid.SetColumn(tr,1);Check(tl,"Team Check","trigger.team",true);Check(tl,"Wall Check","trigger.visible",true);Check(tr,"Health Check","trigger.health",true);tg.Children.Add(tl);tg.Children.Add(tr);c.Children.Add(tg);Range(c,"Min Health","trigger.hp",1,100,10," %");}
 
-    void Movement(double y=498){var c=Card("↗   Movement","",0,y,508,420,"move.enabled");Check(c,"Arm Flight · press bound key to toggle","move.flight");Bind(c,"Flight key","move.fly","F","move.fly.mode","Toggle");Range(c,"Flight speed","move.flight.speed",1,150,32," studs/s");Check(c,"Noclip","move.noclip");Check(c,"Infinite Jump","move.infinitejump");Bind(c,"Jump key","move.jump","Space");Check(c,"Surface Click TP","move.teleport");Bind(c,"Teleport key","move.tp","Mouse 3");Check(c,"Modify walk speed","move.speed.enabled");Range(c,"Speed","move.speed",1,3,1.25," ×");}
+    void Movement(double y=498){var c=Card("↗   Movement","",0,y,508,500,"move.enabled");Check(c,"Arm Flight · press bound key to toggle","move.flight");Bind(c,"Flight key","move.fly","F","move.fly.mode","Toggle");Range(c,"Flight speed","move.flight.speed",1,150,32," studs/s");Check(c,"Noclip","move.noclip");Bind(c,"Noclip key","move.noclip.key","N","move.noclip.key.mode","Always");Check(c,"Infinite Jump","move.infinitejump");Bind(c,"Jump key","move.jump","Space");Check(c,"Surface Click TP","move.teleport");Bind(c,"Teleport key","move.tp","Mouse 3");Check(c,"Modify walk speed","move.speed.enabled");Bind(c,"Speed key","move.speed.key","B","move.speed.key.mode","Always");Range(c,"Speed","move.speed",1,3,1.25," ×");}
 
     bool ApplyCaptureAffinity(bool enabled)
 

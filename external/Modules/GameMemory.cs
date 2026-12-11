@@ -68,64 +68,66 @@ internal sealed class ProcessMemory : IDisposable
     [DllImport("kernel32.dll",SetLastError=true)]static extern SafeProcessHandle OpenProcess(uint rights,bool inherit,int id);
     [DllImport("kernel32.dll",SetLastError=true)]static extern bool ReadProcessMemory(SafeProcessHandle h,IntPtr p,[Out]byte[] b,nuint size,out nuint read);
     [DllImport("kernel32.dll",SetLastError=true)]static extern bool WriteProcessMemory(SafeProcessHandle h,IntPtr p,byte[] b,nuint size,out nuint written);
-    [DllImport("advapi32.dll",SetLastError=true)]static extern bool OpenProcessToken(IntPtr h,uint access,out IntPtr token);
-    [DllImport("advapi32.dll",SetLastError=true,CharSet=CharSet.Unicode)]static extern bool LookupPrivilegeValue(string? host,string name,out long luid);
-    [DllImport("advapi32.dll",SetLastError=true)]static extern bool AdjustTokenPrivileges(IntPtr token,bool disable,ref TokenPrivileges newState,uint len,IntPtr prev,IntPtr prevLen);
-    [DllImport("kernel32.dll")]static extern IntPtr GetCurrentProcess();
-    [DllImport("kernel32.dll")]static extern bool CloseHandle(IntPtr h);
-    [StructLayout(LayoutKind.Sequential)]struct TokenPrivileges{public uint Count;public long Luid;public uint Attributes;}
-    static int debugTried;
-    static void EnableDebugPrivilege()
-    {
-        if(Interlocked.Exchange(ref debugTried,1)!=0)return;
-        try
-        {
-            if(!OpenProcessToken(GetCurrentProcess(),0x20|0x8,out var token))return;
-            try
-            {
-                if(!LookupPrivilegeValue(null,"SeDebugPrivilege",out var luid))return;
-                var tp=new TokenPrivileges{Count=1,Luid=luid,Attributes=2};
-                AdjustTokenPrivileges(token,false,ref tp,0,IntPtr.Zero,IntPtr.Zero);
-            }
-            finally{CloseHandle(token);}
-        }
-        catch{}
-    }
     internal ProcessMemory(Process process,bool selfControl=false)
     {
         this.process=process;
-        EnableDebugPrivilege();
-        ProcessModule? module;
-        try{module=process.MainModule;}
-        catch(Win32Exception w){throw new InvalidOperationException($"Cannot read Roblox image (Win32 {w.NativeErrorCode}: {w.Message}). Run Latte as Administrator.");}
-        if(module==null)throw new InvalidOperationException("Player image unavailable");
+        var module=process.MainModule??throw new InvalidOperationException("Player image unavailable");
         if(selfControl&&process.Id!=Environment.ProcessId)throw new InvalidOperationException("Control reads are restricted to this process");
+        ulong imageBase=(ulong)module.BaseAddress.ToInt64();
+        int moduleSize=module.ModuleMemorySize;
+        string fileName=module.FileName;
+        string fileVersion=module.FileVersionInfo.FileVersion?.Replace(",",".").Replace(" ","")??"unknown";
         if(!selfControl)
         {
-            var actualVersion=module.FileVersionInfo.FileVersion?.Replace(",",".").Replace(" ","")??"unknown";
-            var buildOk=module.FileName.Contains(GameLayout.Build,StringComparison.OrdinalIgnoreCase);
-            var versionOk=actualVersion==GameLayout.ClientVersion;
-            var sizeOk=module.ModuleMemorySize==GameLayout.ImageSize;
+            var buildOk=fileName.Contains(GameLayout.Build,StringComparison.OrdinalIgnoreCase);
+            var versionOk=fileVersion==GameLayout.ClientVersion;
+            var sizeOk=moduleSize==GameLayout.ImageSize;
             if(!buildOk||!versionOk||!sizeOk)
             {
-                GameState.MismatchActualVersion=actualVersion;
-                GameState.MismatchActualSize=module.ModuleMemorySize;
+                GameState.MismatchActualVersion=fileVersion;
+                GameState.MismatchActualSize=moduleSize;
                 GameState.MismatchDetected=true;
                 var reasons=new List<string>();
                 if(!buildOk)reasons.Add($"build hash (expected '{GameLayout.Build}')");
-                if(!versionOk)reasons.Add($"file version (got {actualVersion}, expected {GameLayout.ClientVersion})");
-                if(!sizeOk)reasons.Add($"image size (got {module.ModuleMemorySize:N0}, expected {GameLayout.ImageSize:N0})");
+                if(!versionOk)reasons.Add($"file version (got {fileVersion}, expected {GameLayout.ClientVersion})");
+                if(!sizeOk)reasons.Add($"image size (got {moduleSize:N0}, expected {GameLayout.ImageSize:N0})");
                 throw new InvalidOperationException("Client build mismatch - "+string.Join(" + ",reasons)+" - layout pack needs an update for this Roblox version");
             }
             GameState.MismatchDetected=false;
         }
-        Image=(ulong)module.BaseAddress.ToInt64();read=OpenProcess(0x410,false,process.Id);
-        if(read.IsInvalid)
+        Image=imageBase;
+        read=OpenProcess(0x410,false,process.Id);
+        if(read.IsInvalid)throw new Win32Exception(Marshal.GetLastPInvokeError());
+    }
+    // Daemon-handed overload: the read/write handle is already open (duplicated out of AttachDaemon with full
+    // read+write+op rights). We skip OpenProcess entirely and reuse the handle for both read and write paths.
+    internal ProcessMemory(Process process,SafeProcessHandle duplicated)
+    {
+        this.process=process;
+        var module=process.MainModule??throw new InvalidOperationException("Player image unavailable");
+        ulong imageBase=(ulong)module.BaseAddress.ToInt64();
+        int moduleSize=module.ModuleMemorySize;
+        string fileName=module.FileName;
+        string fileVersion=module.FileVersionInfo.FileVersion?.Replace(",",".").Replace(" ","")??"unknown";
+        var buildOk=fileName.Contains(GameLayout.Build,StringComparison.OrdinalIgnoreCase);
+        var versionOk=fileVersion==GameLayout.ClientVersion;
+        var sizeOk=moduleSize==GameLayout.ImageSize;
+        if(!buildOk||!versionOk||!sizeOk)
         {
-            var err=Marshal.GetLastPInvokeError();
-            if(err==5)throw new InvalidOperationException("OpenProcess: Access denied. Right-click Latte and Run as Administrator.");
-            throw new Win32Exception(err);
+            GameState.MismatchActualVersion=fileVersion;
+            GameState.MismatchActualSize=moduleSize;
+            GameState.MismatchDetected=true;
+            var reasons=new List<string>();
+            if(!buildOk)reasons.Add($"build hash (expected '{GameLayout.Build}')");
+            if(!versionOk)reasons.Add($"file version (got {fileVersion}, expected {GameLayout.ClientVersion})");
+            if(!sizeOk)reasons.Add($"image size (got {moduleSize:N0}, expected {GameLayout.ImageSize:N0})");
+            duplicated.Dispose();
+            throw new InvalidOperationException("Client build mismatch - "+string.Join(" + ",reasons)+" - layout pack needs an update for this Roblox version");
         }
+        GameState.MismatchDetected=false;
+        Image=imageBase;
+        read=duplicated;
+        write=duplicated;
     }
     internal static bool Valid(ulong address)=>address>=0x10000&&address<=0x7fffffffffff;
     internal byte[] Bytes(ulong address,int length)
@@ -140,7 +142,7 @@ internal sealed class ProcessMemory : IDisposable
     internal void Write<T>(ulong address,T value)where T:unmanaged
     {
         if(!Valid(address)||address+(ulong)Marshal.SizeOf<T>()>0x800000000000)throw new InvalidOperationException("Invalid write range");
-        write??=OpenProcess(0x438,false,process.Id);
+        write??=OpenProcess(0x438u,false,process.Id);
         if(write.IsInvalid)throw new Win32Exception(Marshal.GetLastPInvokeError());
         var bytes=new byte[Marshal.SizeOf<T>()];MemoryMarshal.Write(bytes, in value);
         if(!WriteProcessMemory(write,(IntPtr)address,bytes,(nuint)bytes.Length,out var count)||count!=(nuint)bytes.Length)

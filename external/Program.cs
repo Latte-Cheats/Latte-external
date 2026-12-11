@@ -12,10 +12,14 @@ public static class Program
     public static void Main(string[] args)
     {
         if (LatteLicensing.AutoUpdate.Worker(args)) return;
+        // Daemon mode runs headless for the whole session, holding Roblox handles so the UI can attach even if Roblox
+        // started first. Started by the UI on first launch and parked under HKCU\...\Run for auto-start at login.
+        if (args.Contains("--daemon")) { Latte.Modules.AttachDaemon.RunUntilExit(); return; }
         // Preview and smoke runs use their own mutex so they can render beside a running Latte.
         bool preview = args.Contains("--smoke-test") || args.Contains("--preview");
         using var mutex = new Mutex(true, preview ? "Local\\LatteCopperOverlayPreview" : "Local\\LatteCopperOverlay", out var first);
         if (!first) { var noticeApp=new Application();noticeApp.Run(new LaunchNotice("Latte is already running","Open Roblox Player and press Delete to show the menu, or use the Latte system tray icon."));return; }
+        Latte.Modules.AttachDaemon.EnsureInstalledAndRunning();
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.DispatcherUnhandledException += (_, e) =>
         {

@@ -32,5 +32,6 @@
     <Warning Text="Latte.exe in external/ was locked (Latte is running). Close it and rebuild to refresh." Condition="!Exists('$(ProjectDir)Latte.exe') Or '$(MSBuildLastTaskResult)' == 'false'" />
   </Target>
   <ItemGroup>
+    <PackageReference Include="System.Management" Version="10.0.0" />
   </ItemGroup>
 </Project>

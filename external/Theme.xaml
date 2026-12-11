@@ -12,17 +12,13 @@
   <SolidColorBrush x:Key="AccentGlow" Color="#FFB07A"/>
   <SolidColorBrush x:Key="Danger" Color="#E24A3A"/>
   <SolidColorBrush x:Key="Success" Color="#4BD16A"/>
-  <LinearGradientBrush x:Key="Copper" StartPoint="0,0" EndPoint="1,1">
-    <GradientStop Color="#FFDE9D"/>
-    <GradientStop Color="#FF9533" Offset="0.5"/>
-    <GradientStop Color="#C45A20" Offset="1"/>
-  </LinearGradientBrush>
-  <LinearGradientBrush x:Key="FlameGlow" StartPoint="0,0" EndPoint="0,1">
-    <GradientStop Color="#2A1A0E"/>
-    <GradientStop Color="#1A1310" Offset="1"/>
-  </LinearGradientBrush>
-  <DropShadowEffect x:Key="AccentGlowFx" Color="#FF8C42" BlurRadius="18" ShadowDepth="0" Opacity="0.55"/>
-  <DropShadowEffect x:Key="SoftGlowFx" Color="#FF8C42" BlurRadius="10" ShadowDepth="0" Opacity="0.35"/>
+  <!-- Minimalist pass: Copper is now a flat solid accent, FlameGlow a flat surface shade, and the glow effects
+       are zeroed so toggles / sliders / pills read clean. Nothing in WPF needs the keys removed - leaving them
+       as no-op brushes/effects keeps every XAML and C# reference compiling without edits. -->
+  <SolidColorBrush x:Key="Copper" Color="#FF8C42"/>
+  <SolidColorBrush x:Key="FlameGlow" Color="#1A1310"/>
+  <DropShadowEffect x:Key="AccentGlowFx" Color="#000000" BlurRadius="0" ShadowDepth="0" Opacity="0"/>
+  <DropShadowEffect x:Key="SoftGlowFx" Color="#000000" BlurRadius="0" ShadowDepth="0" Opacity="0"/>
   <Style TargetType="Button">
     <Setter Property="Foreground" Value="#FFF4E6"/>
     <Setter Property="Background" Value="#211913"/>
