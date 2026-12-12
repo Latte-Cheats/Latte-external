@@ -695,28 +695,52 @@
                                                        Text="Flight, infinite jump, noclip, and walk-speed overrides. Each armed with its own key - press to toggle, release to restore."/>
                                             <Border Style="{StaticResource Divider}" Margin="0,0,0,6"/>
                                             <Grid Style="{StaticResource Row}">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                 <TextBlock Text="Flight" Style="{StaticResource Label}"/>
-                                                <Button x:Name="CharFlyKey" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource KeyButton}" Content="F"/>
-                                                <CheckBox x:Name="CharFlight" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                                <Border Grid.Column="1" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                        BorderThickness="1" CornerRadius="9" Padding="3" Margin="0,0,8,0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <RadioButton x:Name="CharFlyAlways" Style="{StaticResource Segment}" GroupName="CharFlyMode" Content="A" ToolTip="Always"/>
+                                                        <RadioButton x:Name="CharFlyHold"   Style="{StaticResource Segment}" GroupName="CharFlyMode" Content="H" ToolTip="Hold"/>
+                                                        <RadioButton x:Name="CharFlyToggle" Style="{StaticResource Segment}" GroupName="CharFlyMode" Content="T" ToolTip="Toggle" IsChecked="True"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Button x:Name="CharFlyKey" Grid.Column="2" Style="{StaticResource KeyButton}" Content="F" MinWidth="64"/>
+                                                <CheckBox x:Name="CharFlight" Grid.Column="3" Style="{StaticResource Switch}" Margin="10,0,0,0"/>
                                             </Grid>
                                             <Grid Style="{StaticResource Row}">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                 <TextBlock Text="Noclip" Style="{StaticResource Label}"/>
-                                                <Button x:Name="CharNoclipKey" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource KeyButton}" Content="N"/>
-                                                <CheckBox x:Name="CharNoclip" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                                <Border Grid.Column="1" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                        BorderThickness="1" CornerRadius="9" Padding="3" Margin="0,0,8,0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <RadioButton x:Name="CharNoclipAlways" Style="{StaticResource Segment}" GroupName="CharNoclipMode" Content="A" ToolTip="Always" IsChecked="True"/>
+                                                        <RadioButton x:Name="CharNoclipHold"   Style="{StaticResource Segment}" GroupName="CharNoclipMode" Content="H" ToolTip="Hold"/>
+                                                        <RadioButton x:Name="CharNoclipToggle" Style="{StaticResource Segment}" GroupName="CharNoclipMode" Content="T" ToolTip="Toggle"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Button x:Name="CharNoclipKey" Grid.Column="2" Style="{StaticResource KeyButton}" Content="N" MinWidth="64"/>
+                                                <CheckBox x:Name="CharNoclip" Grid.Column="3" Style="{StaticResource Switch}" Margin="10,0,0,0"/>
                                             </Grid>
                                             <Grid Style="{StaticResource Row}">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                <TextBlock Text="Infinite jump" Style="{StaticResource Label}"/>
-                                                <TextBlock Grid.Column="1" Style="{StaticResource Value}" HorizontalAlignment="Left" VerticalAlignment="Center" Text="Spacebar"/>
-                                                <CheckBox x:Name="CharInfJump" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="Inf jump" Style="{StaticResource Label}"/>
+                                                <TextBlock Grid.Column="1" Style="{StaticResource Value}" HorizontalAlignment="Left" VerticalAlignment="Center" Text="On · Spacebar"/>
+                                                <CheckBox x:Name="CharInfJump" Grid.Column="3" Style="{StaticResource Switch}" Margin="10,0,0,0"/>
                                             </Grid>
                                             <Grid Style="{StaticResource Row}">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                <TextBlock Text="Walk speed" Style="{StaticResource Label}"/>
-                                                <Button x:Name="CharSpeedKey" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource KeyButton}" Content="B"/>
-                                                <CheckBox x:Name="CharSpeed" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="Walk" Style="{StaticResource Label}"/>
+                                                <Border Grid.Column="1" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                        BorderThickness="1" CornerRadius="9" Padding="3" Margin="0,0,8,0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <RadioButton x:Name="CharSpeedAlways" Style="{StaticResource Segment}" GroupName="CharSpeedMode" Content="A" ToolTip="Always" IsChecked="True"/>
+                                                        <RadioButton x:Name="CharSpeedHold"   Style="{StaticResource Segment}" GroupName="CharSpeedMode" Content="H" ToolTip="Hold"/>
+                                                        <RadioButton x:Name="CharSpeedToggle" Style="{StaticResource Segment}" GroupName="CharSpeedMode" Content="T" ToolTip="Toggle"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Button x:Name="CharSpeedKey" Grid.Column="2" Style="{StaticResource KeyButton}" Content="B" MinWidth="64"/>
+                                                <CheckBox x:Name="CharSpeed" Grid.Column="3" Style="{StaticResource Switch}" Margin="10,0,0,0"/>
                                             </Grid>
                                             <Grid Style="{StaticResource Row}">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
@@ -815,6 +839,77 @@
                                         </StackPanel>
                                     </Border>
                                 </Grid>
+
+                                <!-- Rage mode (full width) -->
+                                <Border x:Name="CardRage" Style="{StaticResource Card}" Margin="0,16,0,0">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource IconChip}"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Target}"/></Border>
+                                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="Rage" Style="{StaticResource CardTitle}"/>
+                                                <TextBlock Text="Lock-on, wall-through firing, teleport strike" Style="{StaticResource CardSub}"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="ModRage" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                        </Grid>
+                                        <TextBlock Style="{StaticResource CardDesc}" Margin="0,14,0,12"
+                                                   Text="Ranks all visible targets by the chosen order, locks the camera, and fires. Wall-through routes through the wall-check; predict leads moving enemies by a tick."/>
+                                        <Border Style="{StaticResource Divider}" Margin="0,0,0,6"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <Grid Style="{StaticResource Row}">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Target order" Style="{StaticResource Label}"/>
+                                                    <ComboBox x:Name="RageOrder" Grid.Column="1">
+                                                        <ComboBoxItem Content="Closest"/>
+                                                        <ComboBoxItem Content="Lowest Health"/>
+                                                        <ComboBoxItem Content="Crosshair"/>
+                                                    </ComboBox>
+                                                </Grid>
+                                                <Grid Style="{StaticResource Row}">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Target bone" Style="{StaticResource Label}"/>
+                                                    <ComboBox x:Name="RageBone" Grid.Column="1">
+                                                        <ComboBoxItem Content="Head"/>
+                                                        <ComboBoxItem Content="Torso"/>
+                                                        <ComboBoxItem Content="Hit Scan"/>
+                                                    </ComboBox>
+                                                </Grid>
+                                                <Grid Style="{StaticResource Row}">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Method" Style="{StaticResource Label}"/>
+                                                    <ComboBox x:Name="RageMethod" Grid.Column="1">
+                                                        <ComboBoxItem Content="Mouse Lock"/>
+                                                        <ComboBoxItem Content="Camera Snap"/>
+                                                        <ComboBoxItem Content="Teleport Strike"/>
+                                                    </ComboBox>
+                                                </Grid>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <Grid Style="{StaticResource Row}">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Keybind" Style="{StaticResource Label}"/>
+                                                    <Border Grid.Column="1" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                            BorderThickness="1" CornerRadius="9" Padding="3">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <RadioButton x:Name="RageAlways" Style="{StaticResource Segment}" GroupName="RageMode" Content="A" ToolTip="Always"/>
+                                                            <RadioButton x:Name="RageHold"   Style="{StaticResource Segment}" GroupName="RageMode" Content="H" ToolTip="Hold"/>
+                                                            <RadioButton x:Name="RageToggle" Style="{StaticResource Segment}" GroupName="RageMode" Content="T" ToolTip="Toggle" IsChecked="True"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Button x:Name="RageKeyBtn" Grid.Column="2" Style="{StaticResource KeyButton}" Content="Z" MinWidth="64" Margin="8,0,0,0"/>
+                                                </Grid>
+                                                <UniformGrid Columns="2" Margin="0,6,0,0">
+                                                    <CheckBox x:Name="RagePredict" Content="Predict movement" IsChecked="True"/>
+                                                    <CheckBox x:Name="RageWall" Content="Wall through"/>
+                                                    <CheckBox x:Name="RageSafe" Content="Height safety" IsChecked="True"/>
+                                                    <CheckBox x:Name="RageTeamCb" Content="Skip teammates" IsChecked="True"/>
+                                                </UniformGrid>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
                                 </StackPanel>
                                 <TextBlock x:Name="EmptyHome" Visibility="Collapsed" Margin="0,60,0,0" HorizontalAlignment="Center" TextAlignment="Center"
                                            FontSize="13" Foreground="{DynamicResource Text.Muted}" LineHeight="20"

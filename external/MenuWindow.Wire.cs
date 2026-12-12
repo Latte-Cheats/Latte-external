@@ -27,6 +27,15 @@ public partial class MenuWindow
     bool wired;
     static readonly string[] rivalsOnlyBanner = new[] { "Rivals" };
 
+    // Cross-page sync registries. Multiple controls can map into one shim key - e.g. Dashboard CharNoclipKey and
+    // PageCharacter PcNoclipKey both point at "move.noclip.key". When the user rebinds via one, the other needs to
+    // follow. The mode radios work the same way: Dashboard CharNoclipAlways/Hold/Toggle and PageCharacter PcNoclipAlways/
+    // Hold/Toggle both drive "move.noclip.key.mode". A re-entry flag avoids infinite loops when we programmatically
+    // check a RadioButton.
+    readonly Dictionary<string, List<Button>> keyButtons = new();
+    readonly Dictionary<string, List<(RadioButton rb, string value)>> modeRadios = new();
+    bool syncingMode;
+
     // Early-attach: create the ModuleHost BEFORE anything else - the old MenuWindow did this in its ctor, which is
     // why "it worked last time". The daemon-driven attach race runs on GameplayModule's worker thread; if we wait
     // for Loaded priority to construct the host, every tick of the race before that is lost and SetViewport calls
@@ -132,8 +141,11 @@ public partial class MenuWindow
         shimValues["misc.active"] = "Off";
 
         PushBool("aim.enabled",   (FindName("ModAim")    as ToggleButton)?.IsChecked == true);
-        // Magic Bullet was removed from the Dashboard - no GUI binding for rage.enabled remains, so clamp off.
-        PushBool("rage.enabled",  false);
+        PushBool("rage.enabled",  (FindName("ModRage") as ToggleButton)?.IsChecked == true);
+        PushBool("rage.predict",  (FindName("RagePredict") as ToggleButton)?.IsChecked == true);
+        PushBool("rage.wall",     (FindName("RageWall")    as ToggleButton)?.IsChecked == true);
+        PushBool("rage.safe",     (FindName("RageSafe")    as ToggleButton)?.IsChecked == true);
+        PushBool("rage.team",     (FindName("RageTeamCb")  as ToggleButton)?.IsChecked == true);
         PushBool("trigger.enabled", (FindName("ModTrigger") as ToggleButton)?.IsChecked == true);
         PushBool("esp.enabled",   (FindName("EspMaster") as ToggleButton)?.IsChecked == true);
         PushBool("esp.players",   (FindName("EspPlayers") as ToggleButton)?.IsChecked == true);
@@ -167,7 +179,14 @@ public partial class MenuWindow
     void HookDashboard()
     {
         HookToggle("ModAim",     "aim.enabled");
-        // ModSilent was deleted when the Dashboard's Magic Bullet card was swapped for Character.
+        HookToggle("ModRage",     "rage.enabled");
+        HookToggle("RagePredict", "rage.predict");
+        HookToggle("RageWall",    "rage.wall");
+        HookToggle("RageSafe",    "rage.safe");
+        HookToggle("RageTeamCb",  "rage.team");
+        if (FindName("RageOrder")  is ComboBox ro) ro.SelectionChanged += (_, _) => PushChoiceBox(ro, "rage.order");
+        if (FindName("RageBone")   is ComboBox rb) rb.SelectionChanged += (_, _) => PushChoiceBox(rb, "rage.bone");
+        if (FindName("RageMethod") is ComboBox rm) rm.SelectionChanged += (_, _) => PushChoiceBox(rm, "rage.method");
         HookToggle("ModTrigger", "trigger.enabled");
         HookToggle("EspMaster",  "esp.enabled");
         HookSlider("AaFov",    "aim.fov",       10, 250);
@@ -233,23 +252,57 @@ public partial class MenuWindow
         HookKeyButton("PcSpeedKey",  "move.speed.key");
         HookKeyButton("PcJumpKey",   "move.jump");
         HookKeyButton("PcTpKey",     "move.tp");
-        // Mode segments. Each RadioButton flips the matching *.key.mode catalog key.
-        HookModeSegment("PcFlyHold",      "PcFlyToggle",    null,            "move.fly.mode");
-        HookModeSegment("PcNoclipAlways", "PcNoclipHold",   "PcNoclipToggle","move.noclip.key.mode");
-        HookModeSegment("PcSpeedAlways",  "PcSpeedHold",    "PcSpeedToggle", "move.speed.key.mode");
+        // Mode segments. Each RadioButton flips the matching *.key.mode catalog key. Dashboard and PageCharacter both
+        // bind into the same shim key via BindModeRadio, so clicking Toggle on one page flips Toggle on the other.
+        HookModeSegment3("CharFlyAlways",    "CharFlyHold",    "CharFlyToggle",    "move.fly.mode");
+        HookModeSegment3("CharNoclipAlways", "CharNoclipHold", "CharNoclipToggle", "move.noclip.key.mode");
+        HookModeSegment3("CharSpeedAlways",  "CharSpeedHold",  "CharSpeedToggle",  "move.speed.key.mode");
+        HookModeSegment2("PcFlyHold",      "PcFlyToggle",    "move.fly.mode");
+        HookModeSegment3("PcNoclipAlways", "PcNoclipHold",   "PcNoclipToggle", "move.noclip.key.mode");
+        HookModeSegment3("PcSpeedAlways",  "PcSpeedHold",    "PcSpeedToggle",  "move.speed.key.mode");
     }
 
-    void HookModeSegment(string alwaysOrHoldName, string secondName, string? thirdName, string key)
+    // Register a RadioButton as part of a mode-group for one shim key. The RadioButton's own GroupName still owns
+    // visual exclusivity within one page; this registry adds CROSS-page sync - when one is checked by the user,
+    // we flip every other radio registered for the same shim key to its matching value.
+    void BindModeRadio(string name, string key, string value)
     {
-        void Bind(string name, string value)
+        if (FindName(name) is not RadioButton rb) return;
+        if (!modeRadios.TryGetValue(key, out var list)) modeRadios[key] = list = new();
+        list.Add((rb, value));
+        // Reflect the current shim value onto this RadioButton right now so both pages come up pointing at the same
+        // mode (otherwise Dashboard could show "Always" checked while PageCharacter shows "Toggle" checked just from
+        // their XAML defaults).
+        if (shimValues.TryGetValue(key, out var seeded) && string.Equals(seeded, value, StringComparison.OrdinalIgnoreCase))
+            rb.IsChecked = true;
+        rb.Checked += (_, _) =>
         {
-            if (FindName(name) is RadioButton rb)
-                rb.Checked += (_, _) => { shimValues[key] = value; Fire(key); };
-        }
-        // First name slot: "Always" when 3-way, "Hold" when 2-way (Fly uses just Hold/Toggle).
-        Bind(alwaysOrHoldName, thirdName == null ? "Hold" : "Always");
-        Bind(secondName,       thirdName == null ? "Toggle" : "Hold");
-        if (thirdName != null) Bind(thirdName, "Toggle");
+            if (syncingMode) return;
+            syncingMode = true;
+            try
+            {
+                shimValues[key] = value;
+                // Cross-page sync: check the matching radio on every other page registered for this key.
+                foreach (var entry in modeRadios[key])
+                    if (!ReferenceEquals(entry.rb, rb))
+                        entry.rb.IsChecked = string.Equals(entry.value, value, StringComparison.OrdinalIgnoreCase);
+            }
+            finally { syncingMode = false; }
+            Fire(key);
+        };
+    }
+
+    void HookModeSegment3(string alwaysName, string holdName, string toggleName, string key)
+    {
+        BindModeRadio(alwaysName, key, "Always");
+        BindModeRadio(holdName,   key, "Hold");
+        BindModeRadio(toggleName, key, "Toggle");
+    }
+
+    void HookModeSegment2(string holdName, string toggleName, string key)
+    {
+        BindModeRadio(holdName,   key, "Hold");
+        BindModeRadio(toggleName, key, "Toggle");
     }
 
     // ---- Keybind buttons: Aim / Trigger / Character. Click the button to enter capture; the next key or mouse
@@ -261,15 +314,23 @@ public partial class MenuWindow
     {
         HookKeyButton("AaKeyBtn", "aim.key");
         HookKeyButton("TrKeyBtn", "trigger.key");
+        HookKeyButton("RageKeyBtn", "rage.key");
         if (FindName("AaModeHold") is RadioButton hold)
             hold.Checked += (_, _) => { shimValues["aim.key.mode"] = "Hold"; Fire("aim.key.mode"); };
         if (FindName("AaModeToggle") is RadioButton tog)
             tog.Checked += (_, _) => { shimValues["aim.key.mode"] = "Toggle"; Fire("aim.key.mode"); };
+        HookModeSegment3("RageAlways", "RageHold", "RageToggle", "rage.key.mode");
     }
 
     void HookKeyButton(string name, string key)
     {
         if (FindName(name) is not Button btn) return;
+        if (!keyButtons.TryGetValue(key, out var list)) keyButtons[key] = list = new();
+        list.Add(btn);
+        // Reflect the seeded / loaded shim value onto the button text right away so both pages start in sync with
+        // whatever the catalog defaults handed us. HookCharacter runs after EarlyAttach seeded the move.* defaults,
+        // so by now shimValues already has move.fly="F", move.noclip.key="N", etc.
+        if (shimValues.TryGetValue(key, out var seeded) && !string.IsNullOrEmpty(seeded)) btn.Content = seeded;
         btn.Click += (_, _) =>
         {
             captureButton = btn;
@@ -312,12 +373,15 @@ public partial class MenuWindow
         if (captureButton == null || captureKey == null) return;
         if (label != null)
         {
-            captureButton.Content = label;
             shimValues[captureKey] = label;
+            // Mirror the new label onto EVERY button bound to this key - that's how Dashboard and PageCharacter stay
+            // in sync when the user rebinds from one side.
+            if (keyButtons.TryGetValue(captureKey, out var list))
+                foreach (var b in list) b.Content = label;
             Fire(captureKey);
             AddLog($"Keybind set: {captureKey} = {label}");
         }
-        else captureButton.Content = (captureButton.Content as string)?.Replace("Press a key…", "") ?? "None";
+        else captureButton.Content = shimValues.TryGetValue(captureKey, out var old) && !string.IsNullOrEmpty(old) ? old : "None";
         captureButton = null;
         captureKey = null;
     }
@@ -378,20 +442,27 @@ public partial class MenuWindow
         bool mismatch = GameState.MismatchDetected;
         bool injected = live && (GameState.Live.Rage || GameState.Live.Aim || GameState.Live.Trigger || GameState.Live.Flight || GameState.Live.FreeCamera);
 
-        // Rivals session tracking: flip true when we see Rivals' PlaceId, stay true through teleports (Frame may
-        // briefly go null during DataModel swap but comes back), reset only after Frame stays null past the grace
-        // window - that's "back to home / Roblox closed", not a teleport.
+        // Rivals session tracking. The user launches Rivals through the Latte Client shortcut which pins Rivals
+        // server-side, so "attached to Roblox at all" is a safe proxy for "in Rivals". The older PlaceId-matching
+        // logic kept flipping off whenever the 0x1a0 PlaceId offset drifted on the live build - attach would be
+        // live, the pill would say Attached, and the Rivals card would still disappear. Three sources flip the
+        // in-Rivals flag now:
+        //   1) frame.PlaceId == RivalsPlaceId - the authoritative signal when the offset is in sync.
+        //   2) We have a live frame at all (frame != null) - we read SOMETHING from Roblox, user is in a place.
+        //   3) GameState.Attached - we hold an open handle on Roblox. Latte Client only targets Rivals, so this
+        //      is a safe default.
+        // The 15s grace window on release still smooths teleports + map loads.
         ulong place = GameState.Frame?.PlaceId ?? 0;
-        if (live)
+        if (live || attached)
         {
             lastFrameSeen = DateTime.UtcNow;
-            if (place == RobloxInstaller.RivalsPlaceId) wasRivalsThisAttach = true;
+            wasRivalsThisAttach = true;
         }
         else if (wasRivalsThisAttach && (DateTime.UtcNow - lastFrameSeen).TotalSeconds > RivalsReleaseSeconds)
         {
             wasRivalsThisAttach = false;
         }
-        bool inRivals = wasRivalsThisAttach && (live || (DateTime.UtcNow - lastFrameSeen).TotalSeconds <= RivalsReleaseSeconds);
+        bool inRivals = wasRivalsThisAttach && (live || attached || (DateTime.UtcNow - lastFrameSeen).TotalSeconds <= RivalsReleaseSeconds);
 
         // Drive the GUI's own game card: show Rivals only when we're actually in Rivals (or teleported from it).
         if (inRivals && _game == null) ApplyGame(GamePreset.Find("Rivals"));
@@ -490,6 +561,14 @@ public partial class MenuWindow
             shimValues[key] = mapped;
             if (fire) Fire(key);
         }
+    }
+    // Minimal choice push - the ComboBoxItem's Content is also the catalog value. Used by Rage dropdowns whose
+    // visible labels match the catalog choices verbatim (Closest / Lowest Health / Crosshair, etc.).
+    void PushChoiceBox(ComboBox box, string key)
+    {
+        if ((box.SelectedItem as ComboBoxItem)?.Content is not string content) return;
+        shimValues[key] = content;
+        Fire(key);
     }
 
     // ---- hook helpers: Toggle / Slider that push into shimValues AND fire SettingsChanged.
