@@ -32,21 +32,41 @@ public partial class MenuWindow
     // for Loaded priority to construct the host, every tick of the race before that is lost and SetViewport calls
     // from OverlayHost get routed into a null host. Called from OnSourceInitialized synchronously so moduleHost is
     // non-null as soon as the HWND exists.
+    // Hard diag file so I can see whether EarlyAttach ran and what went wrong, independent of the GUI's Live Log
+    // panel (which isn't in the visual tree until Loaded and would NRE from an OnSourceInitialized log call).
+    static readonly string DiagFile = System.IO.Path.Combine(AppContext.BaseDirectory, "data", "attach.log");
+    static void Diag(string line)
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(DiagFile)!);
+            System.IO.File.AppendAllText(DiagFile, DateTime.UtcNow.ToString("HH:mm:ss.fff") + " " + line + Environment.NewLine);
+        }
+        catch { }
+    }
+
     void EarlyAttach()
     {
-        if (moduleHost != null) return;
+        if (moduleHost != null) { Diag("EarlyAttach skipped: moduleHost already exists"); return; }
+        Diag("EarlyAttach entering");
         foreach (var kv in ControlCatalog.Normalize(new Dictionary<string, string>()))
             shimValues[kv.Key] = kv.Value;
-        // Rivals defaults + misc.active off go in now, before the host sees its first settings snapshot.
         shimValues["aim.team"] = "True"; shimValues["aim.visible"] = "True"; shimValues["aim.health"] = "True";
         shimValues["trigger.team"] = "True"; shimValues["trigger.visible"] = "True"; shimValues["trigger.health"] = "True";
         shimValues["misc.active"] = "Off";
         try
         {
-            moduleHost = new ModuleHost(ModuleRegistration.Create(), CurrentSettings, "Latte", AddLog);
-            AddLog("Module host live · attach race armed");
+            // Route the module's own log through Diag too, so GameplayModule's "Pinned client connected" / "Waiting
+            // for Roblox" lines land in attach.log even before the GUI's LiveLog panel exists.
+            Action<string> log = msg => { Diag("MH: " + msg); try { AddLog(msg); } catch { } };
+            moduleHost = new ModuleHost(ModuleRegistration.Create(), CurrentSettings, "Latte", log);
+            Diag("EarlyAttach OK: ModuleHost constructed");
         }
-        catch (Exception e) { AddLog("Module host failed to start: " + e.Message); }
+        catch (Exception e)
+        {
+            Diag("EarlyAttach FAILED: " + e.GetType().Name + ": " + e.Message);
+            Diag(e.ToString());
+        }
     }
 
     // Entry: called from the GUI's own ctor completion via Loaded. Hooks UI controls once the visual tree is up.
@@ -272,6 +292,9 @@ public partial class MenuWindow
 
     void RefreshAttachedPill()
     {
+        // Belt and braces: make sure the module host exists every tick. EarlyAttach is a no-op after the first
+        // successful construction, so this is a free safety net for the "OnSourceInitialized didn't reach us" case.
+        if (moduleHost == null) EarlyAttach();
         // Guard: ticker fires from OnSourceInitialized (before Loaded) so ApplyGame can't touch GUI elements that
         // aren't in the visual tree yet. Attached-state update to StatusText is still safe because the title bar
         // elements come up in InitializeComponent.

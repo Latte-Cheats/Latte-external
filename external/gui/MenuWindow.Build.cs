@@ -75,11 +75,13 @@ public partial class MenuWindow
         catch { return 0; }
     }
 
-    // Hash + version are the identity of the build. ImageSize moves with any client-side patch or signing change, so
-    // treating it as a mismatch is a false positive the user hit when Latte Client was actually running the right
-    // build. If the folder name and file version both match, this is the pinned build.
+    // The hash (version-* folder name) is the Roblox build identity - each Roblox release gets its own folder. The
+    // PE file-version string and PE image size both drift with signing / patching inside a single build's lifetime,
+    // so neither is a reliable identity signal. The user hit a false mismatch where the right folder was installed
+    // but the file version read as 0.749.0.20322 instead of the pinned 0.749.0.7491426 - same folder, same hash,
+    // same build. Matching on hash alone is the stable check.
     private static bool Matches(RobloxBuild b) =>
-        b.Hash.Equals(WantHash, StringComparison.OrdinalIgnoreCase) && b.Version == WantVersion;
+        b.Hash.Equals(WantHash, StringComparison.OrdinalIgnoreCase);
 
     private static string Bytes(uint n) => n == 0 ? "image size unknown" : $"image size {n:N0} bytes";
 
