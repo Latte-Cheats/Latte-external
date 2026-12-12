@@ -24,22 +24,30 @@ public partial class MenuWindow
     private static string RobloxVersionsDir =>
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "Versions");
 
-    /// <summary>The build Roblox will actually launch. Prefers the pinned build when it exists, because that's the
-    /// one the Latte Client shortcut targets - otherwise the newest version folder that holds the player (the one
-    /// a fresh roblox:// click would load).</summary>
+    /// <summary>The build Roblox will actually launch. Checks (in order): the Latte side-install at
+    /// %LOCALAPPDATA%\Latte\RobloxPinned\{WantHash}\ (that's where RobloxInstaller lands the real download, which is
+    /// also what the Latte Client shortcut points at); the pinned folder inside Roblox's own Versions dir if the
+    /// user has the stock Roblox install at that hash; else the newest Roblox version folder as a fallback.</summary>
     private static RobloxBuild? FindRobloxBuild()
     {
         try
         {
-            if (!Directory.Exists(RobloxVersionsDir)) return null;
-            var pinned = System.IO.Path.Combine(RobloxVersionsDir, WantHash, "RobloxPlayerBeta.exe");
-            if (File.Exists(pinned)) return ReadBuild(pinned);
-            var exe = Directory.EnumerateDirectories(RobloxVersionsDir, "version-*")
-                .Select(d => System.IO.Path.Combine(d, "RobloxPlayerBeta.exe"))
-                .Where(File.Exists)
-                .OrderByDescending(File.GetLastWriteTimeUtc)
-                .FirstOrDefault();
-            return exe == null ? null : ReadBuild(exe);
+            // 1. Real Latte-pinned install.
+            var pinnedLatte = Latte.RobloxInstaller.PlayerExe(WantHash);
+            if (File.Exists(pinnedLatte)) return new RobloxBuild(WantVersion, WantHash, WantImageSize, pinnedLatte);
+            // 2. Pinned folder inside Roblox's Versions dir.
+            if (Directory.Exists(RobloxVersionsDir))
+            {
+                var pinned = System.IO.Path.Combine(RobloxVersionsDir, WantHash, "RobloxPlayerBeta.exe");
+                if (File.Exists(pinned)) return ReadBuild(pinned);
+                var exe = Directory.EnumerateDirectories(RobloxVersionsDir, "version-*")
+                    .Select(d => System.IO.Path.Combine(d, "RobloxPlayerBeta.exe"))
+                    .Where(File.Exists)
+                    .OrderByDescending(File.GetLastWriteTimeUtc)
+                    .FirstOrDefault();
+                return exe == null ? null : ReadBuild(exe);
+            }
+            return null;
         }
         catch { return null; }
     }
@@ -146,29 +154,46 @@ public partial class MenuWindow
         AfterBuildCheck();
     }
 
-    private void BuildDownload_Click(object sender, RoutedEventArgs e)
+    private System.Threading.CancellationTokenSource? _installCts;
+    private async void BuildDownload_Click(object sender, RoutedEventArgs e)
     {
         BuildDownload.IsEnabled = BuildSkip.IsEnabled = BuildShortcut.IsEnabled = false;
         BuildProgressPanel.Visibility = Visibility.Visible;
         BuildDownloadText.Text = "Downloading…";
-        double pct = 0;
-        var rng = new Random();
-        _buildTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Headless ? 15 : 60) };
-        _buildTimer.Tick += (_, _) =>
+        BuildProgress.Value = 0; BuildProgressPct.Text = "0%";
+        BuildProgressText.Text = $"Fetching Roblox {WantHash} package manifest…";
+        _installCts = new System.Threading.CancellationTokenSource();
+        // Marshal RobloxInstaller.Progress reports onto the UI thread. The installer runs the download/extract on
+        // a worker thread so the window stays responsive.
+        var progress = new System.Progress<Latte.RobloxInstaller.Progress>(p =>
         {
-            pct = Math.Min(100, pct + 0.6 + rng.NextDouble() * 1.8);
-            BuildProgress.Value = pct;
-            BuildProgressPct.Text = $"{pct:0}%";
-            BuildProgressText.Text = pct < 85 ? $"Downloading Roblox {WantVersion}…" : pct < 100 ? "Installing…" : "Done";
-            if (pct < 100) return;
-            _buildTimer!.Stop();
-            Log("OK", $"Roblox {WantVersion} ready");
-            // Always create the shortcut - the user asked for Latte Client to be there after install.
+            BuildProgress.Value = p.Percent;
+            BuildProgressPct.Text = $"{p.Percent:0}%";
+            BuildProgressText.Text = p.Message;
+        });
+        try
+        {
+            await Latte.RobloxInstaller.Install(WantHash, progress, _installCts.Token);
+            Log("OK", $"Roblox {WantVersion} installed to {Latte.RobloxInstaller.VersionDir(WantHash)}");
             CreateBuildShortcut();
             BuildDownloadText.Text = "Done";
-            Dispatcher.BeginInvoke(async () => { await Task.Delay(600); ShowRelaunchStep(); });
-        };
-        _buildTimer.Start();
+            await Task.Delay(400);
+            ShowRelaunchStep();
+        }
+        catch (OperationCanceledException)
+        {
+            Log("WARN", "Install cancelled");
+            BuildDownloadText.Text = "Download build";
+            BuildDownload.IsEnabled = BuildSkip.IsEnabled = BuildShortcut.IsEnabled = true;
+            BuildProgressPanel.Visibility = Visibility.Collapsed;
+        }
+        catch (Exception ex)
+        {
+            Log("ERR", "Install failed: " + ex.Message);
+            BuildProgressText.Text = "Install failed: " + ex.Message;
+            BuildDownloadText.Text = "Retry";
+            BuildDownload.IsEnabled = BuildSkip.IsEnabled = true;
+        }
     }
 
     /// <summary>After install: Roblox is still running the wrong build in memory. Tell the user what to do now and
@@ -204,7 +229,8 @@ public partial class MenuWindow
             if (File.Exists(lnk)) Process.Start(new ProcessStartInfo(lnk) { UseShellExecute = true });
             else
             {
-                string exe = System.IO.Path.Combine(RobloxVersionsDir, WantHash, "RobloxPlayerBeta.exe");
+                string exe = Latte.RobloxInstaller.PlayerExe(WantHash);
+                if (!File.Exists(exe)) exe = System.IO.Path.Combine(RobloxVersionsDir, WantHash, "RobloxPlayerBeta.exe");
                 if (File.Exists(exe)) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
             }
             Log("OK", "Launched Latte Client");
@@ -214,11 +240,14 @@ public partial class MenuWindow
         AfterBuildCheck();
     }
 
-    /// <summary>A desktop shortcut straight to the right build's player, when that build is on this PC.</summary>
+    /// <summary>A desktop shortcut straight to the right build's player, when that build is on this PC. Prefers the
+    /// Latte-side pinned install at %LOCALAPPDATA%\Latte\RobloxPinned\{hash}\ because that's the build Latte knows
+    /// matches the memory layout; falls back to Roblox's own Versions folder if the stock install is at that hash.</summary>
     private void CreateBuildShortcut()
     {
         if (Headless) { Log("INFO", "Desktop shortcut skipped in test mode"); return; }
-        string exe = System.IO.Path.Combine(RobloxVersionsDir, WantHash, "RobloxPlayerBeta.exe");
+        string exe = Latte.RobloxInstaller.PlayerExe(WantHash);
+        if (!File.Exists(exe)) exe = System.IO.Path.Combine(RobloxVersionsDir, WantHash, "RobloxPlayerBeta.exe");
         if (!File.Exists(exe)) { Log("WARN", $"Shortcut not made: {WantHash} isn't on this PC"); return; }
         try
         {
