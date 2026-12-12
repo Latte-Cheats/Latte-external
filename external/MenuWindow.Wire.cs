@@ -27,27 +27,38 @@ public partial class MenuWindow
     bool wired;
     static readonly string[] rivalsOnlyBanner = new[] { "Rivals" };
 
-    // Entry: called from the GUI's own ctor completion via Loaded. Hook it once.
+    // Early-attach: create the ModuleHost BEFORE anything else - the old MenuWindow did this in its ctor, which is
+    // why "it worked last time". The daemon-driven attach race runs on GameplayModule's worker thread; if we wait
+    // for Loaded priority to construct the host, every tick of the race before that is lost and SetViewport calls
+    // from OverlayHost get routed into a null host. Called from OnSourceInitialized synchronously so moduleHost is
+    // non-null as soon as the HWND exists.
+    void EarlyAttach()
+    {
+        if (moduleHost != null) return;
+        foreach (var kv in ControlCatalog.Normalize(new Dictionary<string, string>()))
+            shimValues[kv.Key] = kv.Value;
+        // Rivals defaults + misc.active off go in now, before the host sees its first settings snapshot.
+        shimValues["aim.team"] = "True"; shimValues["aim.visible"] = "True"; shimValues["aim.health"] = "True";
+        shimValues["trigger.team"] = "True"; shimValues["trigger.visible"] = "True"; shimValues["trigger.health"] = "True";
+        shimValues["misc.active"] = "Off";
+        try
+        {
+            moduleHost = new ModuleHost(ModuleRegistration.Create(), CurrentSettings, "Latte", AddLog);
+            AddLog("Module host live · attach race armed");
+        }
+        catch (Exception e) { AddLog("Module host failed to start: " + e.Message); }
+    }
+
+    // Entry: called from the GUI's own ctor completion via Loaded. Hooks UI controls once the visual tree is up.
     void EnsureWired()
     {
         if (wired) return;
         wired = true;
 
-        // 1. Seed shimValues from the catalog defaults. Every mapped control then overwrites its slot with the
-        //    current GUI reading, so the first ControlSettings snapshot reflects what the user sees.
-        foreach (var kv in ControlCatalog.Normalize(new Dictionary<string, string>()))
-            shimValues[kv.Key] = kv.Value;
+        EarlyAttach();              // no-op if OnSourceInitialized already built the host
 
-        PullInitialValues();
+        PullInitialValues();        // reads the GUI's live control state over the seeded defaults
         LockGamesToRivals();
-
-        // 2. Create the ModuleHost. All feature modules (GameplayModule, LocalHudModule, ...) live under it; it
-        //    gets log routing through AddLog so each module's lines appear in the Live Log.
-        try
-        {
-            moduleHost = new ModuleHost(ModuleRegistration.Create(), CurrentSettings, "Latte", AddLog);
-        }
-        catch (Exception e) { AddLog("Module host failed to start: " + e.Message); }
 
         // 3. Hook every mapped control's event to drive ControlSettings in real time.
         HookDashboard();
@@ -57,10 +68,7 @@ public partial class MenuWindow
         HookKeybinds();
         HookSettings();
 
-        // 4. Status pill ticker: GameState.Attached / GameState.Live drives the pill every 300 ms.
-        statusTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
-        statusTimer.Tick += (_, _) => RefreshAttachedPill();
-        statusTimer.Start();
+        // 4. Status pill ticker: already started in OnSourceInitialized so it fires before this runs. No-op here.
 
         // 5. Stream-proof: if the user already had it on from the GUI's saved settings, apply the affinity now.
         var hwnd = new WindowInteropHelper(this).EnsureHandle();
@@ -264,6 +272,13 @@ public partial class MenuWindow
 
     void RefreshAttachedPill()
     {
+        // Guard: ticker fires from OnSourceInitialized (before Loaded) so ApplyGame can't touch GUI elements that
+        // aren't in the visual tree yet. Attached-state update to StatusText is still safe because the title bar
+        // elements come up in InitializeComponent.
+        if (!IsLoaded) {
+            if (StatusText != null && GameState.Attached && StatusText.Text != "Attached") StatusText.Text = "Attached";
+            return;
+        }
         bool live = GameState.Frame != null;
         bool attached = GameState.Attached;
         bool mismatch = GameState.MismatchDetected;
@@ -402,10 +417,21 @@ public partial class MenuWindow
         catch (Exception e) { AddLog("Settings apply failed: " + e.Message); }
     }
 
-    // ---- hook EnsureWired into the window's lifecycle without touching the GUI script.
+    // ---- hook into the window's lifecycle without touching the GUI script. EarlyAttach runs synchronously here so
+    // the ModuleHost is alive the moment the HWND exists - OverlayHost's first SetOverlayViewport tick lands on a
+    // real host and the daemon handshake fires. Hook the pill ticker right here too so the status flips as soon as
+    // GameState.Attached becomes true, before any other wiring finishes. The rest of the control wiring deferred to
+    // Loaded, where every FindName target is present in the visual tree.
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        EarlyAttach();
+        if (statusTimer == null)
+        {
+            statusTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+            statusTimer.Tick += (_, _) => RefreshAttachedPill();
+            statusTimer.Start();
+        }
         Dispatcher.BeginInvoke(new Action(EnsureWired), DispatcherPriority.Loaded);
     }
 }
