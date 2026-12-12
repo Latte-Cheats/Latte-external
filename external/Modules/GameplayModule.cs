@@ -374,15 +374,18 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
                 inputPrimed=true;
                 if(GameState.Paused){SafeRestore();scene.Dispose();GameState.Frame=null;Report("Paused · press "+settings.Text("misc.key")+" to resume");return;}
             }
+            // Always try to attach so the status pill can report "Attached" even when every feature is still off.
+            // The expensive bit (ReadFrame) stays gated behind WantsGameData below.
+            Connect();
             if(settings==null||!WantsGameData(settings))
             {
                 Cadence(false);
                 Timing(false);
-                SafeRestore();scene.Dispose();GameState.Frame=null;GameState.Attached=false;memory?.Dispose();memory=null;reader=null;previous=null;Volatile.Write(ref inputTarget,0);
-                Report("All gameplay features off");return;
+                SafeRestore();scene.Dispose();GameState.Frame=null;previous=null;Volatile.Write(ref inputTarget,0);
+                Report(memory!=null?"Attached · all features off":"All gameplay features off");return;
             }
             Timing(true);
-            Connect();if(reader==null||memory==null)return;
+            if(reader==null||memory==null)return;
             Volatile.Write(ref inputTarget,memory.Window.ToInt64());
             var frame=reader.ReadFrame(settings!.Toggle("esp.skeleton")||settings.Toggle("aim.enabled")||settings.Toggle("rage.enabled"));
             double readMilliseconds=(clock.Elapsed.TotalSeconds-now)*1000;
