@@ -48,8 +48,14 @@
     </Content>
   </ItemGroup>
   <Target Name="CopyLatteExeToSource" AfterTargets="Build">
-    <Copy SourceFiles="$(OutputPath)Latte.exe" DestinationFolder="$(ProjectDir)" SkipUnchangedFiles="false" ContinueOnError="true" />
-    <Copy SourceFiles="$(OutputPath)Latte.dll;$(OutputPath)Latte.runtimeconfig.json;$(OutputPath)Latte.deps.json" DestinationFolder="$(ProjectDir)" SkipUnchangedFiles="false" ContinueOnError="true" />
+    <!-- Mirror the ENTIRE bin/Release output next to the project so the user can run external\Latte.exe directly.
+         The old copy was Latte.exe + Latte.dll + runtimeconfig + deps only, which missed every package-dependency DLL
+         (System.Management among them) and made System.Management.WqlEventQuery throw FileNotFoundException at
+         GameplayModule.Initialize - the attach race couldn't start and the pill stayed "Not attached" forever. -->
+    <ItemGroup>
+      <_LatteOutput Include="$(OutputPath)**\*.*" Exclude="$(OutputPath)**\*.pdb;$(OutputPath)**\*.xml" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_LatteOutput)" DestinationFiles="@(_LatteOutput->'$(ProjectDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="false" ContinueOnError="true" />
     <Warning Text="Latte.exe in external/ was locked (Latte is running). Close it and rebuild to refresh." Condition="!Exists('$(ProjectDir)Latte.exe') Or '$(MSBuildLastTaskResult)' == 'false'" />
   </Target>
   <ItemGroup>
