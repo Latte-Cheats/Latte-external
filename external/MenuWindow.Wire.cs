@@ -65,6 +65,10 @@ public partial class MenuWindow
         var hwnd = new WindowInteropHelper(this).EnsureHandle();
         if (shimValues.TryGetValue("ui.streamproof", out var v) && bool.TryParse(v, out var sp) && sp)
             ApplyStreamProof(true, hwnd);
+
+        // 6. Clear the GUI's baked-in "Rivals" default so the card doesn't claim we're attached to Rivals until the
+        //    runtime attach actually sees the Rivals place id. The pill ticker will light it up when that happens.
+        ApplyGame(null);
     }
 
     // ---- initial pull: read the GUI's current control state into shimValues before the module host starts.
@@ -173,14 +177,40 @@ public partial class MenuWindow
             AddLog("Stream-proof affinity read-back mismatched");
     }
 
-    // ---- Attached / Injected pill. StatusText and StatusDot / StatusHalo are the GUI's own pill elements.
+    // ---- Attached / Injected pill + Rivals detection. StatusText and StatusDot / StatusHalo are the GUI's own pill
+    // elements. Rivals tweaks only light up when GameState.Frame's PlaceId matches Rivals, OR we were already in a
+    // Rivals session and the user teleported (private server / FFA / other Rivals place variants). The Rivals session
+    // flag clears when Frame has been null for RivalsReleaseSeconds in a row - that's "actually left", not a teleport.
     DateTime nextMismatchNotice = DateTime.MinValue;
+    bool wasRivalsThisAttach;
+    DateTime lastFrameSeen = DateTime.MinValue;
+    const double RivalsReleaseSeconds = 15;
+
     void RefreshAttachedPill()
     {
         bool live = GameState.Frame != null;
         bool attached = GameState.Attached;
         bool mismatch = GameState.MismatchDetected;
         bool injected = live && (GameState.Live.Rage || GameState.Live.Aim || GameState.Live.Trigger || GameState.Live.Flight || GameState.Live.FreeCamera);
+
+        // Rivals session tracking: flip true when we see Rivals' PlaceId, stay true through teleports (Frame may
+        // briefly go null during DataModel swap but comes back), reset only after Frame stays null past the grace
+        // window - that's "back to home / Roblox closed", not a teleport.
+        ulong place = GameState.Frame?.PlaceId ?? 0;
+        if (live)
+        {
+            lastFrameSeen = DateTime.UtcNow;
+            if (place == RobloxInstaller.RivalsPlaceId) wasRivalsThisAttach = true;
+        }
+        else if (wasRivalsThisAttach && (DateTime.UtcNow - lastFrameSeen).TotalSeconds > RivalsReleaseSeconds)
+        {
+            wasRivalsThisAttach = false;
+        }
+        bool inRivals = wasRivalsThisAttach && (live || (DateTime.UtcNow - lastFrameSeen).TotalSeconds <= RivalsReleaseSeconds);
+
+        // Drive the GUI's own game card: show Rivals only when we're actually in Rivals (or teleported from it).
+        if (inRivals && _game == null) ApplyGame(GamePreset.Find("Rivals"));
+        else if (!inRivals && _game != null) ApplyGame(null);
 
         string label; string brushKey;
         if (injected)       { label = "Injected";         brushKey = "Success"; }

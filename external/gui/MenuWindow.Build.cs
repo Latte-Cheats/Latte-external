@@ -169,16 +169,18 @@ public partial class MenuWindow
         if (!File.Exists(exe)) { Log("WARN", $"Shortcut not made: {WantHash} isn't on this PC"); return; }
         try
         {
-            string lnk = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), $"Roblox {WantVersion}.lnk");
+            string lnk = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Latte Client.lnk");
             var shellType = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("WScript.Shell missing");
             dynamic shell = Activator.CreateInstance(shellType)!;
             dynamic sc = shell.CreateShortcut(lnk);
             sc.TargetPath = exe;
             sc.WorkingDirectory = System.IO.Path.GetDirectoryName(exe);
-            sc.IconLocation = exe + ",0";
-            sc.Description = $"Roblox {WantVersion} ({WantHash})";
+            // Icon lives in Latte.exe itself (ApplicationIcon in Latte.csproj points at launcher/Assets/Latte.ico).
+            string latteExe = Process.GetCurrentProcess().MainModule?.FileName ?? "";
+            sc.IconLocation = File.Exists(latteExe) ? latteExe + ",0" : exe + ",0";
+            sc.Description = $"Latte Client - Roblox {WantVersion} ({WantHash})";
             sc.Save();
-            Log("OK", $"Desktop shortcut made: Roblox {WantVersion}");
+            Log("OK", $"Desktop shortcut made: Latte Client (-> Roblox {WantVersion})");
         }
         catch (Exception ex) { Log("WARN", "Shortcut not made: " + ex.Message); }
     }
