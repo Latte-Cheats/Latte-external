@@ -53,7 +53,7 @@
     <Warning Text="Latte.exe in external/ was locked (Latte is running). Close it and rebuild to refresh." Condition="!Exists('$(ProjectDir)Latte.exe') Or '$(MSBuildLastTaskResult)' == 'false'" />
   </Target>
   <ItemGroup>
-    <PackageReference Include="System.Management" Version="10.0.0" />
+    <PackageReference Include="System.Management" Version="11.0.1" />
   </ItemGroup>
   <!-- ImplicitUsings is on so the latte-gy GUI code (which was written to expect it) compiles without touching its
        source. UseWindowsForms + UseWPF normally inject both System.Drawing and System.Windows.Forms globally, which

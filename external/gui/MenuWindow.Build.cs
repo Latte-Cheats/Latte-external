@@ -19,7 +19,6 @@ public partial class MenuWindow
 
     /// <summary>--mismatch forces the screen (screenshots); --build-ok skips the check.</summary>
     private bool? _shotMismatch;
-    private DispatcherTimer? _buildTimer;
 
     private static string RobloxVersionsDir =>
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "Versions");
@@ -141,7 +140,7 @@ public partial class MenuWindow
 
     private void HideBuildMismatch()
     {
-        _buildTimer?.Stop();
+        _installCts?.Cancel();
         BuildLayer.Visibility = Visibility.Collapsed;
         Frame.Visibility = Visibility.Visible;
         ShadowHost.Visibility = Visibility.Visible;
