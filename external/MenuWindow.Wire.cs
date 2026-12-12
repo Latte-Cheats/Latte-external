@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using Latte.Modules;
+
+namespace Latte;
+
+// Phase 2 wiring: the latte-gy GUI is visual-only by design. This file is where every mapped control in the shell
+// drives the real Latte modules. The GUI script stays untouched; we hook its own controls by their x:Name through
+// FindName, push the new value into shimValues, then fire SettingsChanged -> ModuleHost -> GameplayModule.
+public partial class MenuWindow
+{
+    [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
+    [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr hwnd, out uint affinity);
+
+    ModuleHost? moduleHost;
+    DispatcherTimer? statusTimer;
+    bool wired;
+    static readonly string[] rivalsOnlyBanner = new[] { "Rivals" };
+
+    // Entry: called from the GUI's own ctor completion via Loaded. Hook it once.
+    void EnsureWired()
+    {
+        if (wired) return;
+        wired = true;
+
+        // 1. Seed shimValues from the catalog defaults. Every mapped control then overwrites its slot with the
+        //    current GUI reading, so the first ControlSettings snapshot reflects what the user sees.
+        foreach (var kv in ControlCatalog.Normalize(new Dictionary<string, string>()))
+            shimValues[kv.Key] = kv.Value;
+
+        PullInitialValues();
+        LockGamesToRivals();
+
+        // 2. Create the ModuleHost. All feature modules (GameplayModule, LocalHudModule, ...) live under it; it
+        //    gets log routing through AddLog so each module's lines appear in the Live Log.
+        try
+        {
+            moduleHost = new ModuleHost(ModuleRegistration.Create(), CurrentSettings, "Latte", AddLog);
+        }
+        catch (Exception e) { AddLog("Module host failed to start: " + e.Message); }
+
+        // 3. Hook every mapped control's event to drive ControlSettings in real time.
+        HookDashboard();
+        HookAimbot();
+        HookTrigger();
+        HookEsp();
+        HookSettings();
+
+        // 4. Status pill ticker: GameState.Attached / GameState.Live drives the pill every 300 ms.
+        statusTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        statusTimer.Tick += (_, _) => RefreshAttachedPill();
+        statusTimer.Start();
+
+        // 5. Stream-proof: if the user already had it on from the GUI's saved settings, apply the affinity now.
+        var hwnd = new WindowInteropHelper(this).EnsureHandle();
+        if (shimValues.TryGetValue("ui.streamproof", out var v) && bool.TryParse(v, out var sp) && sp)
+            ApplyStreamProof(true, hwnd);
+    }
+
+    // ---- initial pull: read the GUI's current control state into shimValues before the module host starts.
+    void PullInitialValues()
+    {
+        // Rivals-friendly defaults for the gates the GUI does not expose as separate controls. The user can still
+        // override these from a config file, but with the GUI only exposing master toggles + sliders these let the
+        // aim / trigger modules behave sensibly against other players on the Rivals preset.
+        PushBool("aim.team",     true);
+        PushBool("aim.visible",  true);
+        PushBool("aim.health",   true);
+        PushBool("trigger.team",    true);
+        PushBool("trigger.visible", true);
+        PushBool("trigger.health",  true);
+
+        PushBool("aim.enabled",   (FindName("ModAim")    as ToggleButton)?.IsChecked == true);
+        PushBool("rage.enabled",  (FindName("ModSilent") as ToggleButton)?.IsChecked == true);
+        PushBool("trigger.enabled", (FindName("ModTrigger") as ToggleButton)?.IsChecked == true);
+        PushBool("esp.enabled",   (FindName("EspMaster") as ToggleButton)?.IsChecked == true);
+        PushNum("aim.fov",        FindName("AaFov") as Slider, 10, 250);
+        PushNum("aim.smooth",     FindName("AaSmooth") as Slider, 0, 45, scale: .45);
+        PushNum("trigger.delay",  FindName("TrDelay") as Slider, 0, 100);
+        PushNum("trigger.burst",  FindName("TrBurst") as Slider, 1, 10);
+        PushNum("esp.range",      FindName("EspDist") as Slider, 50, 2000);
+        PushBool("esp.box",       (FindName("EspBoxes")    as ToggleButton)?.IsChecked == true);
+        PushBool("esp.names",     (FindName("EspNames")    as ToggleButton)?.IsChecked == true);
+        PushBool("esp.health",    (FindName("EspHealth")   as ToggleButton)?.IsChecked == true);
+        PushBool("esp.distance",  (FindName("EspDistance") as ToggleButton)?.IsChecked == true);
+        PushBool("esp.skeleton",  (FindName("EspSkeleton") as ToggleButton)?.IsChecked == true);
+        PushBool("esp.weapons",   (FindName("EspWeapon")   as ToggleButton)?.IsChecked == true);
+        PushChoice("esp.style",   FindName("EspBoxType") as ComboBox, new()
+        {
+            ["Corner"] = "Corner", ["Full"] = "Full", ["3D"] = "Filled",
+        });
+        PushBool("ui.streamproof", (FindName("StreamProof") as ToggleButton)?.IsChecked == true);
+    }
+
+    // ---- Dashboard: four module master switches + the five summary sliders.
+    void HookDashboard()
+    {
+        HookToggle("ModAim",     "aim.enabled");
+        HookToggle("ModSilent",  "rage.enabled");
+        HookToggle("ModTrigger", "trigger.enabled");
+        HookToggle("EspMaster",  "esp.enabled");
+        HookSlider("AaFov",    "aim.fov",       10, 250);
+        HookSlider("AaSmooth", "aim.smooth",     0,  45, scale: .45);
+        HookSlider("TrDelay",  "trigger.delay",  0, 100);
+        HookSlider("TrBurst",  "trigger.burst",  1,  10);
+        HookSlider("EspDist",  "esp.range",     50, 2000);
+    }
+
+    // ---- Aimbot page: already hit by AaFov/AaSmooth on the Dashboard; no extra controls on the Aimbot page map
+    // one-to-one into ControlSettings keys yet. The GUI's AbSmooth/AbReact/AbJit/AbRand/AbDist/AbThick live purely
+    // as cosmetic knobs until matching module hooks exist.
+    void HookAimbot() { /* phase 2a: Dashboard sliders cover the real keys */ }
+
+    // ---- Trigger page: covered by TrDelay / TrBurst on the Dashboard; no extra toggles needed.
+    void HookTrigger() { /* covered by HookDashboard */ }
+
+    // ---- ESP page: the ten toggles, the box-type combo, the distance slider.
+    void HookEsp()
+    {
+        HookToggle("EspBoxes",    "esp.box");
+        HookToggle("EspNames",    "esp.names");
+        HookToggle("EspHealth",   "esp.health");
+        HookToggle("EspDistance", "esp.distance");
+        HookToggle("EspSkeleton", "esp.skeleton");
+        HookToggle("EspWeapon",   "esp.weapons");
+        // EspHeadDot, EspTracers, EspChams, EspLook, EspOutline, VsFont, VsLine have no catalog key - visual only.
+        if (FindName("EspBoxType") is ComboBox box)
+            box.SelectionChanged += (_, _) => PushChoice("esp.style", box, new()
+            {
+                ["Corner"] = "Corner", ["Full"] = "Full", ["3D"] = "Filled",
+            }, fire: true);
+    }
+
+    // ---- Settings page: stream-proof wires to SetWindowDisplayAffinity.
+    void HookSettings()
+    {
+        if (FindName("StreamProof") is not ToggleButton sp) return;
+        sp.Checked   += (_, _) => { PushBool("ui.streamproof", true);  ApplyStreamProof(true, Handle); Fire("ui.streamproof"); };
+        sp.Unchecked += (_, _) => { PushBool("ui.streamproof", false); ApplyStreamProof(false, Handle); Fire("ui.streamproof"); };
+    }
+
+    IntPtr Handle => new WindowInteropHelper(this).Handle;
+
+    void ApplyStreamProof(bool enabled, IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        uint desired = enabled ? 0x11u : 0u;
+        bool ok = SetWindowDisplayAffinity(hwnd, desired);
+        if (!ok) { AddLog("Stream-proof could not be applied by Windows"); return; }
+        if (GetWindowDisplayAffinity(hwnd, out var actual) && actual != desired)
+            AddLog("Stream-proof affinity read-back mismatched");
+    }
+
+    // ---- Attached / Injected pill. StatusText and StatusDot / StatusHalo are the GUI's own pill elements.
+    DateTime nextMismatchNotice = DateTime.MinValue;
+    void RefreshAttachedPill()
+    {
+        bool live = GameState.Frame != null;
+        bool attached = GameState.Attached;
+        bool mismatch = GameState.MismatchDetected;
+        bool injected = live && (GameState.Live.Rage || GameState.Live.Aim || GameState.Live.Trigger || GameState.Live.Flight || GameState.Live.FreeCamera);
+
+        string label; string brushKey;
+        if (injected)       { label = "Injected";         brushKey = "Success"; }
+        else if (live || attached) { label = "Attached";  brushKey = "Success"; }
+        else if (mismatch)  { label = "Build mismatch";   brushKey = "Danger";  }
+        else                { label = "Not attached";     brushKey = "Warning"; }
+
+        if (StatusText != null && StatusText.Text != label) StatusText.Text = label;
+        foreach (var dot in new Shape?[] { StatusDot, StatusHalo })
+            dot?.SetResourceReference(Shape.FillProperty, brushKey);
+
+        if (mismatch && DateTime.UtcNow > nextMismatchNotice)
+        {
+            nextMismatchNotice = DateTime.UtcNow.AddSeconds(30);
+            AddLog($"Build mismatch: expected {GameLayout.ClientVersion}/{GameLayout.ImageSize} got {GameState.MismatchActualVersion}/{GameState.MismatchActualSize}");
+        }
+    }
+
+    // ---- Games page: Rivals-only for this release. The other presets stay in GamePresets.All (so the data model
+    // doesn't change) but the GamesList ItemsSource is rewritten right after InitGames runs.
+    void LockGamesToRivals()
+    {
+        if (FindName("GamesList") is not ItemsControl list) return;
+        var only = GamePreset.All.Where(g => g.Name == "Rivals").Select(g => new GameCard(g, true)).ToList();
+        list.ItemsSource = only;
+    }
+
+    // ---- primitive push helpers.
+    void PushBool(string key, bool value)
+    {
+        var s = value.ToString();
+        if (shimValues.TryGetValue(key, out var prev) && prev == s) return;
+        shimValues[key] = s;
+    }
+    void PushNum(string key, Slider? slider, double min, double max, double scale = 0)
+    {
+        if (slider == null) return;
+        double v = scale > 0 ? slider.Value * scale : slider.Value;
+        v = Math.Clamp(v, min, max);
+        shimValues[key] = v.ToString(CultureInfo.InvariantCulture);
+    }
+    void PushChoice(string key, ComboBox? box, Dictionary<string, string> map, bool fire = false)
+    {
+        if (box == null) return;
+        string? content = (box.SelectedItem as ComboBoxItem)?.Content as string;
+        if (content != null && map.TryGetValue(content, out var mapped))
+        {
+            shimValues[key] = mapped;
+            if (fire) Fire(key);
+        }
+    }
+
+    // ---- hook helpers: Toggle / Slider that push into shimValues AND fire SettingsChanged.
+    void HookToggle(string name, string key)
+    {
+        if (FindName(name) is not ToggleButton tb) return;
+        tb.Checked   += (_, _) => { PushBool(key, true);  Fire(key); };
+        tb.Unchecked += (_, _) => { PushBool(key, false); Fire(key); };
+    }
+    void HookSlider(string name, string key, double min, double max, double scale = 0)
+    {
+        if (FindName(name) is not Slider sl) return;
+        sl.ValueChanged += (_, _) => { PushNum(key, sl, min, max, scale); Fire(key); };
+    }
+
+    void Fire(string key)
+    {
+        SettingsChanged?.Invoke(new SettingsChange(CurrentSettings, new[] { key }, "ui"));
+        try { moduleHost?.Apply(new SettingsChange(CurrentSettings, new[] { key }, "ui")); }
+        catch (Exception e) { AddLog("Settings apply failed: " + e.Message); }
+    }
+
+    // ---- hook EnsureWired into the window's lifecycle without touching the GUI script.
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        Dispatcher.BeginInvoke(new Action(EnsureWired), DispatcherPriority.Loaded);
+    }
+}

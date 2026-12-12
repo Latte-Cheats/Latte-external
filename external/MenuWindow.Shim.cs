@@ -50,9 +50,12 @@ public partial class MenuWindow
         if (StatusText != null) StatusText.Text = value;
     }
 
-    // ---- overlay viewport. Phase 2 drives the HUD-overlay-aware pieces from this. For now, store and ignore.
-    OverlayViewport overlayViewport;
-    public void SetOverlayViewport(OverlayViewport viewport) { overlayViewport = viewport; }
+    // ---- overlay viewport. Routed into the ModuleHost so IOverlayModule modules (GameplayModule, LocalHudModule)
+    // track Roblox's client rect each tick.
+    public void SetOverlayViewport(OverlayViewport viewport)
+    {
+        try { moduleHost?.SetViewport(viewport); } catch { /* host logs its own */ }
+    }
 
     // ---- loading splash. Phase 2 may surface a slim progress line in the status pill. Phase 1: no-op.
     public void ShowLoading(double progress) { /* phase 2 */ }
@@ -72,5 +75,11 @@ public partial class MenuWindow
 
     // The GUI's own Close_Click calls base Close(), which with ShutdownMode.OnExplicitShutdown would hide the window
     // but leave the app running. Route Closed through CloseRequested so OverlayHost can call app.Shutdown().
-    protected override void OnClosed(EventArgs e) { base.OnClosed(e); CloseRequested?.Invoke(); }
+    protected override void OnClosed(EventArgs e)
+    {
+        try { moduleHost?.Dispose(); } catch { /* ignore */ }
+        statusTimer?.Stop();
+        base.OnClosed(e);
+        CloseRequested?.Invoke();
+    }
 }
