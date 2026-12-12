@@ -53,6 +53,17 @@ public partial class MenuWindow
             shimValues[kv.Key] = kv.Value;
         shimValues["aim.team"] = "True"; shimValues["aim.visible"] = "True"; shimValues["aim.health"] = "True";
         shimValues["trigger.team"] = "True"; shimValues["trigger.visible"] = "True"; shimValues["trigger.health"] = "True";
+        // ESP gate: EspDrawing.Draw returns early when esp.players is False (the catalog default), which hid every
+        // player box, name and health bar even with EspMaster on. The new GUI's "Players" checkbox is now x:Name'd
+        // and hooked, but this seed makes the gate open from the very first tick so the Dashboard's EspMaster works
+        // on its own if the user never visits the ESP page.
+        shimValues["esp.players"] = "True";
+        // Character (move.*): master gate + reasonable key modes so Dashboard toggles come up armed. The individual
+        // features still require their own toggle before anything writes to Humanoid.
+        shimValues["move.enabled"] = "True";
+        shimValues["move.fly.mode"] = "Toggle";
+        shimValues["move.noclip.key.mode"] = "Always";
+        shimValues["move.speed.key.mode"] = "Always";
         shimValues["misc.active"] = "Off";
         try
         {
@@ -85,6 +96,7 @@ public partial class MenuWindow
         HookAimbot();
         HookTrigger();
         HookEsp();
+        HookCharacter();
         HookKeybinds();
         HookSettings();
 
@@ -120,9 +132,19 @@ public partial class MenuWindow
         shimValues["misc.active"] = "Off";
 
         PushBool("aim.enabled",   (FindName("ModAim")    as ToggleButton)?.IsChecked == true);
-        PushBool("rage.enabled",  (FindName("ModSilent") as ToggleButton)?.IsChecked == true);
+        // Magic Bullet was removed from the Dashboard - no GUI binding for rage.enabled remains, so clamp off.
+        PushBool("rage.enabled",  false);
         PushBool("trigger.enabled", (FindName("ModTrigger") as ToggleButton)?.IsChecked == true);
         PushBool("esp.enabled",   (FindName("EspMaster") as ToggleButton)?.IsChecked == true);
+        PushBool("esp.players",   (FindName("EspPlayers") as ToggleButton)?.IsChecked == true);
+        // Character card on the Dashboard: master toggle + per-feature toggles + the two speed sliders.
+        PushBool("move.enabled",       (FindName("ModChar") as ToggleButton)?.IsChecked == true);
+        PushBool("move.flight",        (FindName("CharFlight") as ToggleButton)?.IsChecked == true);
+        PushBool("move.noclip",        (FindName("CharNoclip") as ToggleButton)?.IsChecked == true);
+        PushBool("move.infinitejump",  (FindName("CharInfJump") as ToggleButton)?.IsChecked == true);
+        PushBool("move.speed.enabled", (FindName("CharSpeed") as ToggleButton)?.IsChecked == true);
+        PushNum("move.flight.speed",   FindName("CharFlySpeed") as Slider, 1, 150);
+        PushNum("move.speed",          FindName("CharWalkMult") as Slider, 1, 3);
         PushNum("aim.fov",        FindName("AaFov") as Slider, 10, 250);
         PushNum("aim.smooth",     FindName("AaSmooth") as Slider, 0, 45, scale: .45);
         PushNum("trigger.delay",  FindName("TrDelay") as Slider, 0, 100);
@@ -145,7 +167,7 @@ public partial class MenuWindow
     void HookDashboard()
     {
         HookToggle("ModAim",     "aim.enabled");
-        HookToggle("ModSilent",  "rage.enabled");
+        // ModSilent was deleted when the Dashboard's Magic Bullet card was swapped for Character.
         HookToggle("ModTrigger", "trigger.enabled");
         HookToggle("EspMaster",  "esp.enabled");
         HookSlider("AaFov",    "aim.fov",       10, 250);
@@ -166,6 +188,7 @@ public partial class MenuWindow
     // ---- ESP page: the ten toggles, the box-type combo, the distance slider.
     void HookEsp()
     {
+        HookToggle("EspPlayers",  "esp.players");
         HookToggle("EspBoxes",    "esp.box");
         HookToggle("EspNames",    "esp.names");
         HookToggle("EspHealth",   "esp.health");
@@ -180,7 +203,56 @@ public partial class MenuWindow
             }, fire: true);
     }
 
-    // ---- Keybind buttons: Aim / Magic Bullet / Trigger. Click the button to enter capture; the next key or mouse
+    // ---- Character card (Dashboard) + PageCharacter: map every control into its move.* catalog key. The Dashboard
+    // card has the master ModChar toggle plus Flight/Noclip/InfJump/Speed on-switches and the two main speed sliders,
+    // all mirrored on PageCharacter with per-feature keybinds and mode (Always/Hold/Toggle) segments.
+    void HookCharacter()
+    {
+        // Dashboard card
+        HookToggle("ModChar",      "move.enabled");
+        HookToggle("CharFlight",   "move.flight");
+        HookToggle("CharNoclip",   "move.noclip");
+        HookToggle("CharInfJump",  "move.infinitejump");
+        HookToggle("CharSpeed",    "move.speed.enabled");
+        HookSlider("CharFlySpeed", "move.flight.speed", 1, 150);
+        HookSlider("CharWalkMult", "move.speed",        1, 3);
+        // Dashboard keybind buttons (share the same capture pipeline as Aim/Trigger)
+        HookKeyButton("CharFlyKey",    "move.fly");
+        HookKeyButton("CharNoclipKey", "move.noclip.key");
+        HookKeyButton("CharSpeedKey",  "move.speed.key");
+        // PageCharacter deep controls (mirror into the same keys so the two pages stay in sync)
+        HookToggle("PcFlight",  "move.flight");
+        HookToggle("PcNoclip",  "move.noclip");
+        HookToggle("PcSpeed",   "move.speed.enabled");
+        HookToggle("PcInfJump", "move.infinitejump");
+        HookToggle("PcTeleport","move.teleport");
+        HookSlider("PcFlySpeed",  "move.flight.speed", 1, 150);
+        HookSlider("PcSpeedMult", "move.speed",        1, 3);
+        HookKeyButton("PcFlyKey",    "move.fly");
+        HookKeyButton("PcNoclipKey", "move.noclip.key");
+        HookKeyButton("PcSpeedKey",  "move.speed.key");
+        HookKeyButton("PcJumpKey",   "move.jump");
+        HookKeyButton("PcTpKey",     "move.tp");
+        // Mode segments. Each RadioButton flips the matching *.key.mode catalog key.
+        HookModeSegment("PcFlyHold",      "PcFlyToggle",    null,            "move.fly.mode");
+        HookModeSegment("PcNoclipAlways", "PcNoclipHold",   "PcNoclipToggle","move.noclip.key.mode");
+        HookModeSegment("PcSpeedAlways",  "PcSpeedHold",    "PcSpeedToggle", "move.speed.key.mode");
+    }
+
+    void HookModeSegment(string alwaysOrHoldName, string secondName, string? thirdName, string key)
+    {
+        void Bind(string name, string value)
+        {
+            if (FindName(name) is RadioButton rb)
+                rb.Checked += (_, _) => { shimValues[key] = value; Fire(key); };
+        }
+        // First name slot: "Always" when 3-way, "Hold" when 2-way (Fly uses just Hold/Toggle).
+        Bind(alwaysOrHoldName, thirdName == null ? "Hold" : "Always");
+        Bind(secondName,       thirdName == null ? "Toggle" : "Hold");
+        if (thirdName != null) Bind(thirdName, "Toggle");
+    }
+
+    // ---- Keybind buttons: Aim / Trigger / Character. Click the button to enter capture; the next key or mouse
     // button becomes the bind. Mode radios flip aim.key.mode Hold / Toggle in ControlSettings. Each push also fires
     // Fire(key) so ModuleHost picks it up live.
     Button? captureButton;
@@ -188,7 +260,6 @@ public partial class MenuWindow
     void HookKeybinds()
     {
         HookKeyButton("AaKeyBtn", "aim.key");
-        HookKeyButton("SaKeyBtn", "rage.key");   // Magic Bullet row maps to rage.key under the hood
         HookKeyButton("TrKeyBtn", "trigger.key");
         if (FindName("AaModeHold") is RadioButton hold)
             hold.Checked += (_, _) => { shimValues["aim.key.mode"] = "Hold"; Fire("aim.key.mode"); };

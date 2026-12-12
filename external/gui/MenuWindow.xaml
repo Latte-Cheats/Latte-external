@@ -273,6 +273,7 @@
                             <RadioButton x:Name="NavDashboard" Style="{StaticResource NavItem}" Content="Dashboard" Tag="{StaticResource Icon.Dashboard}" IsChecked="True" Checked="Nav_Checked"/>
                             <RadioButton x:Name="NavAimbot"    Style="{StaticResource NavItem}" Content="Aimbot"    Tag="{StaticResource Icon.Aim}"       Checked="Nav_Checked"/>
                             <RadioButton x:Name="NavVisuals"   Style="{StaticResource NavItem}" Content="Visuals"   Tag="{StaticResource Icon.Eye}"       Checked="Nav_Checked"/>
+                            <RadioButton x:Name="NavCharacter" Style="{StaticResource NavItem}" Content="Character" Tag="{StaticResource Icon.Sliders}"   Checked="Nav_Checked"/>
                             <RadioButton x:Name="NavMisc"      Style="{StaticResource NavItem}" Content="Misc"      Tag="{StaticResource Icon.Sliders}"   Checked="Nav_Checked"/>
                             <RadioButton x:Name="NavGames"     Style="{StaticResource NavItem}" Content="Games"     Tag="{StaticResource Icon.Gamepad}"   Checked="Nav_Checked"/>
                             <TextBlock Text="SYSTEM" Style="{StaticResource Overline}" Margin="6,16,0,8"/>
@@ -678,53 +679,56 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <!-- Magic Bullet -->
+                                    <!-- Character -->
                                     <Border Grid.Column="2" Style="{StaticResource Card}">
                                         <StackPanel>
                                             <Grid>
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                <Border Style="{StaticResource IconChip}"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Target}"/></Border>
+                                                <Border Style="{StaticResource IconChip}"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Sliders}"/></Border>
                                                 <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                                    <TextBlock Text="Magic Bullet" Style="{StaticResource CardTitle}"/>
-                                                    <TextBlock Text="Guided rounds" Style="{StaticResource CardSub}"/>
+                                                    <TextBlock Text="Character" Style="{StaticResource CardTitle}"/>
+                                                    <TextBlock Text="Movement &amp; mobility" Style="{StaticResource CardSub}"/>
                                                 </StackPanel>
-                                                <CheckBox x:Name="ModSilent" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                                <CheckBox x:Name="ModChar" Grid.Column="2" Style="{StaticResource Switch}"/>
                                             </Grid>
                                             <TextBlock Style="{StaticResource CardDesc}" Margin="0,14,0,12"
-                                                       Text="Steers every round at the chosen bone - no visible aim shift, no cursor flick. Calibrates on the first shot of the match."/>
+                                                       Text="Flight, infinite jump, noclip, and walk-speed overrides. Each armed with its own key - press to toggle, release to restore."/>
                                             <Border Style="{StaticResource Divider}" Margin="0,0,0,6"/>
                                             <Grid Style="{StaticResource Row}">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                                <TextBlock Text="Mode" Style="{StaticResource Label}"/>
-                                                <ComboBox Grid.Column="1"><ComboBoxItem Content="Hit scan"/><ComboBoxItem Content="Projectile"/></ComboBox>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="Flight" Style="{StaticResource Label}"/>
+                                                <Button x:Name="CharFlyKey" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource KeyButton}" Content="F"/>
+                                                <CheckBox x:Name="CharFlight" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                            </Grid>
+                                            <Grid Style="{StaticResource Row}">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="Noclip" Style="{StaticResource Label}"/>
+                                                <Button x:Name="CharNoclipKey" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource KeyButton}" Content="N"/>
+                                                <CheckBox x:Name="CharNoclip" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                            </Grid>
+                                            <Grid Style="{StaticResource Row}">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="Infinite jump" Style="{StaticResource Label}"/>
+                                                <TextBlock Grid.Column="1" Style="{StaticResource Value}" HorizontalAlignment="Left" VerticalAlignment="Center" Text="Spacebar"/>
+                                                <CheckBox x:Name="CharInfJump" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                            </Grid>
+                                            <Grid Style="{StaticResource Row}">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="Walk speed" Style="{StaticResource Label}"/>
+                                                <Button x:Name="CharSpeedKey" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource KeyButton}" Content="B"/>
+                                                <CheckBox x:Name="CharSpeed" Grid.Column="2" Style="{StaticResource Switch}"/>
                                             </Grid>
                                             <Grid Style="{StaticResource Row}">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
-                                                <TextBlock Text="FOV" Style="{StaticResource Label}"/>
-                                                <Slider x:Name="SaFov" Grid.Column="1" Minimum="10" Maximum="360" Value="180"/>
-                                                <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=SaFov, StringFormat={}{0:0} px}"/>
+                                                <TextBlock Text="Fly speed" Style="{StaticResource Label}"/>
+                                                <Slider x:Name="CharFlySpeed" Grid.Column="1" Minimum="1" Maximum="150" Value="32"/>
+                                                <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=CharFlySpeed, StringFormat={}{0:0}}"/>
                                             </Grid>
                                             <Grid Style="{StaticResource Row}">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
-                                                <TextBlock Text="Hit chance" Style="{StaticResource Label}"/>
-                                                <Slider x:Name="SaHit" Grid.Column="1" Minimum="0" Maximum="100" Value="100"/>
-                                                <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=SaHit, StringFormat={}{0:0} %}"/>
-                                            </Grid>
-                                            <Grid Style="{StaticResource Row}">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                                <TextBlock Text="Target bone" Style="{StaticResource Label}"/>
-                                                <ComboBox Grid.Column="1"><ComboBoxItem Content="Head"/><ComboBoxItem Content="Neck"/><ComboBoxItem Content="Torso"/><ComboBoxItem Content="Random"/></ComboBox>
-                                            </Grid>
-                                            <UniformGrid Columns="2" Margin="0,4,0,4">
-                                                <CheckBox Content="Wall check" IsChecked="True"/>
-                                                <CheckBox Content="Prediction"/>
-                                                <CheckBox Content="Visible check"/>
-                                                <CheckBox Content="Auto shot"/>
-                                            </UniformGrid>
-                                            <Grid Style="{StaticResource Row}">
-                                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                <TextBlock Text="Auto-shot key" Style="{StaticResource Label}"/>
-                                                <Button x:Name="SaKeyBtn" Grid.Column="1" Style="{StaticResource KeyButton}" Content="Mouse 2"/>
+                                                <TextBlock Text="Walk mult" Style="{StaticResource Label}"/>
+                                                <Slider x:Name="CharWalkMult" Grid.Column="1" Minimum="1" Maximum="3" Value="1.25" TickFrequency="0.05" IsSnapToTickEnabled="True"/>
+                                                <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=CharWalkMult, StringFormat={}{0:0.00}x}"/>
                                             </Grid>
                                         </StackPanel>
                                     </Border>
@@ -783,7 +787,7 @@
                                             <Grid>
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
                                                 <StackPanel>
-                                                    <CheckBox Content="Players" IsChecked="True"/>
+                                                    <CheckBox x:Name="EspPlayers" Content="Players" IsChecked="True"/>
                                                     <CheckBox Content="Boxes" IsChecked="{Binding IsChecked, ElementName=EspBoxes, Mode=TwoWay}"/>
                                                     <CheckBox Content="Names" IsChecked="{Binding IsChecked, ElementName=EspNames, Mode=TwoWay}"/>
                                                     <CheckBox Content="Health bars" IsChecked="{Binding IsChecked, ElementName=EspHealth, Mode=TwoWay}"/>
@@ -1303,6 +1307,149 @@
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
+                            </Grid>
+
+                            <!-- ========== CHARACTER ========== -->
+                            <Grid x:Name="PageCharacter" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="16"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+                                <!-- Flight -->
+                                <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource IconChip}"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Sliders}"/></Border>
+                                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="Flight" Style="{StaticResource CardTitle}"/>
+                                                <TextBlock Text="Free vertical movement" Style="{StaticResource CardSub}"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="PcFlight" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                        </Grid>
+                                        <TextBlock Style="{StaticResource CardDesc}" Margin="0,14,0,12"
+                                                   Text="Press the key to arm. WASD + Space + Ctrl drive motion while active. Speed slider sets studs per second."/>
+                                        <Border Style="{StaticResource Divider}" Margin="0,0,0,6"/>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Key" Style="{StaticResource Label}"/>
+                                            <Border Grid.Column="1" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                    BorderThickness="1" CornerRadius="9" Padding="3">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton x:Name="PcFlyHold" Style="{StaticResource Segment}" GroupName="PcFlyMode" Content="Hold"/>
+                                                    <RadioButton x:Name="PcFlyToggle" Style="{StaticResource Segment}" GroupName="PcFlyMode" Content="Toggle" IsChecked="True"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Button x:Name="PcFlyKey" Grid.Column="2" Style="{StaticResource KeyButton}" Content="F"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Speed" Style="{StaticResource Label}"/>
+                                            <Slider x:Name="PcFlySpeed" Grid.Column="1" Minimum="1" Maximum="150" Value="32"/>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=PcFlySpeed, StringFormat={}{0:0}}"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Noclip -->
+                                <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource IconChip}"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Sliders}"/></Border>
+                                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="Noclip" Style="{StaticResource CardTitle}"/>
+                                                <TextBlock Text="Walk through walls" Style="{StaticResource CardSub}"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="PcNoclip" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                        </Grid>
+                                        <TextBlock Style="{StaticResource CardDesc}" Margin="0,14,0,12"
+                                                   Text="Drops collision between the local character and the world. Doors, props, and most map geometry stop blocking movement."/>
+                                        <Border Style="{StaticResource Divider}" Margin="0,0,0,6"/>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Key" Style="{StaticResource Label}"/>
+                                            <Border Grid.Column="1" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                    BorderThickness="1" CornerRadius="9" Padding="3">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton x:Name="PcNoclipAlways" Style="{StaticResource Segment}" GroupName="PcNoclipMode" Content="Always" IsChecked="True"/>
+                                                    <RadioButton x:Name="PcNoclipHold" Style="{StaticResource Segment}" GroupName="PcNoclipMode" Content="Hold"/>
+                                                    <RadioButton x:Name="PcNoclipToggle" Style="{StaticResource Segment}" GroupName="PcNoclipMode" Content="Toggle"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Button x:Name="PcNoclipKey" Grid.Column="2" Style="{StaticResource KeyButton}" Content="N"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Walk speed -->
+                                <Border Grid.Row="2" Style="{StaticResource Card}" VerticalAlignment="Top">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource IconChip}"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Sliders}"/></Border>
+                                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="Walk speed" Style="{StaticResource CardTitle}"/>
+                                                <TextBlock Text="Multiply ground movement" Style="{StaticResource CardSub}"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="PcSpeed" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                        </Grid>
+                                        <TextBlock Style="{StaticResource CardDesc}" Margin="0,14,0,12"
+                                                   Text="Rewrites Humanoid.WalkSpeed each tick while armed. Multiplier is applied over the server-sent value."/>
+                                        <Border Style="{StaticResource Divider}" Margin="0,0,0,6"/>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Key" Style="{StaticResource Label}"/>
+                                            <Border Grid.Column="1" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                    BorderThickness="1" CornerRadius="9" Padding="3">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton x:Name="PcSpeedAlways" Style="{StaticResource Segment}" GroupName="PcSpeedMode" Content="Always" IsChecked="True"/>
+                                                    <RadioButton x:Name="PcSpeedHold" Style="{StaticResource Segment}" GroupName="PcSpeedMode" Content="Hold"/>
+                                                    <RadioButton x:Name="PcSpeedToggle" Style="{StaticResource Segment}" GroupName="PcSpeedMode" Content="Toggle"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Button x:Name="PcSpeedKey" Grid.Column="2" Style="{StaticResource KeyButton}" Content="B"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Multiplier" Style="{StaticResource Label}"/>
+                                            <Slider x:Name="PcSpeedMult" Grid.Column="1" Minimum="1" Maximum="3" Value="1.25" TickFrequency="0.05" IsSnapToTickEnabled="True"/>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=PcSpeedMult, StringFormat={}{0:0.00}x}"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Jump -->
+                                <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource IconChip}"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Sliders}"/></Border>
+                                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="Jump" Style="{StaticResource CardTitle}"/>
+                                                <TextBlock Text="Infinite air jumps" Style="{StaticResource CardSub}"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="PcInfJump" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                        </Grid>
+                                        <TextBlock Style="{StaticResource CardDesc}" Margin="0,14,0,12"
+                                                   Text="Every press of the jump key resets the grounded-only lock. Bound to Spacebar - Roblox's own jump key."/>
+                                        <Border Style="{StaticResource Divider}" Margin="0,0,0,6"/>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Jump key" Style="{StaticResource Label}"/>
+                                            <Button x:Name="PcJumpKey" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource KeyButton}" Content="Space"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Teleport to cursor" Style="{StaticResource Label}"/>
+                                            <CheckBox x:Name="PcTeleport" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Teleport key" Style="{StaticResource Label}"/>
+                                            <Button x:Name="PcTpKey" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource KeyButton}" Content="Mouse 3"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
                             </Grid>
 
                             <!-- ========== CONFIG ========== -->

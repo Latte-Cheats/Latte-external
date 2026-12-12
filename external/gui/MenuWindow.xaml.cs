@@ -20,6 +20,7 @@ public partial class MenuWindow : Window
         ["Dashboard"] = "Configure modules, monitor status and manage your setup.",
         ["Aimbot"]    = "Fine-tune targeting, humanization and the FOV circle.",
         ["Visuals"]   = "Choose what the overlay draws and how it looks.",
+        ["Character"] = "Flight, noclip, jump and walk-speed overrides with per-feature keybinds.",
         ["Misc"]      = "Interface, performance and notification preferences.",
         ["Config"]    = "Save, load and share your setups.",
         ["Console"]   = "Live output from the overlay and loader.",
@@ -115,7 +116,7 @@ public partial class MenuWindow : Window
 
     private void ShowPage(string name)
     {
-        foreach (var page in new FrameworkElement[] { PageDashboard, PageGames, PageAimbot, PageVisuals, PageMisc, PageConfig, PageConsole, PageSettings })
+        foreach (var page in new FrameworkElement[] { PageDashboard, PageGames, PageAimbot, PageVisuals, PageCharacter, PageMisc, PageConfig, PageConsole, PageSettings })
             page.Visibility = page.Name == "Page" + name ? Visibility.Visible : Visibility.Collapsed;
 
         PageTitle.Text = name;

@@ -99,7 +99,7 @@ public partial class MenuWindow
             s.ValueChanged += (_, _) => OnSettingChanged();
         foreach (var c in new ToggleButton[] { ShineSwitch, AnimSwitch, SidebarFade, HomePreview, HomeLog, HomeDetected, CycleAnims, FloorRing, StreamProof,
                                                WmShow, WmGame, WmFps, WmSession, WmPing, WmUser, WmClock,
-                                               ModAim, ModSilent, ModTrigger, EspMaster })
+                                               ModAim, ModChar, ModTrigger, EspMaster })
         {
             c.Checked += (_, _) => OnSettingChanged();
             c.Unchecked += (_, _) => OnSettingChanged();
