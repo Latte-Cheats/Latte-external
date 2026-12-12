@@ -61,8 +61,10 @@ public sealed class OverlayHost : IDisposable
         // Tool window: no taskbar button or Alt+Tab tile; no visible startup window.
         var ex=GetWindowLongPtr(overlay,-20).ToInt64();SetWindowLongPtr(overlay,-20,new IntPtr(inspectable?(ex|0x40000)&~0x80:(ex|0x80)&~0x40000));
         HwndSource.FromHwnd(overlay)?.AddHook(Message);
-        hotkey=RegisterHotKey(overlay,71,0x4000,0x2E);
-        if(!hotkey)menu.AddLog("Delete is reserved by another app; use the tray toggle");
+        // Dropped the hardcoded Delete global hotkey. MenuWindow.Latte.InitMenuKey owns the menu toggle now via
+        // GetAsyncKeyState polling, so the key is whatever the user picked in Settings (default Alt). Keeping the
+        // Delete registration meant Delete AND the user's chosen key both toggled, which was the bug report.
+        hotkey=false;
         var context=new Forms.ContextMenuStrip();state=new Forms.ToolStripMenuItem("Waiting for Roblox Player") {Enabled=false};context.Items.Add(state);
         context.Items.Add("Show / hide menu",null,(_,_)=>Toggle());
         context.Items.Add("Exit Latte",null,(_,_)=>app.Shutdown());
@@ -77,7 +79,7 @@ public sealed class OverlayHost : IDisposable
         if(!diagnosticWindow)app.Dispatcher.BeginInvoke(new Action(()=>
         {
             if(target==IntPtr.Zero)new LaunchNotice("Roblox is not open","Latte is waiting in your system tray. Open Roblox Player to continue.").Show();
-            else menu.AddLog("Roblox Player is ready · Delete shows/hides the menu");
+            else menu.AddLog("Roblox Player is ready · the menu key shows/hides the menu (change it in Settings)");
         }));
     }
     IntPtr Message(IntPtr h,int message,IntPtr w,IntPtr l,ref bool handled){if(message==0x0312&&w.ToInt32()==71){Toggle();handled=true;}return IntPtr.Zero;}
@@ -164,7 +166,7 @@ public sealed class OverlayHost : IDisposable
         lastPlacedX=p.X;lastPlacedY=p.Y;lastPlacedW=width;lastPlacedH=height;
         if(!menu.IsVisible)menu.Show();
         SetWindowPos(overlay,new IntPtr(-1),p.X,p.Y,width,height,0x0010);
-        if(!ready){loadingProgress=Math.Min(1,loadingProgress+.08);menu.ShowLoading(loadingProgress);if(loadingProgress>=1){ready=true;menu.FinishLoading();menu.AddLog("Overlay ready · Delete toggles menu");}}
+        if(!ready){loadingProgress=Math.Min(1,loadingProgress+.08);menu.ShowLoading(loadingProgress);if(loadingProgress>=1){ready=true;menu.FinishLoading();menu.AddLog("Overlay ready · menu key toggles the menu");}}
         state.Text="Roblox detected · overlay visible";tray.Text="Latte · Roblox overlay";
     }
     public static void TestPolicy()

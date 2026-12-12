@@ -257,7 +257,7 @@ public partial class MenuWindow
         HookModeSegment3("CharFlyAlways",    "CharFlyHold",    "CharFlyToggle",    "move.fly.mode");
         HookModeSegment3("CharNoclipAlways", "CharNoclipHold", "CharNoclipToggle", "move.noclip.key.mode");
         HookModeSegment3("CharSpeedAlways",  "CharSpeedHold",  "CharSpeedToggle",  "move.speed.key.mode");
-        HookModeSegment2("PcFlyHold",      "PcFlyToggle",    "move.fly.mode");
+        HookModeSegment3("PcFlyAlways",    "PcFlyHold",      "PcFlyToggle",    "move.fly.mode");
         HookModeSegment3("PcNoclipAlways", "PcNoclipHold",   "PcNoclipToggle", "move.noclip.key.mode");
         HookModeSegment3("PcSpeedAlways",  "PcSpeedHold",    "PcSpeedToggle",  "move.speed.key.mode");
     }
