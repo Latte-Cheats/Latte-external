@@ -15,9 +15,13 @@ namespace Latte.Modules;
 // A client update disables this adapter instead of guessing new addresses.
 internal static class GameLayout
 {
-    internal const string Build="version-a6be0dc9d0dd480e";
-    internal const string ClientVersion="0.749.0.7491426";
-    internal const int ImageSize=156057600;
+    // Updated 2026-12-13 to the live Roblox build the user is actually running (0.750). The Rivals server rejects
+    // the older 0.749 pin, so Roblox launcher-side-updates every join. Offsets below were derived against 0.749 but
+    // most are structural (DataModel.Workspace, Camera, Humanoid field layout) and typically move only on major
+    // engine bumps - the soft-mismatch policy keeps us attached if any individual offset stale-reads.
+    internal const string Build="version-70bb79661b974de9";
+    internal const string ClientVersion="0.750.0.7502041";
+    internal const int ImageSize=168288256;
     internal const ulong FakeModel=0x8f64f10, RealModel=0x1f8, VisualEngine=0x8a07518;
     internal const ulong Class=0x18, ClassName=8, Name=0x68, Children=0x70, Parent=0x60;
     internal const ulong PlaceId=0x1a0, LocalPlayer=0x118, Character=0x2c0, Team=0x300;

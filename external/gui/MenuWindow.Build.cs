@@ -11,9 +11,9 @@ namespace Latte;
 /// </summary>
 public partial class MenuWindow
 {
-    private const string WantVersion = "0.749.0.7491426";
-    private const string WantHash = "version-a6be0dc9d0dd480e";
-    private const uint WantImageSize = 156_057_600;
+    private const string WantVersion = "0.750.0.7502041";
+    private const string WantHash = "version-70bb79661b974de9";
+    private const uint WantImageSize = 168_288_256;
 
     private sealed record RobloxBuild(string Version, string Hash, uint ImageSize, string Exe);
 
