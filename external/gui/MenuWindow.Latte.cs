@@ -398,7 +398,7 @@ public partial class MenuWindow
         PreviewKeyDown += Tour_PreviewKeyDown;
         Loaded += (_, _) =>
         {
-            if (!_tutorialDone && !Headless) ShowTour(0);
+            if (!CheckBuild()) AfterBuildCheck();   // a wrong Roblox build shows its own screen first
         };
     }
 

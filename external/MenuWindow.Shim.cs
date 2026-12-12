@@ -51,10 +51,13 @@ public partial class MenuWindow
     }
 
     // ---- overlay viewport. Routed into the ModuleHost so IOverlayModule modules (GameplayModule, LocalHudModule)
-    // track Roblox's client rect each tick.
+    // track Roblox's client rect each tick, AND used as the "Roblox is foreground and menu is visible" signal that
+    // drives the watermark window's own Show/Hide + stream-proof affinity. Both the menu and the watermark are
+    // invisible whenever Roblox isn't open or isn't the foreground window.
     public void SetOverlayViewport(OverlayViewport viewport)
     {
         try { moduleHost?.SetViewport(viewport); } catch { /* host logs its own */ }
+        HandleRoblox(viewport.Visible);
     }
 
     // ---- loading splash. Phase 2 may surface a slim progress line in the status pill. Phase 1: no-op.

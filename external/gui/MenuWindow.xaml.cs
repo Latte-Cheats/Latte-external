@@ -296,6 +296,8 @@ public partial class MenuWindow : Window
                     break;
                 }
                 case "--sens-pick": _shotSensPick = ""; break;
+                case "--mismatch": _shotMismatch = true; break;
+                case "--build-ok": _shotMismatch = false; break;
                 case "--tour" when i + 1 < args.Length: { var v = (int)Num(args[++i]); _shotTour = v; _afterLoad.Add(() => _tutorialDone = true); break; }
                 case "--latte" when i + 2 < args.Length:
                 {

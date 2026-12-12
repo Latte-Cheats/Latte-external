@@ -79,6 +79,8 @@ public partial class MenuWindow
         PushBool("trigger.team",    true);
         PushBool("trigger.visible", true);
         PushBool("trigger.health",  true);
+        // Suppress the top-left Active Features list - the new GUI's own watermark + status pill cover that ground.
+        shimValues["misc.active"] = "Off";
 
         PushBool("aim.enabled",   (FindName("ModAim")    as ToggleButton)?.IsChecked == true);
         PushBool("rage.enabled",  (FindName("ModSilent") as ToggleButton)?.IsChecked == true);
@@ -141,12 +143,22 @@ public partial class MenuWindow
             }, fire: true);
     }
 
-    // ---- Settings page: stream-proof wires to SetWindowDisplayAffinity.
+    // ---- Settings page: stream-proof wires to SetWindowDisplayAffinity on BOTH the main menu and the watermark.
     void HookSettings()
     {
         if (FindName("StreamProof") is not ToggleButton sp) return;
-        sp.Checked   += (_, _) => { PushBool("ui.streamproof", true);  ApplyStreamProof(true, Handle); Fire("ui.streamproof"); };
-        sp.Unchecked += (_, _) => { PushBool("ui.streamproof", false); ApplyStreamProof(false, Handle); Fire("ui.streamproof"); };
+        sp.Checked   += (_, _) => { PushBool("ui.streamproof", true);  ApplyStreamProofToAll(true);  Fire("ui.streamproof"); };
+        sp.Unchecked += (_, _) => { PushBool("ui.streamproof", false); ApplyStreamProofToAll(false); Fire("ui.streamproof"); };
+    }
+
+    void ApplyStreamProofToAll(bool enabled)
+    {
+        ApplyStreamProof(enabled, Handle);
+        if (_wmWindow != null)
+        {
+            var h = new WindowInteropHelper(_wmWindow).EnsureHandle();
+            ApplyStreamProof(enabled, h);
+        }
     }
 
     IntPtr Handle => new WindowInteropHelper(this).Handle;
@@ -184,7 +196,42 @@ public partial class MenuWindow
         {
             nextMismatchNotice = DateTime.UtcNow.AddSeconds(30);
             AddLog($"Build mismatch: expected {GameLayout.ClientVersion}/{GameLayout.ImageSize} got {GameState.MismatchActualVersion}/{GameState.MismatchActualSize}");
+            ShowRuntimeMismatch();
         }
+    }
+
+    // When Latte actually attaches to Roblox and finds a layout mismatch at runtime (not just on disk), route into the
+    // GUI's own BuildLayer overlay. ShowBuildMismatch takes a RobloxBuild record (private to the build-check partial)
+    // which we build from GameState's observed values. If the overlay is already up, don't re-fire it.
+    void ShowRuntimeMismatch()
+    {
+        if (BuildLayer != null && BuildLayer.Visibility == Visibility.Visible) return;
+        RobloxBuild? have = GameState.MismatchActualVersion != null
+            ? new RobloxBuild(GameState.MismatchActualVersion, "", (uint)Math.Max(0, GameState.MismatchActualSize), "")
+            : null;
+        try { ShowBuildMismatch(have); } catch (Exception e) { AddLog("Build-mismatch overlay failed: " + e.Message); }
+    }
+
+    // ---- Roblox-aware visibility for the watermark window. SetOverlayViewport is called every ~120ms by OverlayHost
+    // with Visible=true when Roblox is running AND is the foreground window (menu is showing). When that signal goes
+    // false (Roblox closed, minimized, or alt-tabbed away) we hide the watermark too, and stream-proof it the same
+    // way as the main menu whenever ui.streamproof is on.
+    internal void HandleRoblox(bool visible)
+    {
+        try
+        {
+            if (!visible) { _wmWindow?.Hide(); return; }
+            // Menu is visible: make sure the watermark window exists (InitWatermark may have created it) and that
+            // stream-proof affinity is applied to it before we Show() it.
+            if (_wmWindow != null)
+            {
+                _wmWindow.Show();
+                var h = new WindowInteropHelper(_wmWindow).EnsureHandle();
+                bool sp = shimValues.TryGetValue("ui.streamproof", out var v) && bool.TryParse(v, out var b) && b;
+                ApplyStreamProof(sp, h);
+            }
+        }
+        catch { /* window state race during shutdown */ }
     }
 
     // ---- Games page: Rivals-only for this release. The other presets stay in GamePresets.All (so the data model

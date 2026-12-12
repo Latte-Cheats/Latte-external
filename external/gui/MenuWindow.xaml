@@ -2048,6 +2048,88 @@
             </Grid>
         </Border>
 
+        <!-- ================= BUILD MISMATCH: shown instead of the menu ================= -->
+        <Grid x:Name="BuildLayer" Visibility="Collapsed" Panel.ZIndex="60">
+            <Border x:Name="BuildCard" Width="560" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="18"
+                    Background="{DynamicResource Bg.Window}" BorderBrush="{DynamicResource Border.Card}" BorderThickness="1"
+                    MouseLeftButtonDown="TitleBar_MouseDown" AutomationProperties.Name="Build mismatch">
+                <Border.Effect><DropShadowEffect BlurRadius="40" ShadowDepth="10" Direction="270" Opacity="0.5" Color="{DynamicResource Shadow.Color}"/></Border.Effect>
+                <Grid>
+                    <Border CornerRadius="18" Background="{DynamicResource Bg.Sidebar}" Opacity="0.5"/>
+                    <StackPanel Margin="32,26,32,28">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="Assets/logo-l.png" Width="36" Height="36" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <Image Source="Assets/wordmark.png" Height="48" Margin="6,0,0,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            </StackPanel>
+                            <Button Style="{StaticResource CloseButton}" Tag="{StaticResource Cap.Close}" Click="Close_Click" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+
+                        <Border Width="56" Height="56" CornerRadius="28" Margin="0,24,0,0" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}"
+                                BorderBrush="{DynamicResource Warning}" BorderThickness="1.5">
+                            <Path Data="{StaticResource Icon.Alert}" Stroke="{DynamicResource Warning}" StrokeThickness="1.6" Width="24" Height="24" Stretch="Uniform"
+                                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock x:Name="BuildTitle" Text="Roblox build mismatch" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Text.Primary}" Margin="0,16,0,6"/>
+                        <TextBlock x:Name="BuildBody" TextWrapping="Wrap" FontSize="13" LineHeight="19" Foreground="{DynamicResource Text.Secondary}"
+                                   Text="Latte is made for one Roblox build, and the one on this PC is different. Download the right build to continue."/>
+
+                        <Grid Margin="0,20,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Border CornerRadius="12" Padding="16,14" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}" BorderThickness="1">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="7" Height="7" Fill="{DynamicResource Danger}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="YOU'RE USING" Style="{StaticResource Overline}"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="BuildHaveVersion" Text="0.000.0.0000000" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary}" Margin="0,8,0,4"/>
+                                    <TextBlock x:Name="BuildHaveHash" Text="version-?" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource Text.Muted}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="BuildHaveSize" Text="image size ?" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource Text.Muted}" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" CornerRadius="12" Padding="16,14" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Accent}" BorderThickness="1">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="7" Height="7" Fill="{DynamicResource Success}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="LATTE NEEDS" Style="{StaticResource Overline}"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="BuildWantVersion" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary}" Margin="0,8,0,4"/>
+                                    <TextBlock x:Name="BuildWantHash" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource Text.Muted}"/>
+                                    <TextBlock x:Name="BuildWantSize" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource Text.Muted}" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <CheckBox x:Name="BuildShortcut" Margin="0,18,0,0" IsChecked="True" AutomationProperties.Name="Create a desktop shortcut">
+                            <StackPanel>
+                                <TextBlock x:Name="BuildShortcutText" Text="Create a desktop shortcut for this Roblox build" Foreground="{DynamicResource Text.Primary}" FontSize="13"/>
+                                <TextBlock Text="Opens the right build straight away, even after Roblox updates" Foreground="{DynamicResource Text.Muted}" FontSize="11" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </CheckBox>
+
+                        <StackPanel x:Name="BuildProgressPanel" Margin="0,18,0,0" Visibility="Collapsed">
+                            <Grid>
+                                <TextBlock x:Name="BuildProgressText" Text="Downloading…" FontSize="12" Foreground="{DynamicResource Text.Secondary}"/>
+                                <TextBlock x:Name="BuildProgressPct" Text="0%" FontSize="12" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource Accent}" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <ProgressBar x:Name="BuildProgress" Height="6" Margin="0,8,0,0" Maximum="100" Foreground="{DynamicResource Accent}" Background="{DynamicResource Bg.Input}" BorderThickness="0"/>
+                        </StackPanel>
+
+                        <Grid Margin="0,24,0,0">
+                            <Button x:Name="BuildSkip" Style="{StaticResource GhostButton}" Content="Skip for now" Padding="16,9" HorizontalAlignment="Left" Click="BuildSkip_Click"/>
+                            <Button x:Name="BuildDownload" Style="{StaticResource PrimaryButton}" Padding="18,9" HorizontalAlignment="Right" Click="BuildDownload_Click" AutomationProperties.Name="Download the right build">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Download}" Stroke="{DynamicResource Accent.Fg}" Margin="0,0,8,0"/>
+                                    <TextBlock x:Name="BuildDownloadText" Text="Download build"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
         <!-- ================= FIRST-START TUTORIAL ================= -->
         <Grid x:Name="TourLayer" Margin="18" Visibility="Collapsed" Panel.ZIndex="50">
             <Path x:Name="TourDim" Fill="#B30E0A08"/>
