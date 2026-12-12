@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:Latte"
         Title="Latte External" Width="1460" Height="960"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        ResizeMode="CanResize" WindowStartupLocation="CenterScreen"
         FontFamily="{StaticResource UiFont}" UseLayoutRounding="True" SnapsToDevicePixels="True">
 
     <Window.Resources>
@@ -669,11 +669,11 @@
                                                 <Border Grid.Column="1" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
                                                         BorderThickness="1" CornerRadius="9" Padding="3">
                                                     <StackPanel Orientation="Horizontal">
-                                                        <RadioButton Style="{StaticResource Segment}" GroupName="AaMode" Content="Hold" IsChecked="True"/>
-                                                        <RadioButton Style="{StaticResource Segment}" GroupName="AaMode" Content="Toggle"/>
+                                                        <RadioButton x:Name="AaModeHold" Style="{StaticResource Segment}" GroupName="AaMode" Content="Hold" IsChecked="True"/>
+                                                        <RadioButton x:Name="AaModeToggle" Style="{StaticResource Segment}" GroupName="AaMode" Content="Toggle"/>
                                                     </StackPanel>
                                                 </Border>
-                                                <Button Grid.Column="2" Style="{StaticResource KeyButton}" Content="Mouse 5"/>
+                                                <Button x:Name="AaKeyBtn" Grid.Column="2" Style="{StaticResource KeyButton}" Content="Mouse 5"/>
                                             </Grid>
                                         </StackPanel>
                                     </Border>
@@ -724,7 +724,7 @@
                                             <Grid Style="{StaticResource Row}">
                                                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                 <TextBlock Text="Auto-shot key" Style="{StaticResource Label}"/>
-                                                <Button Grid.Column="1" Style="{StaticResource KeyButton}" Content="Mouse 2"/>
+                                                <Button x:Name="SaKeyBtn" Grid.Column="1" Style="{StaticResource KeyButton}" Content="Mouse 2"/>
                                             </Grid>
                                         </StackPanel>
                                     </Border>
@@ -759,7 +759,7 @@
                                             <Grid Style="{StaticResource Row}">
                                                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                 <TextBlock Text="Keybind" Style="{StaticResource Label}"/>
-                                                <Button Grid.Column="1" Style="{StaticResource KeyButton}" Content="Mouse 4"/>
+                                                <Button x:Name="TrKeyBtn" Grid.Column="1" Style="{StaticResource KeyButton}" Content="Mouse 4"/>
                                             </Grid>
                                             <CheckBox Content="Check part occlusion" Margin="0,8,0,0"/>
                                         </StackPanel>

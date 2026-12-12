@@ -85,4 +85,18 @@ public partial class MenuWindow
         base.OnClosed(e);
         CloseRequested?.Invoke();
     }
+
+    // The GUI's Min_Click sets WindowState.Minimized, but ShowInTaskbar=false plus the tool-window extended style
+    // mean there's no taskbar entry to restore from. The window becomes invisible. Intercept the state change,
+    // undo the minimize, and raise HideRequested so OverlayHost's Hide() path handles it (Delete hotkey or tray
+    // double-click restores the menu as normal).
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+            HideRequested?.Invoke();
+        }
+    }
 }

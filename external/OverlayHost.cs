@@ -21,6 +21,8 @@ public sealed class OverlayHost : IDisposable
     readonly Forms.ToolStripMenuItem state;
     IntPtr target, overlay;
     bool requested=true, ready, hotkey;
+    int lastPlacedX=int.MinValue, lastPlacedY=int.MinValue, lastPlacedW=int.MinValue, lastPlacedH=int.MinValue;
+    DateTime lastGoodForeground=DateTime.MinValue;
     double loadingProgress;
     double desiredWidth=1280,desiredHeight=800,offsetX=double.NaN,offsetY=double.NaN;
     bool fitted;
@@ -90,8 +92,11 @@ public sealed class OverlayHost : IDisposable
                     catch(InvalidOperationException) { }
         return IntPtr.Zero;
     }
-    public static bool ShouldShow(bool detected,bool minimized,bool foregroundIsGame,bool foregroundIsOverlay,bool userRequested)
-        =>detected&&!minimized&&(foregroundIsGame||foregroundIsOverlay)&&userRequested;
+    // Transient foreground changes (Alt key, Alt-tab, the system menu briefly stealing focus) used to yank the menu
+    // off-screen. foregroundIsTransient lets the caller keep the menu up through those frames; the menu only hides
+    // when the user is clearly working in another real app.
+    public static bool ShouldShow(bool detected,bool minimized,bool foregroundIsGame,bool foregroundIsOverlay,bool userRequested,bool foregroundIsTransient=false)
+        =>detected&&!minimized&&(foregroundIsGame||foregroundIsOverlay||foregroundIsTransient)&&userRequested;
     void RememberPlacement()
     {
         if(target==IntPtr.Zero||!GetWindowRect(overlay,out var bounds))return;
@@ -125,11 +130,28 @@ public sealed class OverlayHost : IDisposable
         else menu.SetOverlayViewport(default);
         if(Environment.GetCommandLineArgs().Length>1&&Array.IndexOf(Environment.GetCommandLineArgs(),"--diagnostics")>=0)
             File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"overlay-diagnostics.txt"),$"target={target} foreground={foreground} overlay={overlay} requested={requested} minimized={IsIconic(target)}\n");
-        if(!diagnosticMode&&!ShouldShow(true,IsIconic(target),foreground==target,foreground==overlay,requested)) {menu.Hide();state.Text=requested?"Roblox detected · menu waiting for focus":"Roblox detected · menu hidden";return;}
+        // Transient foreground tolerance: if Roblox was in front recently (<700ms), treat the current non-game non-
+        // overlay foreground as transient (Alt menu, Alt-tab in flight, the system briefly pulling focus). That gives
+        // the menu a grace window instead of hiding on every Alt tap.
+        if(foreground==target||foreground==overlay)lastGoodForeground=DateTime.UtcNow;
+        bool transient=foreground==IntPtr.Zero||(DateTime.UtcNow-lastGoodForeground).TotalMilliseconds<700;
+        if(!diagnosticMode&&!ShouldShow(true,IsIconic(target),foreground==target,foreground==overlay,requested,transient)) {menu.Hide();state.Text=requested?"Roblox detected · menu waiting for focus":"Roblox detected · menu hidden";return;}
         if(!GetClientRect(target,out var rect))return;
         var p=new Point();if(!ClientToScreen(target,ref p))return;
         int width=rect.Right-rect.Left,height=rect.Bottom-rect.Top;if(width<200||height<150){menu.Hide();return;}
         double dpi=GetDpiForWindow(target)/96.0;
+        // Detect a user drag / resize since the last Tick: compare the live window rect to the coordinates we wrote
+        // then adopt the user's position + size as the new desired placement so SetWindowPos stops snapping it back.
+        if(GetWindowRect(overlay,out var curRect)&&lastPlacedX!=int.MinValue)
+        {
+            int cx=curRect.Left,cy=curRect.Top,cw=curRect.Right-curRect.Left,ch=curRect.Bottom-curRect.Top;
+            if(Math.Abs(cx-lastPlacedX)>2||Math.Abs(cy-lastPlacedY)>2||Math.Abs(cw-lastPlacedW)>2||Math.Abs(ch-lastPlacedH)>2)
+            {
+                desiredWidth=cw/dpi;desiredHeight=ch/dpi;
+                offsetX=(cx-p.X)/dpi;offsetY=(cy-p.Y)/dpi;fitted=false;
+                try{Directory.CreateDirectory(Path.GetDirectoryName(placementFile)!);File.WriteAllText(placementFile,JsonSerializer.Serialize(new[]{desiredWidth,desiredHeight,offsetX,offsetY}));}catch(Exception e)when(e is IOException or UnauthorizedAccessException){}
+            }
+        }
         int menuWidth=Math.Min(width-16,(int)Math.Round((fitted?width/dpi-16:desiredWidth)*dpi));
         int menuHeight=Math.Min(height-16,(int)Math.Round((fitted?height/dpi-16:desiredHeight)*dpi));
         int dx=double.IsNaN(offsetX)?(width-menuWidth)/2:(int)Math.Round(offsetX*dpi);
@@ -139,6 +161,7 @@ public sealed class OverlayHost : IDisposable
         // Coordinates from user32 are physical pixels. SetWindowPos avoids WPF DPI
         // conversion errors on mixed-DPI monitors and follows move/resize each tick.
         SetWindowPos(overlay,new IntPtr(-1),p.X,p.Y,width,height,0x0010);
+        lastPlacedX=p.X;lastPlacedY=p.Y;lastPlacedW=width;lastPlacedH=height;
         if(!menu.IsVisible)menu.Show();
         SetWindowPos(overlay,new IntPtr(-1),p.X,p.Y,width,height,0x0010);
         if(!ready){loadingProgress=Math.Min(1,loadingProgress+.08);menu.ShowLoading(loadingProgress);if(loadingProgress>=1){ready=true;menu.FinishLoading();menu.AddLog("Overlay ready · Delete toggles menu");}}

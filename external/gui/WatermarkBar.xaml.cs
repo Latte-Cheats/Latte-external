@@ -95,7 +95,7 @@ public sealed class WatermarkWindow : Window
     {
         var area = SystemParameters.WorkArea;
         const double sideMargin = 14;
-        const double topMargin = 60;   // clears the menu window's own title bar when it's open on top
+        const double topMargin = 28;   // below the menu's title bar without sitting too far down the screen
         const double bottomMargin = 14;
         Left = _corner % 2 == 0 ? area.Left + sideMargin : area.Right - ActualWidth - sideMargin;
         Top = _corner < 2 ? area.Top + topMargin : area.Bottom - ActualHeight - bottomMargin;

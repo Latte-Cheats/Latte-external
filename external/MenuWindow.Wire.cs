@@ -54,6 +54,7 @@ public partial class MenuWindow
         HookAimbot();
         HookTrigger();
         HookEsp();
+        HookKeybinds();
         HookSettings();
 
         // 4. Status pill ticker: GameState.Attached / GameState.Live drives the pill every 300 ms.
@@ -149,6 +150,77 @@ public partial class MenuWindow
             {
                 ["Corner"] = "Corner", ["Full"] = "Full", ["3D"] = "Filled",
             }, fire: true);
+    }
+
+    // ---- Keybind buttons: Aim / Magic Bullet / Trigger. Click the button to enter capture; the next key or mouse
+    // button becomes the bind. Mode radios flip aim.key.mode Hold / Toggle in ControlSettings. Each push also fires
+    // Fire(key) so ModuleHost picks it up live.
+    Button? captureButton;
+    string? captureKey;
+    void HookKeybinds()
+    {
+        HookKeyButton("AaKeyBtn", "aim.key");
+        HookKeyButton("SaKeyBtn", "rage.key");   // Magic Bullet row maps to rage.key under the hood
+        HookKeyButton("TrKeyBtn", "trigger.key");
+        if (FindName("AaModeHold") is RadioButton hold)
+            hold.Checked += (_, _) => { shimValues["aim.key.mode"] = "Hold"; Fire("aim.key.mode"); };
+        if (FindName("AaModeToggle") is RadioButton tog)
+            tog.Checked += (_, _) => { shimValues["aim.key.mode"] = "Toggle"; Fire("aim.key.mode"); };
+    }
+
+    void HookKeyButton(string name, string key)
+    {
+        if (FindName(name) is not Button btn) return;
+        btn.Click += (_, _) =>
+        {
+            captureButton = btn;
+            captureKey = key;
+            btn.Content = "Press a key…";
+            Focus();  // make sure KeyDown fires
+        };
+    }
+
+    protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (captureButton == null || captureKey == null) return;
+        if (e.Key == System.Windows.Input.Key.Escape) { EndCapture(label: null); return; }
+        string label = e.Key.ToString();
+        EndCapture(label);
+        e.Handled = true;
+    }
+
+    protected override void OnPreviewMouseDown(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseDown(e);
+        if (captureButton == null || captureKey == null) return;
+        if (e.ChangedButton == System.Windows.Input.MouseButton.Left && e.OriginalSource == captureButton) return;
+        string label = e.ChangedButton switch
+        {
+            System.Windows.Input.MouseButton.Left => "Mouse 1",
+            System.Windows.Input.MouseButton.Right => "Mouse 2",
+            System.Windows.Input.MouseButton.Middle => "Mouse 3",
+            System.Windows.Input.MouseButton.XButton1 => "Mouse 4",
+            System.Windows.Input.MouseButton.XButton2 => "Mouse 5",
+            _ => "Mouse"
+        };
+        EndCapture(label);
+        e.Handled = true;
+    }
+
+    void EndCapture(string? label)
+    {
+        if (captureButton == null || captureKey == null) return;
+        if (label != null)
+        {
+            captureButton.Content = label;
+            shimValues[captureKey] = label;
+            Fire(captureKey);
+            AddLog($"Keybind set: {captureKey} = {label}");
+        }
+        else captureButton.Content = (captureButton.Content as string)?.Replace("Press a key…", "") ?? "None";
+        captureButton = null;
+        captureKey = null;
     }
 
     // ---- Settings page: stream-proof wires to SetWindowDisplayAffinity on BOTH the main menu and the watermark.
