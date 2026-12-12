@@ -94,8 +94,10 @@ public sealed class WatermarkWindow : Window
     private void Place()
     {
         var area = SystemParameters.WorkArea;
-        const double m = 14;
-        Left = _corner % 2 == 0 ? area.Left + m : area.Right - ActualWidth - m;
-        Top = _corner < 2 ? area.Top + m : area.Bottom - ActualHeight - m;
+        const double sideMargin = 14;
+        const double topMargin = 60;   // clears the menu window's own title bar when it's open on top
+        const double bottomMargin = 14;
+        Left = _corner % 2 == 0 ? area.Left + sideMargin : area.Right - ActualWidth - sideMargin;
+        Top = _corner < 2 ? area.Top + topMargin : area.Bottom - ActualHeight - bottomMargin;
     }
 }

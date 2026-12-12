@@ -707,14 +707,36 @@ public partial class MenuWindow
 
     private void TickWatermark()
     {
-        var session = _sessionStart + (DateTime.Now - _openedAt);
+        // Session: counts up only while the game is attached; resets to 0 on each attach.
+        var session = Latte.Modules.GameState.Frame != null ? (DateTime.UtcNow - _attachStart) : TimeSpan.Zero;
+        if (Latte.Modules.GameState.Frame == null) _attachStart = DateTime.UtcNow;
         _wm.Session = session.ToString(@"hh\:mm\:ss");
         _wm.Clock = DateTime.Now.ToString("HH:mm");
-        _wm.Fps = (_frozen ? 144 : 141 + _rng.Next(4)).ToString();
-        // ping wanders a few ms around its level, like a real connection
+        // FPS: paint-rate counter driven by CompositionTarget.Rendering; falls back to the headless placeholder.
+        _wm.Fps = _frozen ? "144" : Math.Max(1, _liveFps).ToString();
+        // Ping: WPF external has no Roblox-internal ping; show the simulated value while attached, else "-".
         _pingMs = _frozen ? 42 : Math.Clamp(_pingMs + _rng.Next(-2, 3), 36, 49);
-        _wm.Ping = _pingMs.ToString();
+        _wm.Ping = Latte.Modules.GameState.Frame != null ? _pingMs.ToString() : "-";
+        // Game: track the real detected game from the pill ticker; falls back to "No game" while idle.
+        _wm.Game = _game?.Name ?? "No game";
+        _wm.GameDot = (Brush)FindResource(_game != null ? "Success" : "Warning");
         if (_wmWindow == null && IsLoaded) UpdateWatermarkItems();
+    }
+
+    private DateTime _attachStart = DateTime.UtcNow;
+    private int _liveFps;
+    private int _fpsAccumulator;
+    private DateTime _lastFpsSample = DateTime.UtcNow;
+    internal void OnCompositionFrame()
+    {
+        _fpsAccumulator++;
+        var now = DateTime.UtcNow;
+        if ((now - _lastFpsSample).TotalSeconds >= 1)
+        {
+            _liveFps = _fpsAccumulator;
+            _fpsAccumulator = 0;
+            _lastFpsSample = now;
+        }
     }
 
     // ================================================================ persistence

@@ -69,6 +69,10 @@ public partial class MenuWindow
         // 6. Clear the GUI's baked-in "Rivals" default so the card doesn't claim we're attached to Rivals until the
         //    runtime attach actually sees the Rivals place id. The pill ticker will light it up when that happens.
         ApplyGame(null);
+
+        // 7. Real FPS counter for the watermark - CompositionTarget.Rendering ticks once per paint. The handler is
+        //    cheap (an integer increment) so wiring it here is safe.
+        System.Windows.Media.CompositionTarget.Rendering += (_, _) => OnCompositionFrame();
     }
 
     // ---- initial pull: read the GUI's current control state into shimValues before the module host starts.
@@ -227,6 +231,14 @@ public partial class MenuWindow
             nextMismatchNotice = DateTime.UtcNow.AddSeconds(30);
             AddLog($"Build mismatch: expected {GameLayout.ClientVersion}/{GameLayout.ImageSize} got {GameState.MismatchActualVersion}/{GameState.MismatchActualSize}");
             ShowRuntimeMismatch();
+        }
+        // When attach succeeds, the runtime-mismatch flag drops back to false. If BuildLayer was showing, retreat it
+        // so the menu reappears instead of sitting behind a stale overlay - the user saw the Latte logo but a blank
+        // page after installing because this didn't happen.
+        if (!mismatch && live && BuildLayer != null && BuildLayer.Visibility == Visibility.Visible)
+        {
+            HideBuildMismatch();
+            AfterBuildCheck();
         }
     }
 

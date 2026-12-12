@@ -678,20 +678,20 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <!-- Silent Aim -->
+                                    <!-- Magic Bullet -->
                                     <Border Grid.Column="2" Style="{StaticResource Card}">
                                         <StackPanel>
                                             <Grid>
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                 <Border Style="{StaticResource IconChip}"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Target}"/></Border>
                                                 <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                                    <TextBlock Text="Silent Aim" Style="{StaticResource CardTitle}"/>
-                                                    <TextBlock Text="Redirected shots" Style="{StaticResource CardSub}"/>
+                                                    <TextBlock Text="Magic Bullet" Style="{StaticResource CardTitle}"/>
+                                                    <TextBlock Text="Guided rounds" Style="{StaticResource CardSub}"/>
                                                 </StackPanel>
                                                 <CheckBox x:Name="ModSilent" Grid.Column="2" Style="{StaticResource Switch}"/>
                                             </Grid>
                                             <TextBlock Style="{StaticResource CardDesc}" Margin="0,14,0,12"
-                                                       Text="Redirects the shot toward the chosen bone while firing. Calibrates after the first cursor movement."/>
+                                                       Text="Steers every round at the chosen bone - no visible aim shift, no cursor flick. Calibrates on the first shot of the match."/>
                                             <Border Style="{StaticResource Divider}" Margin="0,0,0,6"/>
                                             <Grid Style="{StaticResource Row}">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>

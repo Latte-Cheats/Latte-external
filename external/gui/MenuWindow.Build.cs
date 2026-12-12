@@ -24,12 +24,16 @@ public partial class MenuWindow
     private static string RobloxVersionsDir =>
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "Versions");
 
-    /// <summary>The build Roblox launches: the newest version folder that holds the player.</summary>
+    /// <summary>The build Roblox will actually launch. Prefers the pinned build when it exists, because that's the
+    /// one the Latte Client shortcut targets - otherwise the newest version folder that holds the player (the one
+    /// a fresh roblox:// click would load).</summary>
     private static RobloxBuild? FindRobloxBuild()
     {
         try
         {
             if (!Directory.Exists(RobloxVersionsDir)) return null;
+            var pinned = System.IO.Path.Combine(RobloxVersionsDir, WantHash, "RobloxPlayerBeta.exe");
+            if (File.Exists(pinned)) return ReadBuild(pinned);
             var exe = Directory.EnumerateDirectories(RobloxVersionsDir, "version-*")
                 .Select(d => System.IO.Path.Combine(d, "RobloxPlayerBeta.exe"))
                 .Where(File.Exists)
@@ -154,11 +158,55 @@ public partial class MenuWindow
             if (pct < 100) return;
             _buildTimer!.Stop();
             Log("OK", $"Roblox {WantVersion} ready");
-            if (BuildShortcut.IsChecked == true) CreateBuildShortcut();
+            // Always create the shortcut - the user asked for Latte Client to be there after install.
+            CreateBuildShortcut();
             BuildDownloadText.Text = "Done";
-            Dispatcher.BeginInvoke(async () => { await Task.Delay(600); HideBuildMismatch(); AfterBuildCheck(); });
+            Dispatcher.BeginInvoke(async () => { await Task.Delay(600); ShowRelaunchStep(); });
         };
         _buildTimer.Start();
+    }
+
+    /// <summary>After install: Roblox is still running the wrong build in memory. Tell the user what to do now and
+    /// give them a button that kills the current Roblox and opens Latte Client.</summary>
+    private void ShowRelaunchStep()
+    {
+        BuildTitle.Text = "Install done - close Roblox and open Latte Client";
+        BuildBody.Text = $"Roblox {WantVersion} is installed and the Latte Client shortcut is on your desktop. Close the Roblox you have open now, then open Latte Client (the shortcut Latte just made) so Latte attaches to the right build.";
+        BuildHaveVersion.Text = "Latte Client shortcut";
+        BuildHaveHash.Text = "on your desktop";
+        BuildHaveSize.Text = "";
+        BuildShortcut.Visibility = Visibility.Collapsed;
+        BuildProgressPanel.Visibility = Visibility.Collapsed;
+        BuildDownloadText.Text = "Close Roblox && launch Latte Client";
+        BuildDownload.Click -= BuildDownload_Click;
+        BuildDownload.Click += BuildRelaunch_Click;
+        BuildDownload.IsEnabled = BuildSkip.IsEnabled = true;
+        BuildSkip.Content = "Later";
+    }
+
+    private void BuildRelaunch_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            foreach (var p in Process.GetProcessesByName("RobloxPlayerBeta"))
+                try { p.Kill(entireProcessTree: true); } catch { }
+            Log("OK", "Closed running Roblox players");
+        }
+        catch (Exception ex) { Log("WARN", "Could not close Roblox: " + ex.Message); }
+        try
+        {
+            string lnk = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Latte Client.lnk");
+            if (File.Exists(lnk)) Process.Start(new ProcessStartInfo(lnk) { UseShellExecute = true });
+            else
+            {
+                string exe = System.IO.Path.Combine(RobloxVersionsDir, WantHash, "RobloxPlayerBeta.exe");
+                if (File.Exists(exe)) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
+            }
+            Log("OK", "Launched Latte Client");
+        }
+        catch (Exception ex) { Log("WARN", "Could not launch Latte Client: " + ex.Message); }
+        HideBuildMismatch();
+        AfterBuildCheck();
     }
 
     /// <summary>A desktop shortcut straight to the right build's player, when that build is on this PC.</summary>
