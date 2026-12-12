@@ -21,6 +21,11 @@ public static class Program
         if (!first) { var noticeApp=new Application();noticeApp.Run(new LaunchNotice("Latte is already running","Open Roblox Player and press Delete to show the menu, or use the Latte system tray icon."));return; }
         Latte.Modules.AttachDaemon.EnsureInstalledAndRunning();
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        // The latte-gy visual shell owns the whole look. Merge its theme, icon and control dictionaries into the
+        // application resources so every FindResource in the GUI partials resolves. The theme file at index 0 is
+        // swapped by the GUI's own SetTheme() at runtime when the user flips Dark/Light.
+        foreach (var uri in new[] { "/Themes/Dark.xaml", "/Themes/Icons.xaml", "/Themes/Controls.xaml" })
+            app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,"+uri, UriKind.Absolute) });
         app.DispatcherUnhandledException += (_, e) =>
         {
             File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "error.log"), e.Exception.ToString());

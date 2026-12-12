@@ -6,7 +6,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
-    <ImplicitUsings>disable</ImplicitUsings>
+    <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Latte</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>../launcher/Assets/Latte.ico</ApplicationIcon>
@@ -22,9 +22,30 @@
     <Page Remove="tests/**/*.xaml" />
     <Resource Include="reference/theme.png" />
     <Resource Include="../launcher/Assets/Latte.ico" Link="Latte.ico" />
-    <Resource Include="assets/preview/model.json" />
-    <Resource Include="assets/preview/diffuse.png" />
-  <Resource Include="../launcher/Assets/BrandIcon.png" Link="BrandIcon.png" /><Resource Include="../launcher/Assets/Wordmark.png" Link="Wordmark.png" /><Resource Include="../launcher/Assets/ExternalWordmark.png" Link="ExternalWordmark.png" />
+    <Resource Include="../launcher/Assets/BrandIcon.png" Link="BrandIcon.png" />
+    <Resource Include="../launcher/Assets/Wordmark.png" Link="Wordmark.png" />
+    <Resource Include="../launcher/Assets/ExternalWordmark.png" Link="ExternalWordmark.png" />
+  </ItemGroup>
+  <!-- latte-gy visual shell: pages, themes, assets. Linked to flat logical paths so the GUI's own pack URIs keep working. -->
+  <ItemGroup>
+    <Page Remove="gui/**/*.xaml" />
+    <Page Include="gui/MenuWindow.xaml" Link="MenuWindow.xaml" />
+    <Page Include="gui/WatermarkBar.xaml" Link="WatermarkBar.xaml" />
+    <Page Include="gui/Themes/Dark.xaml" Link="Themes/Dark.xaml" />
+    <Page Include="gui/Themes/Light.xaml" Link="Themes/Light.xaml" />
+    <Page Include="gui/Themes/Icons.xaml" Link="Themes/Icons.xaml" />
+    <Page Include="gui/Themes/Controls.xaml" Link="Themes/Controls.xaml" />
+    <Resource Include="gui/Assets/logo-l.png" Link="Assets/logo-l.png" />
+    <Resource Include="gui/Assets/wordmark.png" Link="Assets/wordmark.png" />
+    <Resource Include="gui/Assets/r6-avatar.glb" Link="Assets/r6-avatar.glb" />
+    <Resource Include="gui/Assets/Games/*.jpg">
+      <Link>Assets/Games/%(FileName)%(Extension)</Link>
+    </Resource>
+    <Resource Include="gui/Shaders/MediaFx.ps" Link="Shaders/MediaFx.ps" />
+    <Content Include="gui/Backgrounds/*.jpg;gui/Backgrounds/*.mp4">
+      <Link>Backgrounds/%(FileName)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <Target Name="CopyLatteExeToSource" AfterTargets="Build">
     <Copy SourceFiles="$(OutputPath)Latte.exe" DestinationFolder="$(ProjectDir)" SkipUnchangedFiles="false" ContinueOnError="true" />
@@ -33,5 +54,14 @@
   </Target>
   <ItemGroup>
     <PackageReference Include="System.Management" Version="10.0.0" />
+  </ItemGroup>
+  <!-- ImplicitUsings is on so the latte-gy GUI code (which was written to expect it) compiles without touching its
+       source. UseWindowsForms + UseWPF normally inject both System.Drawing and System.Windows.Forms globally, which
+       makes every Brush/Color/Button/Application in the project ambiguous. Pull those two namespaces out of the
+       implicit set: OverlayHost reaches Forms through its own "using Forms = System.Windows.Forms" alias, and the
+       rest of the project is WPF-only. -->
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
   </ItemGroup>
 </Project>
