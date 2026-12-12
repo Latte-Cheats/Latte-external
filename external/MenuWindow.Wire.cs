@@ -327,10 +327,12 @@ public partial class MenuWindow
         else if (!inRivals && _game != null) ApplyGame(null);
 
         string label; string brushKey;
-        if (injected)       { label = "Injected";         brushKey = "Success"; }
-        else if (live || attached) { label = "Attached";  brushKey = "Success"; }
-        else if (mismatch)  { label = "Build mismatch";   brushKey = "Danger";  }
-        else                { label = "Not attached";     brushKey = "Warning"; }
+        // Soft-mismatch policy: whenever we have an open handle on Roblox, say Attached - even if the layout pack
+        // is ahead of or behind the running Roblox. The user asked for Attached and we attach. Drift gets a one-shot
+        // line in the Live Log (below) and nothing else; no more overlay yank.
+        if (injected)              { label = "Injected";     brushKey = "Success"; }
+        else if (live || attached) { label = "Attached";     brushKey = "Success"; }
+        else                       { label = "Not attached"; brushKey = "Warning"; }
 
         if (StatusText != null && StatusText.Text != label) StatusText.Text = label;
         foreach (var dot in new Shape?[] { StatusDot, StatusHalo })
@@ -339,13 +341,12 @@ public partial class MenuWindow
         if (mismatch && DateTime.UtcNow > nextMismatchNotice)
         {
             nextMismatchNotice = DateTime.UtcNow.AddSeconds(30);
-            AddLog($"Build mismatch: expected {GameLayout.ClientVersion}/{GameLayout.ImageSize} got {GameState.MismatchActualVersion}/{GameState.MismatchActualSize}");
-            ShowRuntimeMismatch();
+            AddLog($"Layout drift: expected {GameLayout.ClientVersion}/{GameLayout.ImageSize}, running {GameState.MismatchActualVersion}/{GameState.MismatchActualSize}. Attach is live; features may not line up until the layout pack catches up.");
+            // Soft-mismatch: do NOT pop the BuildLayer overlay here. The user wants the menu, not a dialog.
         }
-        // When attach succeeds, the runtime-mismatch flag drops back to false. If BuildLayer was showing, retreat it
-        // so the menu reappears instead of sitting behind a stale overlay - the user saw the Latte logo but a blank
-        // page after installing because this didn't happen.
-        if (!mismatch && live && BuildLayer != null && BuildLayer.Visibility == Visibility.Visible)
+        // When attach succeeds, retreat the BuildLayer so the menu is visible underneath. The disk-check's own
+        // overlay is the only remaining path that can show BuildLayer.
+        if (live && BuildLayer != null && BuildLayer.Visibility == Visibility.Visible)
         {
             HideBuildMismatch();
             AfterBuildCheck();

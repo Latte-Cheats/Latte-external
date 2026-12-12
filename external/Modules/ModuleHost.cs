@@ -34,7 +34,7 @@ public sealed class ModuleHost : IDisposable
         foreach (var module in modules)
         {
             try { module.Initialize(new(initial, username, lifetime.Token, message => log(module.Name + ": " + message))); active.Add(module); }
-            catch (Exception) { log(module.Name + ": initialization failed; module disabled"); Release(module); }
+            catch (Exception e) { log(module.Name + ": initialization failed (" + e.GetType().Name + ": " + e.Message + (e.InnerException != null ? " -> " + e.InnerException.GetType().Name + ": " + e.InnerException.Message : "") + "); module disabled"); Release(module); }
         }
     }
     public void Apply(SettingsChange change)

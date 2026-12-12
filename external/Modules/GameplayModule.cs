@@ -268,14 +268,22 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     }
     void InitializeWorker()
     {
-        input=new InputEdges(()=>visible&&!disposed&&Volatile.Read(ref inputTarget)!=0&&GetForegroundWindow().ToInt64()==Volatile.Read(ref inputTarget));
-        ConfigureInput();
-        try{input.Start();}catch(InvalidOperationException e){context!.Log(e.Message+"; polling fallback active");}
+        // Each setup step is isolated: if one throws, the module degrades (polling fallback, dispatcher fallback)
+        // instead of refusing to initialize at all. The user wants Latte to attach even when, e.g., the hot-key
+        // keyboard hook or the high-resolution timer fail - those are optional, attach isn't.
+        try
+        {
+            input=new InputEdges(()=>visible&&!disposed&&Volatile.Read(ref inputTarget)!=0&&GetForegroundWindow().ToInt64()==Volatile.Read(ref inputTarget));
+            ConfigureInput();
+            try{input.Start();}catch(Exception e){context!.Log(e.Message+"; polling fallback active");}
+        }
+        catch(Exception e){context!.Log("Input edge tracker unavailable: "+e.Message+"; direct polling only");}
         try{frameClock=new HighResolutionTicker(QueueTick);}
-        catch(Win32Exception e)
+        catch(Exception e)
         {
             context!.Log("Precise frame clock unavailable: "+e.Message+"; dispatcher fallback active");
-            timer=new DispatcherTimer(DispatcherPriority.Input){Interval=TimeSpan.FromMilliseconds(1)};timer.Tick+=Tick;
+            try{timer=new DispatcherTimer(DispatcherPriority.Input){Interval=TimeSpan.FromMilliseconds(1)};timer.Tick+=Tick;}
+            catch(Exception e2){context!.Log("Dispatcher fallback also failed: "+e2.Message+"; attach will still try on viewport changes");}
         }
         Report("Waiting for a supported live experience");
     }
@@ -311,7 +319,14 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     {
         if(disposed)return;
         visible=viewport.Visible;
-        if(visible)Cadence(true);
+        if(visible)
+        {
+            Cadence(true);
+            // Safety net: if InitializeWorker couldn't bring either the HighResolutionTicker or the DispatcherTimer
+            // up (any Win32 oddness or scheduler lock), there's nothing to drive Tick. Queue a tick directly off the
+            // viewport signal so attach at least runs on each viewport update (~120 ms).
+            if(frameClock==null&&timer==null)QueueTick();
+        }
         else{Cadence(false);Timing(false);SafeRestore();scene.Dispose();held.Clear();input?.Reset();inputPrimed=false;aimLatched=false;stickyTarget=0;trigger.Reset();GameState.Frame=null;}
     }
     void Report(string message)

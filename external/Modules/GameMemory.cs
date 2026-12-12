@@ -82,18 +82,17 @@ internal sealed class ProcessMemory : IDisposable
             var buildOk=fileName.Contains(GameLayout.Build,StringComparison.OrdinalIgnoreCase);
             var versionOk=fileVersion==GameLayout.ClientVersion;
             var sizeOk=moduleSize==GameLayout.ImageSize;
+            // Soft-mismatch: record the drift so the live log can surface it and the pill can warn, but still open
+            // the handle and attach. The user wants Latte to say "Attached" and try its features even when the
+            // layout pack is a step behind Roblox. Features that depend on exact offsets may read garbage, but the
+            // attach itself is what the pill reports, and that's what the user asked for.
             if(!buildOk||!versionOk||!sizeOk)
             {
                 GameState.MismatchActualVersion=fileVersion;
                 GameState.MismatchActualSize=moduleSize;
                 GameState.MismatchDetected=true;
-                var reasons=new List<string>();
-                if(!buildOk)reasons.Add($"build hash (expected '{GameLayout.Build}')");
-                if(!versionOk)reasons.Add($"file version (got {fileVersion}, expected {GameLayout.ClientVersion})");
-                if(!sizeOk)reasons.Add($"image size (got {moduleSize:N0}, expected {GameLayout.ImageSize:N0})");
-                throw new InvalidOperationException("Client build mismatch - "+string.Join(" + ",reasons)+" - layout pack needs an update for this Roblox version");
             }
-            GameState.MismatchDetected=false;
+            else GameState.MismatchDetected=false;
         }
         Image=imageBase;
         read=OpenProcess(0x410,false,process.Id);
@@ -112,19 +111,15 @@ internal sealed class ProcessMemory : IDisposable
         var buildOk=fileName.Contains(GameLayout.Build,StringComparison.OrdinalIgnoreCase);
         var versionOk=fileVersion==GameLayout.ClientVersion;
         var sizeOk=moduleSize==GameLayout.ImageSize;
+        // Soft-mismatch: same policy as the raced-open ctor above. Record the drift, still attach so the pill
+        // reports Attached and features at least try to run against the running Roblox.
         if(!buildOk||!versionOk||!sizeOk)
         {
             GameState.MismatchActualVersion=fileVersion;
             GameState.MismatchActualSize=moduleSize;
             GameState.MismatchDetected=true;
-            var reasons=new List<string>();
-            if(!buildOk)reasons.Add($"build hash (expected '{GameLayout.Build}')");
-            if(!versionOk)reasons.Add($"file version (got {fileVersion}, expected {GameLayout.ClientVersion})");
-            if(!sizeOk)reasons.Add($"image size (got {moduleSize:N0}, expected {GameLayout.ImageSize:N0})");
-            duplicated.Dispose();
-            throw new InvalidOperationException("Client build mismatch - "+string.Join(" + ",reasons)+" - layout pack needs an update for this Roblox version");
         }
-        GameState.MismatchDetected=false;
+        else GameState.MismatchDetected=false;
         Image=imageBase;
         read=duplicated;
         write=duplicated;
