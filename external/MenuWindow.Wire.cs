@@ -164,8 +164,11 @@ public partial class MenuWindow
         PushBool("move.speed.enabled", (FindName("CharSpeed") as ToggleButton)?.IsChecked == true);
         PushNum("move.flight.speed",   FindName("CharFlySpeed") as Slider, 1, 150);
         PushNum("move.speed",          FindName("CharWalkMult") as Slider, 1, 3);
-        PushNum("aim.fov",        FindName("AaFov") as Slider, 10, 250);
-        PushNum("aim.smooth",     FindName("AaSmooth") as Slider, 0, 45, scale: .45);
+        PushNum("aim.fov",        FindName("AaFov") as Slider, 10, 360);
+        // Slider UI is 0..100 %. Internal smoothing uses 0..100 directly now (was 0..45 with a .45 scale) so the top
+        // of the dial reaches the "basically no assist" region of the exponential rate law instead of stopping at the
+        // most-useful damping point.
+        PushNum("aim.smooth",     FindName("AaSmooth") as Slider, 0, 100);
         PushNum("trigger.delay",  FindName("TrDelay") as Slider, 0, 100);
         PushNum("trigger.burst",  FindName("TrBurst") as Slider, 1, 10);
         PushNum("esp.range",      FindName("EspDist") as Slider, 50, 2000);
@@ -196,8 +199,8 @@ public partial class MenuWindow
         HookChoice("RageMethod", "rage.method");
         HookToggle("ModTrigger", "trigger.enabled");
         HookToggle("EspMaster",  "esp.enabled");
-        HookSlider("AaFov",    "aim.fov",       10, 250);
-        HookSlider("AaSmooth", "aim.smooth",     0,  45, scale: .45);
+        HookSlider("AaFov",    "aim.fov",       10, 360);
+        HookSlider("AaSmooth", "aim.smooth",     0, 100);
         HookSlider("TrDelay",  "trigger.delay",  0, 100);
         HookSlider("TrBurst",  "trigger.burst",  1,  10);
         HookSlider("EspDist",  "esp.range",     50, 2000);
@@ -322,10 +325,9 @@ public partial class MenuWindow
         HookKeyButton("AaKeyBtn", "aim.key");
         HookKeyButton("TrKeyBtn", "trigger.key");
         HookKeyButton("RageKeyBtn", "rage.key");
-        if (FindName("AaModeHold") is RadioButton hold)
-            hold.Checked += (_, _) => { shimValues["aim.key.mode"] = "Hold"; Fire("aim.key.mode"); };
-        if (FindName("AaModeToggle") is RadioButton tog)
-            tog.Checked += (_, _) => { shimValues["aim.key.mode"] = "Toggle"; Fire("aim.key.mode"); };
+        // Aim key mode now goes through the shared mode-radio registry so RefreshHookedUiFromShim can push a loaded
+        // profile's "aim.key.mode" value back onto the correct segment.
+        HookModeSegment3("AaModeAlways", "AaModeHold", "AaModeToggle", "aim.key.mode");
         HookModeSegment3("RageAlways", "RageHold", "RageToggle", "rage.key.mode");
     }
 

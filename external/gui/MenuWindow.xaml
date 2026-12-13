@@ -146,6 +146,7 @@
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource GhostButton}" Content="{Binding LoadText}" Padding="14,6" Click="ConfigLoad_Click" Margin="0,0,6,0"/>
+                        <Button Style="{StaticResource GhostButton}" Content="Save here" Padding="10,6" Click="ConfigSaveHere_Click" Margin="0,0,6,0" ToolTip="Overwrite this config with the current settings"/>
                         <Button Style="{StaticResource GhostButton}" Padding="10,6" Click="ConfigEdit_Click" Margin="0,0,6,0" ToolTip="Rename">
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Pencil}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,6,0"/>
@@ -650,13 +651,13 @@
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
                                                 <TextBlock Text="FOV" Style="{StaticResource Label}"/>
                                                 <Slider x:Name="AaFov" Grid.Column="1" Minimum="10" Maximum="360" Value="120"/>
-                                                <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=AaFov, StringFormat={}{0:0} px}"/>
+                                                <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=AaFov, StringFormat={}{0:0}°}"/>
                                             </Grid>
                                             <Grid Style="{StaticResource Row}">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
                                                 <TextBlock Text="Smoothing" Style="{StaticResource Label}"/>
-                                                <Slider x:Name="AaSmooth" Grid.Column="1" Minimum="0" Maximum="100" Value="35" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                        ToolTip="Also the Rivals aim assist value for all weapons (Games › Rivals)"/>
+                                                <Slider x:Name="AaSmooth" Grid.Column="1" Minimum="0" Maximum="100" Value="15" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                        ToolTip="0% = locks to the target · higher % fades the pull · 100% ≈ no assist"/>
                                                 <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=AaSmooth, StringFormat={}{0:0} %}"/>
                                             </Grid>
                                             <Grid Style="{StaticResource Row}">
@@ -665,16 +666,17 @@
                                                 <ComboBox Grid.Column="1"><ComboBoxItem Content="Head"/><ComboBoxItem Content="Neck"/><ComboBoxItem Content="Torso"/><ComboBoxItem Content="Closest"/></ComboBox>
                                             </Grid>
                                             <Grid Style="{StaticResource Row}">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                 <TextBlock Text="Keybind" Style="{StaticResource Label}"/>
-                                                <Border Grid.Column="1" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
-                                                        BorderThickness="1" CornerRadius="9" Padding="3">
+                                                <Border Grid.Column="1" MinWidth="130" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                        BorderThickness="1" CornerRadius="9" Padding="2" Margin="0,0,8,0">
                                                     <StackPanel Orientation="Horizontal">
-                                                        <RadioButton x:Name="AaModeHold" Style="{StaticResource Segment}" GroupName="AaMode" Content="Hold" IsChecked="True"/>
-                                                        <RadioButton x:Name="AaModeToggle" Style="{StaticResource Segment}" GroupName="AaMode" Content="Toggle"/>
+                                                        <RadioButton x:Name="AaModeAlways" Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="AaMode" Content="A" ToolTip="Always"/>
+                                                        <RadioButton x:Name="AaModeHold"   Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="AaMode" Content="H" ToolTip="Hold" IsChecked="True"/>
+                                                        <RadioButton x:Name="AaModeToggle" Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="AaMode" Content="T" ToolTip="Toggle"/>
                                                     </StackPanel>
                                                 </Border>
-                                                <Button x:Name="AaKeyBtn" Grid.Column="2" Style="{StaticResource KeyButton}" Content="Mouse 5"/>
+                                                <Button x:Name="AaKeyBtn" Grid.Column="3" Style="{StaticResource KeyButton}" Content="Mouse 2" MinWidth="56"/>
                                             </Grid>
                                         </StackPanel>
                                     </Border>

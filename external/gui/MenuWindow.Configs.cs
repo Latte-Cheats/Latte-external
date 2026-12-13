@@ -158,9 +158,20 @@ public partial class MenuWindow
 
     private void ConfigDeleteConfirm_Click(object sender, RoutedEventArgs e)
     {
-        if (ItemOf(sender) is not { CanDelete: true } item) return;
+        if (ItemOf(sender) is not { } item) return;
+        bool wasActive = item.IsActive;
         _configs.Remove(item);
         Log("WARN", $"Deleted config \"{item.Name}\"");
+        if (wasActive && _configs.Count > 0)
+        {
+            // Hand the active slot to the first remaining config so the UI always has something loaded. Apply its
+            // shim snapshot so the live state follows.
+            _configs[0].IsActive = true;
+            LoadSens();
+            if (_configs[0].Shim.Count > 0) ApplyConfigShim(_configs[0]);
+            Log("INFO", $"Switched to config \"{_configs[0].Name}\"");
+        }
+        UpdateConfigCounts();
     }
 
     // ------------------------------------------------------------ Config page
@@ -186,8 +197,21 @@ public partial class MenuWindow
         // snapshot every live shim key into the active config BEFORE SaveSoon runs - keybinds, toggles, A/H/T modes,
         // dropdown picks. Appearance (theme, accent, menu-key hotkey) stays out because it lives on SavedSettings.
         c.Shim = new Dictionary<string, string>(shimValues);
+        c.Sens = CurSens.Clone();
         c.Detail = "Saved just now";
         Log("OK", $"Saved config \"{c.Name}\"");
+        SaveSoon();
+    }
+
+    private void ConfigSaveHere_Click(object sender, RoutedEventArgs e)
+    {
+        // Overwrite the clicked config (active or not) with the CURRENT settings. Useful when the user wants to
+        // snapshot the live state into a different profile without first loading it.
+        if (ItemOf(sender) is not { } item) return;
+        item.Shim = new Dictionary<string, string>(shimValues);
+        item.Sens = CurSens.Clone();
+        item.Detail = "Saved just now";
+        Log("OK", $"Saved current settings into \"{item.Name}\"");
         SaveSoon();
     }
 

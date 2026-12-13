@@ -46,7 +46,10 @@ public sealed class ConfigItem : INotifyPropertyChanged
         set { _mode = value; Raise(nameof(ViewVisibility)); Raise(nameof(EditVisibility)); Raise(nameof(ConfirmVisibility)); }
     }
 
-    public bool CanDelete => !_active;
+    // Any config can be deleted. If it was the active one, Configs.cs picks another as active (or none if the list
+    // is now empty). The old behaviour locked the active config, which left the user with no way to drop a profile
+    // that was in use.
+    public bool CanDelete => true;
     public string LoadText => _active ? "Loaded" : "Load";
     public Visibility ActiveVisibility => V(_active);
     public Visibility ViewVisibility => V(_mode == RowMode.View);
