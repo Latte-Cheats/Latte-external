@@ -1255,7 +1255,6 @@
                                             <CheckBox x:Name="EspSkeleton" Content="Skeleton"/>
                                             <CheckBox x:Name="EspHeadDot" Content="Head dot"/>
                                             <CheckBox x:Name="EspTracers" Content="Tracers"/>
-                                            <CheckBox x:Name="EspWeapon" Content="Weapon" IsChecked="True"/>
                                             <CheckBox x:Name="EspChams" Content="Chams"/>
                                             <CheckBox x:Name="EspLook" Content="Look direction"/>
                                             <CheckBox Content="Off-screen arrows" IsChecked="True"/>
@@ -1325,22 +1324,6 @@
                                     </StackPanel>
                                 </Border>
 
-                                <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource Card}">
-                                    <StackPanel>
-                                        <Grid>
-                                            <StackPanel>
-                                                <TextBlock Text="World" Style="{StaticResource CardTitle}"/>
-                                                <TextBlock Text="Non-player overlay items" Style="{StaticResource CardSub}"/>
-                                            </StackPanel>
-                                            <CheckBox Style="{StaticResource Switch}" HorizontalAlignment="Right"/>
-                                        </Grid>
-                                        <Border Style="{StaticResource Divider}" Margin="0,12,0,8"/>
-                                        <CheckBox Content="Dropped items"/>
-                                        <CheckBox Content="Vehicles"/>
-                                        <CheckBox Content="Custom crosshair" IsChecked="True"/>
-                                        <CheckBox Content="Radar"/>
-                                    </StackPanel>
-                                </Border>
                             </Grid>
 
                             <!-- ========== MISC ========== -->

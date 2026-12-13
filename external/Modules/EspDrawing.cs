@@ -62,7 +62,6 @@ internal static class EspDrawing
             }
             if(settings.Toggle("esp.names"))Text(avatar.Name,y-18);
             if(settings.Toggle("esp.distance"))Text($"{meters:0} m",y+boxHeight+3);
-            if(settings.Toggle("esp.weapons"))Text(avatar.Weapon,y+boxHeight+(settings.Toggle("esp.distance")?20:3));
             if(settings.Toggle("esp.skeleton")&&avatar.Bones!=null)
             {
                 var links=new[]{("Head","UpperTorso"),("UpperTorso","LowerTorso"),("LowerTorso","HumanoidRootPart"),

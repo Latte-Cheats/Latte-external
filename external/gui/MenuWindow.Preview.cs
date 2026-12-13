@@ -412,8 +412,6 @@ public partial class MenuWindow
             Text($"{metres} m", fs * 0.88, _isDark ? Color.FromRgb(0xE4, 0xD7, 0xC9) : Color.FromRgb(0x5E, 0x48, 0x38), mid, below);
             below += fs * 0.88 * 1.3;
         }
-        if (EspWeapon.IsChecked == true)
-            Text("Knife", fs * 0.88, _isDark ? _espColor : Color.FromRgb((byte)(_espColor.R * 0.62), (byte)(_espColor.G * 0.62), (byte)(_espColor.B * 0.62)), mid, below);
     }
 
     private void UpdateChams()

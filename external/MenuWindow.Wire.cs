@@ -87,7 +87,32 @@ public partial class MenuWindow
         {
             // Route the module's own log through Diag too, so GameplayModule's "Pinned client connected" / "Waiting
             // for Roblox" lines land in attach.log even before the GUI's LiveLog panel exists.
-            Action<string> log = msg => { Diag("MH: " + msg); try { AddLog(msg); } catch { } };
+            //
+            // LiveLog panel filter: the user complained the live log fills with
+            //   "Live data ready · 11 remote avatars · actions ready"
+            // every tick. That is per-frame internal status, not a user-facing event - it belongs in attach.log, not
+            // in the GUI's log tape where the user tries to read warnings and actions. attach.log still keeps
+            // everything; AddLog only skips lines that start with this prefix (or the "Scene incomplete" variant).
+            Action<string> log = msg =>
+            {
+                Diag("MH: " + msg);
+                bool noisy =
+                    msg.StartsWith("Live data ready", StringComparison.Ordinal) ||
+                    msg.StartsWith("Waiting for a supported live experience", StringComparison.Ordinal) ||
+                    msg.StartsWith("Waiting for Roblox", StringComparison.Ordinal) ||
+                    msg.StartsWith("Waiting for an initialized DataModel", StringComparison.Ordinal) ||
+                    msg.StartsWith("Waiting for Players and Workspace services", StringComparison.Ordinal) ||
+                    msg.StartsWith("Waiting for local player", StringComparison.Ordinal) ||
+                    msg.StartsWith("Waiting for spawned character", StringComparison.Ordinal) ||
+                    msg.StartsWith("Waiting for Humanoid and root part", StringComparison.Ordinal) ||
+                    msg.StartsWith("Home/app context", StringComparison.Ordinal) ||
+                    msg.StartsWith("Live place ", StringComparison.Ordinal) ||
+                    msg.StartsWith("Scene incomplete", StringComparison.Ordinal) ||
+                    msg.StartsWith("Scene ready", StringComparison.Ordinal) ||
+                    msg.StartsWith("Scene scan pending", StringComparison.Ordinal);
+                if (noisy) return;
+                try { AddLog(msg); } catch { }
+            };
             moduleHost = new ModuleHost(ModuleRegistration.Create(), CurrentSettings, "Latte", log);
             Diag("EarlyAttach OK: ModuleHost constructed");
         }
@@ -179,7 +204,6 @@ public partial class MenuWindow
         PushBool("esp.health",    (FindName("EspHealth")   as ToggleButton)?.IsChecked == true);
         PushBool("esp.distance",  (FindName("EspDistance") as ToggleButton)?.IsChecked == true);
         PushBool("esp.skeleton",  (FindName("EspSkeleton") as ToggleButton)?.IsChecked == true);
-        PushBool("esp.weapons",   (FindName("EspWeapon")   as ToggleButton)?.IsChecked == true);
         PushChoice("esp.style",   FindName("EspBoxType") as ComboBox, new()
         {
             ["Corner"] = "Corner", ["Full"] = "Full", ["3D"] = "Filled",
@@ -225,7 +249,6 @@ public partial class MenuWindow
         HookToggle("EspHealth",   "esp.health");
         HookToggle("EspDistance", "esp.distance");
         HookToggle("EspSkeleton", "esp.skeleton");
-        HookToggle("EspWeapon",   "esp.weapons");
         // EspHeadDot, EspTracers, EspChams, EspLook, EspOutline, VsFont, VsLine have no catalog key - visual only.
         if (FindName("EspBoxType") is ComboBox box)
             box.SelectionChanged += (_, _) => PushChoice("esp.style", box, new()
