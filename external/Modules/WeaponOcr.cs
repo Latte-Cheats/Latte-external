@@ -33,6 +33,7 @@ internal static class WeaponOcr
 
     static readonly OcrEngine? _engine = OcrEngine.TryCreateFromUserProfileLanguages();
     static int _busy;
+    static DateTime _lastFullScan = DateTime.MinValue;   // throttle expensive full-screen fallback; cached-rect scans are cheap
 
     // Case-insensitive, preserve the canonical casing we return.
     static readonly Dictionary<string, string> _weaponLookup = BuildLookup();
@@ -52,16 +53,20 @@ internal static class WeaponOcr
     }
 
     // Lock so the caller can safely "poll" from multiple threads; only one scan runs at once.
+    // Runs on a dedicated BelowNormal-priority thread so it never steals time from the scene scanner or the ESP
+    // renderer - the ThreadPool worker previously ran at Normal and was the direct cause of ESP jitter during moves.
     public static bool TryScan(Action<string>? diag = null, CancellationToken ct = default)
     {
         if (_engine == null) { Status = "OCR engine unavailable"; return false; }
         if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0) return false;
-        _ = Task.Run(async () =>
+        var t = new Thread(() =>
         {
-            try { await ScanAsync(diag, ct); }
+            try { ScanAsync(diag, ct).GetAwaiter().GetResult(); }
             catch (Exception e) { Status = "scan error: " + e.Message; diag?.Invoke("WeaponOcr error: " + e); }
             finally { Interlocked.Exchange(ref _busy, 0); }
-        }, ct);
+        })
+        { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "WeaponOcr" };
+        t.Start();
         return true;
     }
 
@@ -71,9 +76,15 @@ internal static class WeaponOcr
         var weapon = await TryRect(rect, diag);
         if (string.IsNullOrEmpty(weapon) && CachedRect.HasValue)
         {
-            // Cached rect missed - try the full screen.
-            CachedRect = null;
-            weapon = await TryRect(PrimaryScreen(), diag);
+            // Cached rect missed - only try the full screen at most every 2 s. Full-screen capture + OCR costs
+            // ~300-500 ms on a 1920x1080 display; running it every 250 ms (because a frame of HUD text scanned at
+            // a wrong offset) cooks the CPU and the scene scanner misses its budget.
+            if ((DateTime.UtcNow - _lastFullScan).TotalMilliseconds >= 2000)
+            {
+                _lastFullScan = DateTime.UtcNow;
+                CachedRect = null;
+                weapon = await TryRect(PrimaryScreen(), diag);
+            }
         }
         ct.ThrowIfCancellationRequested();
         if (!string.IsNullOrEmpty(weapon))

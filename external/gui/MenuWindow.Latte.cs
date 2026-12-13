@@ -239,14 +239,12 @@ public partial class MenuWindow
             if (!_keyDirty)
                 for (int k = 0x01; k < 0xFF; k++)
                 {
-                    // Exclusions: our modifier keys (Shift/Ctrl/Alt), mouse buttons (LBUTTON/RBUTTON/MBUTTON/XBUTTON1/2),
-                    // and the lock keys (CapsLock/NumLock/ScrollLock) + PrintScreen. These are not "the user also typed
-                    // another key": they're states aim-assist and the OCR module legitimately hold, and before the
-                    // exclusion a held Mouse 2 marked every Alt tap dirty and killed the toggle.
+                    // Dirty only if the user actually ALSO typed another "real" key - a letter, digit, function key,
+                    // Tab/Enter/Esc/Space, arrow, numpad. Every other virtual key is either noise (mouse buttons, media
+                    // keys that keyboard drivers can report as perpetually held, Win key, PrintScreen, lock keys,
+                    // modifier variants) or part of a gameplay keybind we don't want to block the menu toggle.
                     if (SameKey(_menuVk, k)) continue;
-                    if (k is 0x10 or 0x11 or 0x12) continue;                       // Shift / Ctrl / Alt
-                    if (k is 0x01 or 0x02 or 0x04 or 0x05 or 0x06) continue;       // L/R/M mouse + X1/X2
-                    if (k is 0x14 or 0x90 or 0x91 or 0x2C) continue;               // CapsLock/NumLock/ScrollLock/PrintScreen
+                    if (!IsCombinationKey(k)) continue;
                     if (IsKeyDownNow(k)) { _keyDirty = true; AppendDiag($"PollMenuKey: dirty by vk=0x{k:x2}"); break; }
                 }
         }
@@ -268,6 +266,23 @@ public partial class MenuWindow
             return;
         }
         ToggleMenu();
+    }
+
+    // A "real combination key" for Alt-dirty detection: letter, digit, function key, Tab/Enter/Esc/Space/Backspace,
+    // arrow/Home/End/PgUp/PgDn/Ins/Del, numpad. Deliberately excludes mouse buttons (0x01-0x06), modifier variants
+    // (0x10-0x12, 0xA0-0xA5), Win keys (0x5B-0x5D), PrintScreen (0x2C), lock keys (0x14, 0x90, 0x91), browser keys
+    // (0xA6-0xAC), volume keys (0xAD-0xAF), media keys (0xB0-0xB7) and OEM keys - any of these being "down" per
+    // GetAsyncKeyState is either noise (keyboard drivers often report media/volume keys as perpetually held) or a
+    // legitimate gameplay state (Mouse 2 aim keybind, numlock on) that should NOT block the menu toggle.
+    private static bool IsCombinationKey(int k)
+    {
+        if (k == 0x2C) return false;                           // PrintScreen sits inside 0x20-0x2F, exclude explicitly
+        return
+            k == 0x08 || k == 0x09 || k == 0x0D || k == 0x1B || // Backspace / Tab / Enter / Esc
+            (k >= 0x20 && k <= 0x2F) ||                         // Space, PgUp/Dn, Home/End, arrows, Insert, Delete
+            (k >= 0x30 && k <= 0x5A) ||                         // digits, letters
+            (k >= 0x60 && k <= 0x6F) ||                         // numpad
+            (k >= 0x70 && k <= 0x87);                           // F1-F24
     }
 
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
