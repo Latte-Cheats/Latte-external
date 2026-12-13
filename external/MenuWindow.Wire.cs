@@ -159,6 +159,7 @@ public partial class MenuWindow
         HookCharacter();
         HookKeybinds();
         HookSettings();
+        HookOverlayLifecycle();
 
         // 4. Status pill ticker: already started in OnSourceInitialized so it fires before this runs. No-op here.
 

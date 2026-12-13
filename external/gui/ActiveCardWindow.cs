@@ -61,10 +61,16 @@ public sealed class ActiveCardWindow : Window
     [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr h, int i, int v);
     [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
+    [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr wp, IntPtr lp);
+    [DllImport("user32.dll")] private static extern bool ReleaseCapture();
+    private const uint WM_NCLBUTTONDOWN = 0xA1;
+    private const int HTCAPTION = 2;
 
     private int _corner;
     private readonly ActiveCardModel _model;
-    private readonly StackPanel _content;
+    private readonly StackPanel _content;        // outer horizontal strip: header + chip panel
+    private readonly StackPanel _chipPanel;      // the only subtree we rebuild per tick
+    private static System.Windows.Media.Imaging.BitmapImage? _logoCache;   // decode logo-l.png ONCE per process
     private readonly Func<Window?> _watermark;
     private readonly Func<bool> _menuVisible;
     private readonly Func<bool> _streamProof;
@@ -110,38 +116,58 @@ public sealed class ActiveCardWindow : Window
         grid.Children.Add(gloss);
 
         _content = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(9, 8, 13, 7) };
+        BuildHeader();     // logo + Latte + active - stable; never rebuilt
+        _chipPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        _content.Children.Add(_chipPanel);
         grid.Children.Add(_content);
         outer.Child = grid;
         Content = outer;
 
-        Rebuild();
-        _model.ChipsChanged += () => Dispatcher.BeginInvoke(new Action(Rebuild));
+        RebuildChips();
+        _model.ChipsChanged += () => Dispatcher.BeginInvoke(new Action(RebuildChips));
         SizeChanged += (_, _) => Place();
 
-        // Drag when the main menu is visible: anywhere on the card starts a window drag.
-        MouseLeftButtonDown += (_, e) =>
+        // Drag when the main menu is visible: anywhere on the card starts a native OS-level drag via
+        // WM_NCLBUTTONDOWN + HTCAPTION. This is dramatically smoother than WPF's DragMove on an
+        // AllowsTransparency=true window because the OS owns the per-frame move loop instead of WPF having to
+        // re-composite the layered window for every WM_MOUSEMOVE. The drag ends when the user releases, and we read
+        // the final position back into _userOrigin so Place() keeps it on later ticks.
+        MouseLeftButtonDown += (_, _) =>
         {
             if (!_menuVisible()) return;
-            try { DragMove(); _userPlaced = true; _userOrigin = new Point(Left, Top); }
-            catch (InvalidOperationException) { /* rare: DragMove outside left-button context */ }
+            var h = new WindowInteropHelper(this).Handle;
+            if (h == IntPtr.Zero) return;
+            ReleaseCapture();
+            SendMessage(h, WM_NCLBUTTONDOWN, new IntPtr(HTCAPTION), IntPtr.Zero);
+            _userPlaced = true;
+            _userOrigin = new Point(Left, Top);
         };
     }
 
-    public int Corner { get => _corner; set { _corner = value; _userPlaced = false; Place(); } }
-
-    private void Rebuild()
+    public int Corner
     {
-        _content.Children.Clear();
+        get => _corner;
+        // BUG FIX: the previous version reset _userPlaced on every assignment. The status tick writes Corner on
+        // every 120 ms refresh (same value nine times out of ten), which snapped a dragged card back under the
+        // watermark immediately. Only react when the value actually changes.
+        set { if (_corner == value) return; _corner = value; _userPlaced = false; Place(); }
+    }
 
-        // Logo (optional - fall back to no logo if the asset is missing so the card still shows)
+    private void BuildHeader()
+    {
         try
         {
-            var img = new Image
+            if (_logoCache == null)
             {
-                Width = 17, Height = 17,
-                VerticalAlignment = VerticalAlignment.Center,
-                Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/logo-l.png")),
-            };
+                var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                bmp.BeginInit();
+                bmp.UriSource = new Uri("pack://application:,,,/Assets/logo-l.png");
+                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                bmp.EndInit();
+                bmp.Freeze();
+                _logoCache = bmp;
+            }
+            var img = new Image { Width = 17, Height = 17, VerticalAlignment = VerticalAlignment.Center, Source = _logoCache };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             _content.Children.Add(img);
         }
@@ -156,17 +182,24 @@ public sealed class ActiveCardWindow : Window
         active.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
         if (TryFindResource("UiFont") is FontFamily uf2) active.FontFamily = uf2;
         _content.Children.Add(active);
+    }
 
+    // Rebuild ONLY the chip strip. The logo + 'Latte active' header stays put, so chip-only updates don't trigger a
+    // decode of logo-l.png or a layout pass on the stable half of the panel.
+    private void RebuildChips()
+    {
+        _chipPanel.Children.Clear();
         if (_model.Chips.Count == 0)
         {
-            AddDivider();
+            AddDivider(_chipPanel);
             var none = new TextBlock { Text = "nothing on", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             none.SetResourceReference(TextBlock.ForegroundProperty, "Text.Muted");
-            _content.Children.Add(none);
+            _chipPanel.Children.Add(none);
+            return;
         }
-        else foreach (var chip in _model.Chips)
+        foreach (var chip in _model.Chips)
         {
-            AddDivider();
+            AddDivider(_chipPanel);
             var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             var name = new TextBlock { Text = chip.Label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             name.SetResourceReference(TextBlock.ForegroundProperty, "Text.Primary");
@@ -180,15 +213,15 @@ public sealed class ActiveCardWindow : Window
                 key.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
                 row.Children.Add(key);
             }
-            _content.Children.Add(row);
+            _chipPanel.Children.Add(row);
         }
     }
 
-    private void AddDivider()
+    private void AddDivider(Panel parent)
     {
         var bar = new Border { Width = 1, Height = 12, Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
         bar.SetResourceReference(Border.BackgroundProperty, "Border.Input");
-        _content.Children.Add(bar);
+        parent.Children.Add(bar);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -223,30 +256,40 @@ public sealed class ActiveCardWindow : Window
 
     private void Place()
     {
-        // 1) If the user dragged us to a spot, keep it (but clamp to the work area so it is reachable).
         var area = SystemParameters.WorkArea;
+        double maxLeft = Math.Max(area.Left, area.Right - ActualWidth);
+        double maxTop  = Math.Max(area.Top,  area.Bottom - ActualHeight);
+
         if (_userPlaced)
         {
-            Left = Math.Clamp(_userOrigin.X, area.Left, Math.Max(area.Left, area.Right - ActualWidth));
-            Top = Math.Clamp(_userOrigin.Y, area.Top, Math.Max(area.Top, area.Bottom - ActualHeight));
+            Left = Math.Clamp(_userOrigin.X, area.Left, maxLeft);
+            Top  = Math.Clamp(_userOrigin.Y, area.Top,  maxTop);
             return;
         }
-        // 2) Align with the watermark window at the same corner, placed horizontally beside it with an 8 px gap.
+
         const double gap = 8;
-        const double side = 14;
-        const double topM = 28;
-        const double botM = 14;
+        const double side = 14, topM = 28, botM = 14;
         var wm = _watermark();
         if (wm != null && wm.IsVisible && wm.ActualWidth > 0)
         {
-            double y = _corner < 2 ? wm.Top : wm.Top;   // same row as the watermark
-            // Left corners -> active to the RIGHT of the watermark. Right corners -> to the LEFT.
+            double y = wm.Top;
+            // Left corners: card to the RIGHT of watermark. Right corners: to the LEFT.
             double x = _corner % 2 == 0 ? wm.Left + wm.ActualWidth + gap : wm.Left - ActualWidth - gap;
-            Left = x; Top = y;
+
+            // Off-screen fallback: if the horizontal placement overflows either edge, drop the card one row BELOW the
+            // watermark instead of letting it clip (the user asked for both to stay visible).
+            if (x < area.Left || x + ActualWidth > area.Right)
+            {
+                x = _corner % 2 == 0 ? wm.Left : Math.Max(area.Left, wm.Left + wm.ActualWidth - ActualWidth);
+                y = _corner < 2 ? wm.Top + wm.ActualHeight + gap : wm.Top - ActualHeight - gap;
+            }
+
+            Left = Math.Clamp(x, area.Left, maxLeft);
+            Top  = Math.Clamp(y, area.Top,  maxTop);
             return;
         }
-        // 3) Watermark not up yet: fall back to a plain corner anchor.
-        Left = _corner % 2 == 0 ? area.Left + side : area.Right - ActualWidth - side;
-        Top = _corner < 2 ? area.Top + topM : area.Bottom - ActualHeight - botM;
+
+        Left = Math.Clamp(_corner % 2 == 0 ? area.Left + side : area.Right - ActualWidth - side, area.Left, maxLeft);
+        Top  = Math.Clamp(_corner < 2       ? area.Top + topM  : area.Bottom - ActualHeight - botM, area.Top, maxTop);
     }
 }

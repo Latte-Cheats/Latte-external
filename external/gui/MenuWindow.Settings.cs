@@ -730,9 +730,23 @@ public partial class MenuWindow
         }
         else if (_activeWindow != null)
         {
+            // Only Corner is a config-driven value that can change in the shim; its setter guards same-value writes
+            // so this is effectively free. SyncInteractivity + ApplyStreamProof are driven by events (menu
+            // IsVisibleChanged / StreamProof.Toggled) via HookOverlayLifecycle, NOT polled every tick.
             _activeWindow.Corner = ActiveCornerIndex();
-            _activeWindow.SyncInteractivity();
-            _activeWindow.ApplyStreamProof();
+        }
+    }
+
+    // Wire the overlay windows' click-through state + stream-proof affinity to actual events instead of polling them
+    // on every 120 ms status tick. Called once from Wire.cs during HookEsp.
+    internal void HookOverlayLifecycle()
+    {
+        IsVisibleChanged += (_, _) => { _wmWindow?.SyncInteractivity(); _activeWindow?.SyncInteractivity(); };
+        StateChanged     += (_, _) => { _wmWindow?.SyncInteractivity(); _activeWindow?.SyncInteractivity(); };
+        if (FindName("StreamProof") is System.Windows.Controls.Primitives.ToggleButton tb)
+        {
+            tb.Checked   += (_, _) => _activeWindow?.ApplyStreamProof();
+            tb.Unchecked += (_, _) => _activeWindow?.ApplyStreamProof();
         }
     }
 

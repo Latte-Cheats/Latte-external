@@ -62,6 +62,10 @@ public sealed class WatermarkWindow : Window
     private const int WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr h, int i);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr h, int i, int v);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr wp, IntPtr lp);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ReleaseCapture();
+    private const uint WM_NCLBUTTONDOWN = 0xA1;
+    private const int HTCAPTION = 2;
 
     private int _corner;   // 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
     private Func<bool>? _menuVisible;
@@ -86,16 +90,26 @@ public sealed class WatermarkWindow : Window
         Content = new WatermarkBar { DataContext = model };
         SizeChanged += (_, _) => Place();
 
-        // Drag while the main menu is up: the user asked to be able to move the watermark around in "configure" mode.
+        // Native OS-level drag (WM_NCLBUTTONDOWN + HTCAPTION): the OS runs the per-frame move loop instead of WPF
+        // re-compositing the AllowsTransparency layered window on every WM_MOUSEMOVE. Smooth even at 60 Hz. Only
+        // honored while the main menu is up (configure mode).
         MouseLeftButtonDown += (_, _) =>
         {
             if (_menuVisible?.Invoke() != true) return;
-            try { DragMove(); _userPlaced = true; _userOrigin = new System.Windows.Point(Left, Top); }
-            catch (System.InvalidOperationException) { }
+            var h = new WindowInteropHelper(this).Handle;
+            if (h == IntPtr.Zero) return;
+            ReleaseCapture();
+            SendMessage(h, WM_NCLBUTTONDOWN, new IntPtr(HTCAPTION), IntPtr.Zero);
+            _userPlaced = true;
+            _userOrigin = new System.Windows.Point(Left, Top);
         };
     }
 
-    public int Corner { get => _corner; set { _corner = value; _userPlaced = false; Place(); } }
+    public int Corner
+    {
+        get => _corner;
+        set { if (_corner == value) return; _corner = value; _userPlaced = false; Place(); }
+    }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -123,16 +137,18 @@ public sealed class WatermarkWindow : Window
     private void Place()
     {
         var area = SystemParameters.WorkArea;
-        const double sideMargin = 14;
-        const double topMargin = 28;
-        const double bottomMargin = 14;
+        double maxLeft = Math.Max(area.Left, area.Right - ActualWidth);
+        double maxTop  = Math.Max(area.Top,  area.Bottom - ActualHeight);
         if (_userPlaced)
         {
-            Left = Math.Clamp(_userOrigin.X, area.Left, Math.Max(area.Left, area.Right - ActualWidth));
-            Top  = Math.Clamp(_userOrigin.Y, area.Top,  Math.Max(area.Top,  area.Bottom - ActualHeight));
+            Left = Math.Clamp(_userOrigin.X, area.Left, maxLeft);
+            Top  = Math.Clamp(_userOrigin.Y, area.Top,  maxTop);
             return;
         }
-        Left = _corner % 2 == 0 ? area.Left + sideMargin : area.Right - ActualWidth - sideMargin;
-        Top  = _corner < 2 ? area.Top + topMargin : area.Bottom - ActualHeight - bottomMargin;
+        const double sideMargin = 14, topMargin = 28, bottomMargin = 14;
+        double x = _corner % 2 == 0 ? area.Left + sideMargin : area.Right - ActualWidth - sideMargin;
+        double y = _corner < 2 ? area.Top + topMargin : area.Bottom - ActualHeight - bottomMargin;
+        Left = Math.Clamp(x, area.Left, maxLeft);
+        Top  = Math.Clamp(y, area.Top,  maxTop);
     }
 }
