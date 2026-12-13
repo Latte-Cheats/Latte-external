@@ -270,6 +270,17 @@ internal sealed class GameReader
         ulong localPlayer=memory.Pointer(players+GameLayout.LocalPlayer);
         if(!ProcessMemory.Valid(localPlayer)||memory.Class(localPlayer)!="Player"){Status="Waiting for local player";return null;}
         var local=ReadAvatar(localPlayer,false);if(local==null)return null;
+        // Rivals weapons do not live under Character or Backpack (confirmed from live attach.log dumps). Fall back to
+        // reading the equipped weapon off the HUD, which is the same path AmmoReader uses for the ammo numbers.
+        if(local.Weapon=="Unknown")
+        {
+            try
+            {
+                string hudWeapon=AmmoReader.ReadEquippedWeapon(memory,localPlayer,local.Name,GameState.DiagLog);
+                if(!string.IsNullOrEmpty(hudWeapon)) local=local with{Weapon=hudWeapon};
+            }
+            catch(Win32Exception){}catch(InvalidOperationException){}
+        }
         ulong camera=memory.Pointer(workspace+GameLayout.Camera);
         if(memory.Class(camera)!="Camera")throw new InvalidOperationException("Camera validation failed");
         var rotation=memory.Bytes(camera+GameLayout.CameraRotation,36);

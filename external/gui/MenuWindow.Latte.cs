@@ -249,8 +249,13 @@ public partial class MenuWindow
         ToggleMenu();
     }
 
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr h, int cmd);
+
     private void ToggleMenu()
     {
+        AddLog("Menu key: toggle · IsVisible=" + IsVisible + " WindowState=" + WindowState);
         if (IsVisible && WindowState != WindowState.Minimized)
         {
             // Raise HideRequested so OverlayHost flips its own "requested" flag false. Without this, OverlayHost.Tick
@@ -270,6 +275,22 @@ public partial class MenuWindow
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             MainMedia.Suspend(false);
             SideMedia.Suspend(false);
+            // Force the overlay HWND to the top of the Z order AND to the foreground. Without this, when Roblox is in
+            // front, Show() + Activate() can leave the overlay behind the fullscreen game and the user sees nothing -
+            // which is exactly the "pressing the keybind doesn't bring up the menu" symptom.
+            try
+            {
+                var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                if (handle != IntPtr.Zero)
+                {
+                    const int SW_SHOW = 5;
+                    ShowWindow(handle, SW_SHOW);
+                    // HWND_TOPMOST = -1, SWP_NOMOVE|SWP_NOSIZE|SWP_SHOWWINDOW = 0x40
+                    SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040);
+                    SetForegroundWindow(handle);
+                }
+            }
+            catch { /* ignore; Activate below is the fallback */ }
             Activate();
         }
     }
