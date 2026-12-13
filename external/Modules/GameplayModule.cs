@@ -402,7 +402,9 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             Timing(true);
             if(reader==null||memory==null)return;
             Volatile.Write(ref inputTarget,memory.Window.ToInt64());
-            var frame=reader.ReadFrame(settings!.Toggle("esp.skeleton")||settings.Toggle("aim.enabled")||settings.Toggle("rage.enabled"));
+            var frame=reader.ReadFrame(
+                skeleton:settings!.Toggle("esp.skeleton")||settings.Toggle("aim.enabled")||settings.Toggle("rage.enabled"),
+                othersWeapon:settings.Toggle("esp.weapons"));
             double readMilliseconds=(clock.Elapsed.TotalSeconds-now)*1000;
             if(frame==null){GameState.Frame=null;SafeRestore();Report(reader.Status);return;}
             if(profilePlace!=0&&profilePlace!=frame.PlaceId){SafeRestore();GameState.Frame=null;Report("Waiting for this game's saved settings");return;}

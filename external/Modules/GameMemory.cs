@@ -258,7 +258,7 @@ internal sealed class GameReader
         var fallback=memory.Pointer(memory.Image+GameLayout.FakeModel);
         return ProcessMemory.Valid(fallback)?memory.Pointer(fallback+GameLayout.RealModel):0;
     }
-    internal GameFrame? ReadFrame(bool skeleton=false)
+    internal GameFrame? ReadFrame(bool skeleton=false,bool othersWeapon=false)
     {
         ulong model=Model();
         if(!ProcessMemory.Valid(model)){Status="Waiting for an initialized DataModel";return null;}
@@ -269,7 +269,7 @@ internal sealed class GameReader
         if(players==0||workspace==0){Status="Waiting for Players and Workspace services";return null;}
         ulong localPlayer=memory.Pointer(players+GameLayout.LocalPlayer);
         if(!ProcessMemory.Valid(localPlayer)||memory.Class(localPlayer)!="Player"){Status="Waiting for local player";return null;}
-        var local=ReadAvatar(localPlayer,false);if(local==null)return null;
+        var local=ReadAvatar(localPlayer,false,true);if(local==null)return null;
         // Weapon detection in Rivals is handled above-frame by WeaponOcr (screen text) because neither Character nor
         // Backpack hold the Tool. ReadFrame used to walk the HUD subtree here, but that was expensive on every frame
         // and cut into the scan budget - visibly jittering the ESP. The OCR fallback in MenuWindow.Wire covers it.
@@ -286,7 +286,7 @@ internal sealed class GameReader
         foreach(var player in memory.Children(players,256))
         {
             if(player==localPlayer||memory.Class(player)!="Player")continue;
-            try{var avatar=ReadAvatar(player,skeleton);if(avatar!=null)others.Add(avatar);}catch(Win32Exception){}catch(InvalidOperationException){}
+            try{var avatar=ReadAvatar(player,skeleton,othersWeapon);if(avatar!=null)others.Add(avatar);}catch(Win32Exception){}catch(InvalidOperationException){}
         }
         Status=$"Live place {place} · {others.Count} remote avatars";
         scanner??=new TeamScanner(memory);
@@ -295,7 +295,7 @@ internal sealed class GameReader
         scanner.Update(result);
         return result;
     }
-    Avatar? ReadAvatar(ulong player,bool skeleton)
+    Avatar? ReadAvatar(ulong player,bool skeleton,bool readWeapon)
     {
         ulong character=memory.Pointer(player+GameLayout.Character);
         if(!ProcessMemory.Valid(character)||memory.Class(character)!="Model"){Status="Waiting for spawned character";return null;}
@@ -307,7 +307,12 @@ internal sealed class GameReader
         if(!GameState.Finite(position)||!GameState.Finite(headPosition)){Status="Avatar position validation failed";return null;}
         float health=memory.Read<float>(humanoid+GameLayout.Health),max=memory.Read<float>(humanoid+GameLayout.MaxHealth);
         if(!float.IsFinite(health)||!float.IsFinite(max)||max<=0||max>1e7||health<0||health>max*2){Status="Avatar health layout validation failed";return null;}
-        string weaponName=FindEquippedWeapon(character,player);
+        // FindEquippedWeapon walks the entire character tree (3 strategies) then the Backpack - roughly 500-1000
+        // ReadProcessMemory calls per avatar. With 28 remote avatars in a Rivals lobby that is 15,000-28,000 extra
+        // reads EVERY frame, and the character tree never has a Tool in Rivals anyway (OCR reads the local weapon
+        // from the HUD text). readWeapon==false for remote avatars when esp.weapons is off (which it is by default)
+        // skips the whole walk and lets ReadFrame finish in time - this was the ESP-shake-on-move bottleneck.
+        string weaponName=readWeapon?FindEquippedWeapon(character,player):"";
         Dictionary<string,Vector3>? bones=null;
         if(skeleton)
         {
