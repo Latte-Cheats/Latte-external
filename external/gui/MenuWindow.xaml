@@ -1233,6 +1233,29 @@
                                             <TextBlock Text="Panic key" Style="{StaticResource Label}"/>
                                             <Button Grid.Column="1" Style="{StaticResource KeyButton}" Content="End"/>
                                         </Grid>
+                                        <Border Style="{StaticResource Divider}" Margin="0,10,0,6"/>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Easy Knife (front stab)" Style="{StaticResource Label}"/>
+                                                <TextBlock Text="With a knife equipped: flick + return + strike on the aim key" FontSize="11"
+                                                           Foreground="{DynamicResource Text.Muted}" TextWrapping="Wrap" Margin="0,1,12,0"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="EkEnable" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                                      AutomationProperties.Name="Easy knife"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Flick angle" Style="{StaticResource Label}"/>
+                                            <Slider x:Name="EkFlick" Grid.Column="1" Minimum="10" Maximum="180" Value="92"/>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=EkFlick, StringFormat={}{0:0}°}"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Pause" Style="{StaticResource Label}"/>
+                                            <Slider x:Name="EkPause" Grid.Column="1" Minimum="0" Maximum="100" Value="15"/>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=EkPause, StringFormat={}{0:0} ms}"/>
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -1356,6 +1379,26 @@
                                             </StackPanel>
                                             <CheckBox x:Name="StreamProof" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                                       AutomationProperties.Name="Stream proof"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Active features card" Style="{StaticResource Label}"/>
+                                                <TextBlock Text="Shows which features are on, next to the watermark" FontSize="11"
+                                                           Foreground="{DynamicResource Text.Muted}" TextWrapping="Wrap" Margin="0,1,12,0"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="MiActiveCard" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                                      AutomationProperties.Name="Active card" IsChecked="True"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Card corner" Style="{StaticResource Label}"/>
+                                            <ComboBox x:Name="MiActiveCorner" Grid.Column="1" SelectedIndex="0">
+                                                <ComboBoxItem Content="Top-Right"/>
+                                                <ComboBoxItem Content="Top-Left"/>
+                                                <ComboBoxItem Content="Bottom-Right"/>
+                                                <ComboBoxItem Content="Bottom-Left"/>
+                                            </ComboBox>
                                         </Grid>
                                         <TextBlock Style="{StaticResource CardDesc}" Margin="0,8,0,0" FontSize="11.5"
                                                    Text="Opacity, watermark and themes now live in Settings."/>

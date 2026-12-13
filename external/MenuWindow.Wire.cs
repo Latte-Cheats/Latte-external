@@ -237,6 +237,11 @@ public partial class MenuWindow
         PushNum ("easyknife.flick",   FindName("EkFlick")  as Slider, 10, 180);
         PushNum ("easyknife.pause",   FindName("EkPause")  as Slider, 0, 100);
         PushBool("misc.active.card",  (FindName("MiActiveCard") as ToggleButton)?.IsChecked == true);
+        PushChoice("misc.active.corner", FindName("MiActiveCorner") as ComboBox, new()
+        {
+            ["Top-Right"] = "Top-Right", ["Top-Left"] = "Top-Left",
+            ["Bottom-Right"] = "Bottom-Right", ["Bottom-Left"] = "Bottom-Left",
+        });
         PushChoice("esp.style",   FindName("EspBoxType") as ComboBox, new()
         {
             ["Corner"] = "Corner", ["Full"] = "Full", ["3D"] = "Filled",
@@ -297,6 +302,16 @@ public partial class MenuWindow
     // ---- ESP page: the ten toggles, the box-type combo, the distance slider.
     void HookEsp()
     {
+        HookToggle("MiActiveCard", "misc.active.card");
+        if (FindName("MiActiveCorner") is ComboBox corner)
+            corner.SelectionChanged += (_, _) => PushChoice("misc.active.corner", corner, new()
+            {
+                ["Top-Right"] = "Top-Right", ["Top-Left"] = "Top-Left",
+                ["Bottom-Right"] = "Bottom-Right", ["Bottom-Left"] = "Bottom-Left",
+            }, fire: true);
+        HookToggle("EkEnable",    "easyknife.enabled");
+        HookSlider("EkFlick",     "easyknife.flick", 10, 180);
+        HookSlider("EkPause",     "easyknife.pause", 0, 100);
         HookToggle("EspPlayers",  "esp.players");
         HookToggle("EspBoxes",    "esp.box");
         HookToggle("EspNames",    "esp.names");
