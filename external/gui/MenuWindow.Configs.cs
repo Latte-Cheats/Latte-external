@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -77,13 +78,25 @@ public partial class MenuWindow
         ResetRowModes();
         if (!item.IsActive)
         {
+            // snapshot the OLD active config's shim before we swap, so edits made without an explicit Save stick
+            if (ActiveConfig is { } prev) prev.Shim = new Dictionary<string, string>(shimValues);
             foreach (var c in _configs) c.IsActive = c == item;
             Log("OK", $"Loaded config \"{item.Name}\"");
             UpdateConfigCounts();
             LoadSens();   // weapon sensitivity belongs to the config
+            ApplyConfigShim(item);   // keybinds, toggles, A/H/T modes - the rest of the per-profile state
             SaveSoon();
         }
         ProfilePopup.IsOpen = false;
+    }
+
+    /// <summary>Copy the config's shim snapshot into the live shimValues dict and raise SettingsChanged so every
+    /// hooked UI element (switches, key buttons, A/H/T radios, combo boxes, sliders) refreshes to the new state.
+    /// Keeps appearance (theme, accent, menu-key hotkey) out - those stay in SavedSettings.</summary>
+    internal void ApplyConfigShim(ConfigItem item)
+    {
+        foreach (var kvp in item.Shim) shimValues[kvp.Key] = kvp.Value;
+        RefreshHookedUiFromShim();   // in Wire.cs: push shim values back onto every registered switch, button, radio
     }
 
     private void ConfigEdit_Click(object sender, RoutedEventArgs e)
@@ -170,6 +183,9 @@ public partial class MenuWindow
     private void SaveConfig_Click(object sender, RoutedEventArgs e)
     {
         if (ActiveConfig is not { } c) { Log("WARN", "No config loaded to save"); return; }
+        // snapshot every live shim key into the active config BEFORE SaveSoon runs - keybinds, toggles, A/H/T modes,
+        // dropdown picks. Appearance (theme, accent, menu-key hotkey) stays out because it lives on SavedSettings.
+        c.Shim = new Dictionary<string, string>(shimValues);
         c.Detail = "Saved just now";
         Log("OK", $"Saved config \"{c.Name}\"");
         SaveSoon();

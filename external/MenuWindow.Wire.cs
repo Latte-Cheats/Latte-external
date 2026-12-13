@@ -34,7 +34,14 @@ public partial class MenuWindow
     // check a RadioButton.
     readonly Dictionary<string, List<Button>> keyButtons = new();
     readonly Dictionary<string, List<(RadioButton rb, string value)>> modeRadios = new();
+    // Toggles / sliders / combo boxes get their own registries so ApplyConfigShim can push a loaded shim value
+    // back onto them without re-firing the Change event (syncingShim guards). The first element in the switch tuple
+    // is the switch itself; each key may map to several (Dashboard mirror + page mirror).
+    readonly Dictionary<string, List<ToggleButton>> hookedToggles = new();
+    readonly Dictionary<string, List<(Slider sl, double min, double max, double scale)>> hookedSliders = new();
+    readonly Dictionary<string, List<ComboBox>> hookedCombos = new();
     bool syncingMode;
+    bool syncingShim;
 
     // Early-attach: create the ModuleHost BEFORE anything else - the old MenuWindow did this in its ctor, which is
     // why "it worked last time". The daemon-driven attach race runs on GameplayModule's worker thread; if we wait
@@ -184,9 +191,9 @@ public partial class MenuWindow
         HookToggle("RageWall",    "rage.wall");
         HookToggle("RageSafe",    "rage.safe");
         HookToggle("RageTeamCb",  "rage.team");
-        if (FindName("RageOrder")  is ComboBox ro) ro.SelectionChanged += (_, _) => PushChoiceBox(ro, "rage.order");
-        if (FindName("RageBone")   is ComboBox rb) rb.SelectionChanged += (_, _) => PushChoiceBox(rb, "rage.bone");
-        if (FindName("RageMethod") is ComboBox rm) rm.SelectionChanged += (_, _) => PushChoiceBox(rm, "rage.method");
+        HookChoice("RageOrder",  "rage.order");
+        HookChoice("RageBone",   "rage.bone");
+        HookChoice("RageMethod", "rage.method");
         HookToggle("ModTrigger", "trigger.enabled");
         HookToggle("EspMaster",  "esp.enabled");
         HookSlider("AaFov",    "aim.fov",       10, 250);
@@ -570,18 +577,83 @@ public partial class MenuWindow
         shimValues[key] = content;
         Fire(key);
     }
+    void HookChoice(string name, string key)
+    {
+        if (FindName(name) is not ComboBox cb) return;
+        if (!hookedCombos.TryGetValue(key, out var list)) hookedCombos[key] = list = new();
+        list.Add(cb);
+        cb.SelectionChanged += (_, _) => { if (syncingShim) return; PushChoiceBox(cb, key); };
+    }
 
     // ---- hook helpers: Toggle / Slider that push into shimValues AND fire SettingsChanged.
     void HookToggle(string name, string key)
     {
         if (FindName(name) is not ToggleButton tb) return;
-        tb.Checked   += (_, _) => { PushBool(key, true);  Fire(key); };
-        tb.Unchecked += (_, _) => { PushBool(key, false); Fire(key); };
+        if (!hookedToggles.TryGetValue(key, out var list)) hookedToggles[key] = list = new();
+        list.Add(tb);
+        tb.Checked   += (_, _) => { if (syncingShim) return; PushBool(key, true);  Fire(key); };
+        tb.Unchecked += (_, _) => { if (syncingShim) return; PushBool(key, false); Fire(key); };
     }
     void HookSlider(string name, string key, double min, double max, double scale = 0)
     {
         if (FindName(name) is not Slider sl) return;
-        sl.ValueChanged += (_, _) => { PushNum(key, sl, min, max, scale); Fire(key); };
+        if (!hookedSliders.TryGetValue(key, out var list)) hookedSliders[key] = list = new();
+        list.Add((sl, min, max, scale));
+        sl.ValueChanged += (_, _) => { if (syncingShim) return; PushNum(key, sl, min, max, scale); Fire(key); };
+    }
+
+    // Push the live shim dict back onto every hooked toggle / slider / key button / mode radio / combo box. Called
+    // by ApplyConfigShim when the user loads a different profile. syncingShim guards against the Change handlers
+    // above re-firing SettingsChanged for every control we touch here.
+    internal void RefreshHookedUiFromShim()
+    {
+        syncingShim = true;
+        try
+        {
+            foreach (var (key, list) in hookedToggles)
+            {
+                if (!shimValues.TryGetValue(key, out var v)) continue;
+                bool on = string.Equals(v, "True", StringComparison.OrdinalIgnoreCase);
+                foreach (var tb in list) tb.IsChecked = on;
+            }
+            foreach (var (key, list) in hookedSliders)
+            {
+                if (!shimValues.TryGetValue(key, out var v) || !double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var raw)) continue;
+                foreach (var (sl, min, max, scale) in list)
+                {
+                    double val = scale > 0 ? raw * scale : raw;
+                    sl.Value = Math.Clamp(val, min, max);
+                }
+            }
+            foreach (var (key, list) in keyButtons)
+            {
+                if (!shimValues.TryGetValue(key, out var label) || string.IsNullOrEmpty(label)) continue;
+                foreach (var b in list) b.Content = label;
+            }
+            syncingMode = true;
+            try
+            {
+                foreach (var (key, list) in modeRadios)
+                {
+                    if (!shimValues.TryGetValue(key, out var v)) continue;
+                    foreach (var (rb, value) in list) rb.IsChecked = string.Equals(value, v, StringComparison.Ordinal);
+                }
+            }
+            finally { syncingMode = false; }
+            foreach (var (key, list) in hookedCombos)
+            {
+                if (!shimValues.TryGetValue(key, out var v)) continue;
+                foreach (var cb in list)
+                    foreach (var item in cb.Items)
+                        if (item is ComboBoxItem cbi && cbi.Content is string s && s == v) { cb.SelectedItem = cbi; break; }
+            }
+        }
+        finally { syncingShim = false; }
+        // One SettingsChanged fire at the end carries the whole snapshot so modules apply the new state once.
+        try { SettingsChanged?.Invoke(new SettingsChange(CurrentSettings, new List<string>(shimValues.Keys), "profile")); }
+        catch { }
+        try { moduleHost?.Apply(new SettingsChange(CurrentSettings, new List<string>(shimValues.Keys), "profile")); }
+        catch (Exception e) { AddLog("Profile apply failed: " + e.Message); }
     }
 
     void Fire(string key)

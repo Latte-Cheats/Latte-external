@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -22,6 +23,11 @@ public sealed class ConfigItem : INotifyPropertyChanged
 
     /// <summary>Rivals aim assist strength (all weapons + exclusions). Saved with the config.</summary>
     public WeaponSensData Sens { get; set; } = WeaponSensData.CreateDefault();
+
+    /// <summary>Snapshot of every shim key the config owns: module toggles, keybinds, A/H/T modes, dashboard
+    /// module count, trigger / rage sub-options. Appearance (theme, accent, backdrops, sidebar, avatar, menu-key
+    /// hotkey) is NOT in here - that lives on SavedSettings so it stays steady across configs.</summary>
+    public Dictionary<string, string> Shim { get; set; } = new();
 
     public string Name { get => _name; set { _name = value; Raise(); Raise(nameof(Initial)); } }
     public string Initial => string.IsNullOrEmpty(_name) ? "?" : _name[..1].ToUpperInvariant();

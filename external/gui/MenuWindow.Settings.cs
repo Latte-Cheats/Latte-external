@@ -758,6 +758,9 @@ public partial class MenuWindow
         public double? AimAll { get; set; }
         public Dictionary<string, double>? AimExclusions { get; set; }
         public List<string>? AimOff { get; set; }
+        // Toggles, keybinds, A/H/T modes, trigger/rage sub-options, dashboard module count. Appearance stays in
+        // SavedSettings so it is steady across profiles.
+        public Dictionary<string, string>? Shim { get; set; }
     }
 
     private sealed class SavedSettings
@@ -830,7 +833,10 @@ public partial class MenuWindow
                                   WmPing.IsChecked == true, WmUser.IsChecked == true, WmClock.IsChecked == true],
                 SamplesRemoved = true,
                 Configs = _configs.Select(c => new SavedConfig { Name = c.Name, Detail = c.Detail, Active = c.IsActive,
-                                                                 AimAll = c.Sens.All, AimExclusions = new(c.Sens.Custom), AimOff = c.Sens.Off.ToList() }).ToList(),
+                                                                 AimAll = c.Sens.All, AimExclusions = new(c.Sens.Custom), AimOff = c.Sens.Off.ToList(),
+                                                                 // Snapshot the active config's shim at every SaveSettings. If it is the live one and shimValues has
+                                                                 // been mutated since, pick up the current dict instead of the frozen copy on the item.
+                                                                 Shim = c.IsActive ? new Dictionary<string, string>(shimValues) : new Dictionary<string, string>(c.Shim) }).ToList(),
                 MediaMain = _mediaMain, MediaSidebar = _mediaSide,
             };
             Directory.CreateDirectory(SettingsDir);
@@ -916,9 +922,16 @@ public partial class MenuWindow
             {
                 _configs.Clear();
                 foreach (var c in configs)
-                    _configs.Add(new ConfigItem(c.Name.Trim(), c.Detail ?? "") { IsActive = c.Active, Sens = WeaponSensData.FromSaved(c.AimAll, c.AimExclusions, c.AimOff) });
+                    _configs.Add(new ConfigItem(c.Name.Trim(), c.Detail ?? "") {
+                        IsActive = c.Active,
+                        Sens = WeaponSensData.FromSaved(c.AimAll, c.AimExclusions, c.AimOff),
+                        Shim = c.Shim != null ? new Dictionary<string, string>(c.Shim) : new Dictionary<string, string>() });
                 if (!_configs.Any(c => c.IsActive)) _configs[0].IsActive = true;
                 foreach (var extra in _configs.Where(c => c.IsActive).Skip(1)) extra.IsActive = false;
+                // Push the active config's shim snapshot into the live shimValues dict BEFORE modules read it, and
+                // fire SettingsChanged so hooked UI (switches, key buttons, mode radios) reflects the loaded state.
+                var active = _configs.FirstOrDefault(c => c.IsActive);
+                if (active != null && active.Shim.Count > 0) ApplyConfigShim(active);
                 UpdateConfigCounts();
             }
         }

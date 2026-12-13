@@ -1425,17 +1425,17 @@
                                                    Text="Press the key to arm. WASD + Space + Ctrl drive motion while active. Speed slider sets studs per second."/>
                                         <Border Style="{StaticResource Divider}" Margin="0,0,0,6"/>
                                         <Grid Style="{StaticResource Row}">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="60"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                             <TextBlock Text="Key" Style="{StaticResource Label}"/>
-                                            <Border Grid.Column="1" Width="132" Height="32" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
-                                                    BorderThickness="1" CornerRadius="9" Padding="2">
-                                                <UniformGrid Rows="1" Columns="3">
-                                                    <RadioButton x:Name="PcFlyAlways" Padding="6,3" Style="{StaticResource Segment}" GroupName="PcFlyMode" Content="A" ToolTip="Always"/>
-                                                    <RadioButton x:Name="PcFlyHold"   Padding="6,3" Style="{StaticResource Segment}" GroupName="PcFlyMode" Content="H" ToolTip="Hold"/>
-                                                    <RadioButton x:Name="PcFlyToggle" Padding="6,3" Style="{StaticResource Segment}" GroupName="PcFlyMode" Content="T" ToolTip="Toggle" IsChecked="True"/>
-                                                </UniformGrid>
+                                            <Border Grid.Column="1" MinWidth="130" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                    BorderThickness="1" CornerRadius="9" Padding="2" Margin="0,0,8,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton x:Name="PcFlyAlways" Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="PcFlyMode" Content="A" ToolTip="Always"/>
+                                                    <RadioButton x:Name="PcFlyHold"   Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="PcFlyMode" Content="H" ToolTip="Hold"/>
+                                                    <RadioButton x:Name="PcFlyToggle" Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="PcFlyMode" Content="T" ToolTip="Toggle" IsChecked="True"/>
+                                                </StackPanel>
                                             </Border>
-                                            <Button x:Name="PcFlyKey" Grid.Column="2" Style="{StaticResource KeyButton}" Content="F"/>
+                                            <Button x:Name="PcFlyKey" Grid.Column="3" Style="{StaticResource KeyButton}" Content="F" MinWidth="56"/>
                                         </Grid>
                                         <Grid Style="{StaticResource Row}">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
@@ -1462,17 +1462,17 @@
                                                    Text="Drops collision between the local character and the world. Doors, props, and most map geometry stop blocking movement."/>
                                         <Border Style="{StaticResource Divider}" Margin="0,0,0,6"/>
                                         <Grid Style="{StaticResource Row}">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="60"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                             <TextBlock Text="Key" Style="{StaticResource Label}"/>
-                                            <Border Grid.Column="1" Width="132" Height="32" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
-                                                    BorderThickness="1" CornerRadius="9" Padding="2">
-                                                <UniformGrid Rows="1" Columns="3">
-                                                    <RadioButton x:Name="PcNoclipAlways" Padding="6,3" Style="{StaticResource Segment}" GroupName="PcNoclipMode" Content="A" ToolTip="Always" IsChecked="True"/>
-                                                    <RadioButton x:Name="PcNoclipHold"   Padding="6,3" Style="{StaticResource Segment}" GroupName="PcNoclipMode" Content="H" ToolTip="Hold"/>
-                                                    <RadioButton x:Name="PcNoclipToggle" Padding="6,3" Style="{StaticResource Segment}" GroupName="PcNoclipMode" Content="T" ToolTip="Toggle"/>
-                                                </UniformGrid>
+                                            <Border Grid.Column="1" MinWidth="130" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                    BorderThickness="1" CornerRadius="9" Padding="2" Margin="0,0,8,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton x:Name="PcNoclipAlways" Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="PcNoclipMode" Content="A" ToolTip="Always" IsChecked="True"/>
+                                                    <RadioButton x:Name="PcNoclipHold"   Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="PcNoclipMode" Content="H" ToolTip="Hold"/>
+                                                    <RadioButton x:Name="PcNoclipToggle" Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="PcNoclipMode" Content="T" ToolTip="Toggle"/>
+                                                </StackPanel>
                                             </Border>
-                                            <Button x:Name="PcNoclipKey" Grid.Column="2" Style="{StaticResource KeyButton}" Content="N"/>
+                                            <Button x:Name="PcNoclipKey" Grid.Column="3" Style="{StaticResource KeyButton}" Content="N" MinWidth="56"/>
                                         </Grid>
                                     </StackPanel>
                                 </Border>
@@ -1493,17 +1493,17 @@
                                                    Text="Rewrites Humanoid.WalkSpeed each tick while armed. Multiplier is applied over the server-sent value."/>
                                         <Border Style="{StaticResource Divider}" Margin="0,0,0,6"/>
                                         <Grid Style="{StaticResource Row}">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="60"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                             <TextBlock Text="Key" Style="{StaticResource Label}"/>
-                                            <Border Grid.Column="1" Width="132" Height="32" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
-                                                    BorderThickness="1" CornerRadius="9" Padding="2">
-                                                <UniformGrid Rows="1" Columns="3">
-                                                    <RadioButton x:Name="PcSpeedAlways" Padding="6,3" Style="{StaticResource Segment}" GroupName="PcSpeedMode" Content="A" ToolTip="Always" IsChecked="True"/>
-                                                    <RadioButton x:Name="PcSpeedHold"   Padding="6,3" Style="{StaticResource Segment}" GroupName="PcSpeedMode" Content="H" ToolTip="Hold"/>
-                                                    <RadioButton x:Name="PcSpeedToggle" Padding="6,3" Style="{StaticResource Segment}" GroupName="PcSpeedMode" Content="T" ToolTip="Toggle"/>
-                                                </UniformGrid>
+                                            <Border Grid.Column="1" MinWidth="130" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                    BorderThickness="1" CornerRadius="9" Padding="2" Margin="0,0,8,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton x:Name="PcSpeedAlways" Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="PcSpeedMode" Content="A" ToolTip="Always" IsChecked="True"/>
+                                                    <RadioButton x:Name="PcSpeedHold"   Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="PcSpeedMode" Content="H" ToolTip="Hold"/>
+                                                    <RadioButton x:Name="PcSpeedToggle" Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="PcSpeedMode" Content="T" ToolTip="Toggle"/>
+                                                </StackPanel>
                                             </Border>
-                                            <Button x:Name="PcSpeedKey" Grid.Column="2" Style="{StaticResource KeyButton}" Content="B"/>
+                                            <Button x:Name="PcSpeedKey" Grid.Column="3" Style="{StaticResource KeyButton}" Content="B" MinWidth="56"/>
                                         </Grid>
                                         <Grid Style="{StaticResource Row}">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
