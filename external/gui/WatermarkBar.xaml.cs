@@ -64,9 +64,15 @@ public sealed class WatermarkWindow : Window
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr h, int i, int v);
 
     private int _corner;   // 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
+    private Func<bool>? _menuVisible;
+    private bool _userPlaced;
+    private System.Windows.Point _userOrigin;
 
-    public WatermarkWindow(WatermarkModel model)
+    public WatermarkWindow(WatermarkModel model) : this(model, null) { }
+
+    public WatermarkWindow(WatermarkModel model, Func<bool>? menuVisible)
     {
+        _menuVisible = menuVisible;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -79,25 +85,54 @@ public sealed class WatermarkWindow : Window
         Title = "Latte watermark";
         Content = new WatermarkBar { DataContext = model };
         SizeChanged += (_, _) => Place();
+
+        // Drag while the main menu is up: the user asked to be able to move the watermark around in "configure" mode.
+        MouseLeftButtonDown += (_, _) =>
+        {
+            if (_menuVisible?.Invoke() != true) return;
+            try { DragMove(); _userPlaced = true; _userOrigin = new System.Windows.Point(Left, Top); }
+            catch (System.InvalidOperationException) { }
+        };
     }
 
-    public int Corner { get => _corner; set { _corner = value; Place(); } }
+    public int Corner { get => _corner; set { _corner = value; _userPlaced = false; Place(); } }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
         var h = new WindowInteropHelper(this).Handle;
-        SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+        // WS_EX_TRANSPARENT is toggled by SyncInteractivity; it starts transparent so initial clicks pass through to
+        // the game until the user opens the menu.
+        int style = GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT;
+        SetWindowLong(h, GWL_EXSTYLE, style);
         Place();
+    }
+
+    // Called by the status tick: flip click-through when the main menu toggles. Grabbable while the menu is up,
+    // transparent to clicks the rest of the time.
+    public void SyncInteractivity()
+    {
+        var h = new WindowInteropHelper(this).Handle;
+        if (h == IntPtr.Zero) return;
+        int style = GetWindowLong(h, GWL_EXSTYLE);
+        bool grabbable = _menuVisible?.Invoke() == true;
+        int target = grabbable ? (style & ~WS_EX_TRANSPARENT) : (style | WS_EX_TRANSPARENT);
+        if (target != style) SetWindowLong(h, GWL_EXSTYLE, target);
     }
 
     private void Place()
     {
         var area = SystemParameters.WorkArea;
         const double sideMargin = 14;
-        const double topMargin = 28;   // below the menu's title bar without sitting too far down the screen
+        const double topMargin = 28;
         const double bottomMargin = 14;
+        if (_userPlaced)
+        {
+            Left = Math.Clamp(_userOrigin.X, area.Left, Math.Max(area.Left, area.Right - ActualWidth));
+            Top  = Math.Clamp(_userOrigin.Y, area.Top,  Math.Max(area.Top,  area.Bottom - ActualHeight));
+            return;
+        }
         Left = _corner % 2 == 0 ? area.Left + sideMargin : area.Right - ActualWidth - sideMargin;
-        Top = _corner < 2 ? area.Top + topMargin : area.Bottom - ActualHeight - bottomMargin;
+        Top  = _corner < 2 ? area.Top + topMargin : area.Bottom - ActualHeight - bottomMargin;
     }
 }

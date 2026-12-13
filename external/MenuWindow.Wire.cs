@@ -512,6 +512,9 @@ public partial class MenuWindow
             var h = new WindowInteropHelper(_wmWindow).EnsureHandle();
             ApplyStreamProof(enabled, h);
         }
+        // Active card ships with the same Stream-proof policy as the menu + watermark. It queries the StreamProof
+        // toggle via its own predicate on every ApplyStreamProof() call, so this is just a kick.
+        _activeWindow?.ApplyStreamProof();
     }
 
     IntPtr Handle => new WindowInteropHelper(this).Handle;
@@ -559,32 +562,20 @@ public partial class MenuWindow
         try
         {
             UpdateActiveCardWindow();
-            var lines = new System.Collections.Generic.List<string>();
-            if (ShimIs("aim.enabled") && GameState.Live.Aim) lines.Add("Aim");
-            if (ShimIs("aim.sticky"))    lines.Add("Sticky lock");
-            if (ShimIs("trigger.enabled") && GameState.Live.Trigger) lines.Add("Trigger");
-            if (ShimIs("rage.enabled") && GameState.Live.Rage) lines.Add("Rage");
-            if (ShimIs("esp.enabled"))
-            {
-                var bits = new System.Collections.Generic.List<string>();
-                if (ShimIs("esp.box"))      bits.Add("box");
-                if (ShimIs("esp.chams"))    bits.Add("chams");
-                if (ShimIs("esp.tracers"))  bits.Add("tracers");
-                if (ShimIs("esp.skeleton")) bits.Add("skeleton");
-                if (ShimIs("esp.names"))    bits.Add("names");
-                if (ShimIs("esp.distance")) bits.Add("dist");
-                if (ShimIs("esp.health"))   bits.Add("hp");
-                if (ShimIs("esp.head"))     bits.Add("head");
-                if (ShimIs("esp.look"))     bits.Add("look");
-                if (ShimIs("esp.team.on"))  bits.Add("team");
-                lines.Add(bits.Count == 0 ? "ESP" : "ESP (" + string.Join(", ", bits) + ")");
-            }
-            if (ShimIs("esp.verified"))   lines.Add("Verified check · unavailable (offset)");
-            if (ShimIs("esp.spectator"))  lines.Add("Spectator alert · unavailable (offset)");
-            if (ShimIs("move.enabled") && GameState.Live.Flight) lines.Add("Flight");
-            if (ShimIs("easyknife.enabled")) lines.Add("Easy knife");
-            if (ShimIs("ui.streamproof")) lines.Add("Stream-proof");
-            RefreshActiveCard(lines);
+            var chips = new System.Collections.Generic.List<ActiveChip>();
+            string KeyOr(string key) => shimValues.TryGetValue(key, out var v) && !string.IsNullOrEmpty(v) ? v : "";
+            if (ShimIs("aim.enabled"))       chips.Add(new ActiveChip("Aim",       KeyOr("aim.key")));
+            if (ShimIs("trigger.enabled"))   chips.Add(new ActiveChip("Trigger",   KeyOr("trigger.key")));
+            if (ShimIs("rage.enabled"))      chips.Add(new ActiveChip("Rage",      KeyOr("rage.key")));
+            if (ShimIs("esp.enabled"))       chips.Add(new ActiveChip("ESP",       null));
+            if (ShimIs("move.flight"))       chips.Add(new ActiveChip("Flight",    KeyOr("move.fly")));
+            if (ShimIs("move.noclip"))       chips.Add(new ActiveChip("Noclip",    KeyOr("move.noclip.key")));
+            if (ShimIs("move.speed.enabled"))chips.Add(new ActiveChip("Walk speed",KeyOr("move.speed.key")));
+            if (ShimIs("move.teleport"))     chips.Add(new ActiveChip("Teleport",  KeyOr("move.tp")));
+            if (ShimIs("move.infinitejump")) chips.Add(new ActiveChip("Inf jump",  null));
+            if (ShimIs("easyknife.enabled")) chips.Add(new ActiveChip("Easy knife",KeyOr("easyknife.key")));
+            if (ShimIs("ui.streamproof"))    chips.Add(new ActiveChip("Stream-proof", null));
+            RefreshActiveCard(chips);
         }
         catch { /* UI thread guard; we never block the status tick on a card update */ }
         // Guard: ticker fires from OnSourceInitialized (before Loaded) so ApplyGame can't touch GUI elements that

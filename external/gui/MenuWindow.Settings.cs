@@ -694,7 +694,7 @@ public partial class MenuWindow
         bool show = WmShow.IsChecked == true && !Headless && IsLoaded;
         if (show && _wmWindow == null)
         {
-            _wmWindow = new WatermarkWindow(_wm) { Corner = WmCorner() };
+            _wmWindow = new WatermarkWindow(_wm, menuVisible: () => IsVisible && WindowState != WindowState.Minimized) { Corner = WmCorner() };
             _wmWindow.Show();
         }
         else if (!show && _wmWindow != null)
@@ -702,18 +702,25 @@ public partial class MenuWindow
             _wmWindow.Close();
             _wmWindow = null;
         }
+        _wmWindow?.SyncInteractivity();
         UpdateActiveCardWindow();
     }
 
     // Active card: a second overlay window beside the watermark that lists feature names currently on. Driven by
-    // misc.active.card toggle + misc.active.corner choice from the shim. The Wire.cs status tick pushes the live
-    // text in via RefreshActiveCard(); here we only own the window lifetime.
+    // misc.active.card toggle + misc.active.corner choice from the shim. The Wire.cs status tick pushes chips in via
+    // RefreshActiveCard(); here we own the window lifetime.
+    //
+    // Defaults requested by the user: the card lives at the TOP-LEFT by default so it sits right of the watermark.
     internal void UpdateActiveCardWindow()
     {
         bool want = IsLoaded && !Headless && (ShimRead("misc.active.card") == "True");
         if (want && _activeWindow == null)
         {
-            _activeWindow = new ActiveCardWindow(_active) { Corner = ActiveCornerIndex() };
+            _activeWindow = new ActiveCardWindow(_active,
+                watermark: () => _wmWindow,
+                menuVisible: () => IsVisible && WindowState != WindowState.Minimized,
+                streamProof: () => (StreamProof?.IsChecked == true))
+            { Corner = ActiveCornerIndex() };
             _activeWindow.Show();
         }
         else if (!want && _activeWindow != null)
@@ -724,6 +731,8 @@ public partial class MenuWindow
         else if (_activeWindow != null)
         {
             _activeWindow.Corner = ActiveCornerIndex();
+            _activeWindow.SyncInteractivity();
+            _activeWindow.ApplyStreamProof();
         }
     }
 
@@ -733,13 +742,13 @@ public partial class MenuWindow
         "Top-Right" => 1,
         "Bottom-Left" => 2,
         "Bottom-Right" => 3,
-        _ => 1,
+        _ => 0,   // default: top-left, sits right of the watermark per the user's request
     };
 
     private string ShimRead(string key) => shimValues.TryGetValue(key, out var v) ? v : "";
 
-    // Called from Wire.cs on every status tick; feeds the on-screen card the current list of active features.
-    internal void RefreshActiveCard(System.Collections.Generic.IReadOnlyList<string> lines) => _active.Set(lines);
+    // Called from Wire.cs on every status tick; feeds the on-screen card the current list of active chips.
+    internal void RefreshActiveCard(System.Collections.Generic.IReadOnlyList<ActiveChip> chips) => _active.Set(chips);
 
     private int _pingMs = 42;
 

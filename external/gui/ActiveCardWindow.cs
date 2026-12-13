@@ -1,40 +1,56 @@
-// ActiveCardWindow: an always-on-top, click-through, non-activating window that lists the features currently on
-// (Aim / Rage / Trigger / ESP / Chams / Tracers / ...). Styled to match the main watermark. Positioned at one of the
-// four corners of the work area; by default it sits one row below the watermark in the same corner so the two read
-// as a stack. Opacity and typography share the Latte dashboard theme (DynamicResource keys resolve against the
-// app-level resources).
+// ActiveCardWindow: an always-on-top, non-activating overlay sitting beside the watermark that lists the features
+// currently on. Visually matches WatermarkBar one-to-one:
+//   - Same CornerRadius=9, Wm.Bg background, Border.Input 1 px outline
+//   - Same accent stripe (Accent.Gradient) at the very top and the gloss gradient under it
+//   - Same Latte word-mark layout: the small L logo, the bold "Latte" in Text.Primary, then "active" in Accent
+//   - Same font sizes (12.5 bold for the mark, 12 for chips) and Text.Primary / Text.Muted palette
+//
+// Content: a horizontal strip of chips, one per feature that's on, each "<feature> · <keybind>" (keybind omitted when
+// the feature has none). Dividers (1 px Border.Input vertical bars) separate chips, mirroring the watermark.
+//
+// Position: starts at the same corner as the watermark but SHIFTED HORIZONTALLY beside it (top-left corner -> card
+// sits immediately to the watermark's right; top-right corner -> to its left). The user can also grab the card and
+// drag it anywhere while the main menu is visible - the drag bail-out below reads MenuWindow.IsVisible so the drag
+// only works in "configure" mode.
+//
+// Stream-proof: SetWindowDisplayAffinity is applied in sync with the main menu's affinity so the card is hidden from
+// captures whenever Latte itself is.
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace Latte;
 
+public sealed record ActiveChip(string Label, string? Keybind);
+
 public sealed class ActiveCardModel : INotifyPropertyChanged
 {
-    public ObservableCollection<string> Lines { get; } = new();
+    List<ActiveChip> _chips = new();
+    public IReadOnlyList<ActiveChip> Chips => _chips;
     public event PropertyChangedEventHandler? PropertyChanged;
+    public event Action? ChipsChanged;
     public void Raise([CallerMemberName] string? n = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
-    public bool HasAny => Lines.Count > 0;
 
-    public void Set(IReadOnlyList<string> newLines)
+    public void Set(IReadOnlyList<ActiveChip> chips)
     {
-        if (newLines.Count == Lines.Count)
+        if (chips.Count == _chips.Count)
         {
             bool same = true;
-            for (int i = 0; i < Lines.Count; i++) if (!string.Equals(Lines[i], newLines[i], StringComparison.Ordinal)) { same = false; break; }
+            for (int i = 0; i < chips.Count; i++)
+                if (chips[i].Label != _chips[i].Label || chips[i].Keybind != _chips[i].Keybind) { same = false; break; }
             if (same) return;
         }
-        Lines.Clear();
-        foreach (var l in newLines) Lines.Add(l);
-        Raise(nameof(HasAny));
+        _chips = chips.ToList();
+        ChipsChanged?.Invoke();
+        Raise(nameof(Chips));
     }
 }
 
@@ -44,17 +60,23 @@ public sealed class ActiveCardWindow : Window
     private const int WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
     [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr h, int i, int v);
+    [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
 
     private int _corner;
     private readonly ActiveCardModel _model;
-    private readonly StackPanel _list;
+    private readonly StackPanel _content;
+    private readonly Func<Window?> _watermark;
+    private readonly Func<bool> _menuVisible;
+    private readonly Func<bool> _streamProof;
+    private bool _userPlaced;              // user dragged -> we stop auto-placing beside the watermark
+    private Point _userOrigin;             // custom top-left if _userPlaced
 
-    public ActiveCardWindow(ActiveCardModel model)
+    public ActiveCardWindow(ActiveCardModel model, Func<Window?> watermark, Func<bool> menuVisible, Func<bool> streamProof)
     {
-        _model = model;
+        _model = model; _watermark = watermark; _menuVisible = menuVisible; _streamProof = streamProof;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
-        Background = System.Windows.Media.Brushes.Transparent;
+        Background = Brushes.Transparent;
         Topmost = true;
         ShowInTaskbar = false;
         ShowActivated = false;
@@ -63,69 +85,168 @@ public sealed class ActiveCardWindow : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         Title = "Latte active card";
 
-        var border = new Border
+        // Match WatermarkBar exactly.
+        var outer = new Border
         {
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(9),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(12, 8, 12, 9),
             SnapsToDevicePixels = true,
         };
-        border.SetResourceReference(Border.BackgroundProperty, "Bg.Card");
-        border.SetResourceReference(Border.BorderBrushProperty, "Border.Card");
+        outer.SetResourceReference(Border.BackgroundProperty, "Wm.Bg");
+        outer.SetResourceReference(Border.BorderBrushProperty, "Border.Input");
 
-        var root = new StackPanel { Orientation = Orientation.Vertical };
-        var header = new TextBlock { Text = "ACTIVE", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4), Opacity = .72 };
-        header.SetResourceReference(TextBlock.ForegroundProperty, "Text.Muted");
-        root.Children.Add(header);
-        _list = new StackPanel { Orientation = Orientation.Vertical };
-        root.Children.Add(_list);
-        border.Child = root;
-        Content = border;
+        var grid = new Grid();
+        // Top accent stripe + gloss - same as WatermarkBar.
+        var stripe = new Border { Height = 2, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(8, 8, 0, 0) };
+        stripe.SetResourceReference(Border.BackgroundProperty, "Accent.Gradient");
+        grid.Children.Add(stripe);
 
-        _model.Lines.CollectionChanged += (_, _) => Rebuild();
+        var gloss = new Border { Height = 14, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(8, 8, 0, 0), IsHitTestVisible = false };
+        gloss.SetResourceReference(Border.OpacityProperty, "Gloss.Opacity");
+        var glossBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+        glossBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF), 0));
+        glossBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 1));
+        gloss.Background = glossBrush;
+        grid.Children.Add(gloss);
+
+        _content = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(9, 8, 13, 7) };
+        grid.Children.Add(_content);
+        outer.Child = grid;
+        Content = outer;
+
         Rebuild();
+        _model.ChipsChanged += () => Dispatcher.BeginInvoke(new Action(Rebuild));
         SizeChanged += (_, _) => Place();
+
+        // Drag when the main menu is visible: anywhere on the card starts a window drag.
+        MouseLeftButtonDown += (_, e) =>
+        {
+            if (!_menuVisible()) return;
+            try { DragMove(); _userPlaced = true; _userOrigin = new Point(Left, Top); }
+            catch (InvalidOperationException) { /* rare: DragMove outside left-button context */ }
+        };
     }
 
-    public int Corner { get => _corner; set { _corner = value; Place(); } }
-    public double OffsetFromWatermark { get; set; } = 70; // px. Keeps active card below/above watermark in the same corner.
+    public int Corner { get => _corner; set { _corner = value; _userPlaced = false; Place(); } }
 
     private void Rebuild()
     {
-        _list.Children.Clear();
-        if (_model.Lines.Count == 0)
+        _content.Children.Clear();
+
+        // Logo (optional - fall back to no logo if the asset is missing so the card still shows)
+        try
         {
-            var empty = new TextBlock { Text = "nothing on", FontSize = 11, Opacity = .55 };
-            empty.SetResourceReference(TextBlock.ForegroundProperty, "Text.Muted");
-            _list.Children.Add(empty);
+            var img = new Image
+            {
+                Width = 17, Height = 17,
+                VerticalAlignment = VerticalAlignment.Center,
+                Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/logo-l.png")),
+            };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            _content.Children.Add(img);
         }
-        else foreach (var line in _model.Lines)
+        catch { }
+
+        var latte = new TextBlock { Text = "Latte", FontSize = 12.5, FontWeight = FontWeights.Bold, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        latte.SetResourceReference(TextBlock.ForegroundProperty, "Text.Primary");
+        if (TryFindResource("UiFont") is FontFamily uf) latte.FontFamily = uf;
+        _content.Children.Add(latte);
+
+        var active = new TextBlock { Text = "active", FontSize = 12, Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        active.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+        if (TryFindResource("UiFont") is FontFamily uf2) active.FontFamily = uf2;
+        _content.Children.Add(active);
+
+        if (_model.Chips.Count == 0)
         {
-            var tb = new TextBlock { Text = line, FontSize = 12.5, Margin = new Thickness(0, 1, 0, 1) };
-            tb.SetResourceReference(TextBlock.ForegroundProperty, "Text.Primary");
-            _list.Children.Add(tb);
+            AddDivider();
+            var none = new TextBlock { Text = "nothing on", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            none.SetResourceReference(TextBlock.ForegroundProperty, "Text.Muted");
+            _content.Children.Add(none);
         }
+        else foreach (var chip in _model.Chips)
+        {
+            AddDivider();
+            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var name = new TextBlock { Text = chip.Label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            name.SetResourceReference(TextBlock.ForegroundProperty, "Text.Primary");
+            row.Children.Add(name);
+            if (!string.IsNullOrEmpty(chip.Keybind))
+            {
+                var sep = new TextBlock { Text = " · ", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+                sep.SetResourceReference(TextBlock.ForegroundProperty, "Text.Muted");
+                row.Children.Add(sep);
+                var key = new TextBlock { Text = chip.Keybind, FontSize = 11.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+                key.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+                row.Children.Add(key);
+            }
+            _content.Children.Add(row);
+        }
+    }
+
+    private void AddDivider()
+    {
+        var bar = new Border { Width = 1, Height = 12, Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+        bar.SetResourceReference(Border.BackgroundProperty, "Border.Input");
+        _content.Children.Add(bar);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
         var h = new WindowInteropHelper(this).Handle;
-        SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+        // Transparent to clicks only while the menu is HIDDEN. When the menu is up the user needs to grab it.
+        int style = GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        SetWindowLong(h, GWL_EXSTYLE, style | WS_EX_TRANSPARENT);
         Place();
+        ApplyStreamProof();
+    }
+
+    public void ApplyStreamProof()
+    {
+        var h = new WindowInteropHelper(this).Handle;
+        if (h == IntPtr.Zero) return;
+        SetWindowDisplayAffinity(h, _streamProof() ? 0x11u : 0u);
+    }
+
+    // Called by the status tick: menu-visible edges flip click-through so the card is grabbable while the menu is up
+    // and transparent to clicks the rest of the time.
+    public void SyncInteractivity()
+    {
+        var h = new WindowInteropHelper(this).Handle;
+        if (h == IntPtr.Zero) return;
+        int style = GetWindowLong(h, GWL_EXSTYLE);
+        bool live = _menuVisible();
+        int target = live ? (style & ~WS_EX_TRANSPARENT) : (style | WS_EX_TRANSPARENT);
+        if (target != style) SetWindowLong(h, GWL_EXSTYLE, target);
     }
 
     private void Place()
     {
-        // Mirror WatermarkWindow's placement math exactly so the two share a side. The y-offset keeps the active card
-        // directly below the watermark in top corners, and directly above it in bottom corners.
+        // 1) If the user dragged us to a spot, keep it (but clamp to the work area so it is reachable).
         var area = SystemParameters.WorkArea;
-        const double sideMargin = 14;
-        const double topMargin = 28;
-        const double bottomMargin = 14;
-        Left = _corner % 2 == 0 ? area.Left + sideMargin : area.Right - ActualWidth - sideMargin;
-        Top = _corner < 2
-            ? area.Top + topMargin + OffsetFromWatermark
-            : area.Bottom - ActualHeight - bottomMargin - OffsetFromWatermark;
+        if (_userPlaced)
+        {
+            Left = Math.Clamp(_userOrigin.X, area.Left, Math.Max(area.Left, area.Right - ActualWidth));
+            Top = Math.Clamp(_userOrigin.Y, area.Top, Math.Max(area.Top, area.Bottom - ActualHeight));
+            return;
+        }
+        // 2) Align with the watermark window at the same corner, placed horizontally beside it with an 8 px gap.
+        const double gap = 8;
+        const double side = 14;
+        const double topM = 28;
+        const double botM = 14;
+        var wm = _watermark();
+        if (wm != null && wm.IsVisible && wm.ActualWidth > 0)
+        {
+            double y = _corner < 2 ? wm.Top : wm.Top;   // same row as the watermark
+            // Left corners -> active to the RIGHT of the watermark. Right corners -> to the LEFT.
+            double x = _corner % 2 == 0 ? wm.Left + wm.ActualWidth + gap : wm.Left - ActualWidth - gap;
+            Left = x; Top = y;
+            return;
+        }
+        // 3) Watermark not up yet: fall back to a plain corner anchor.
+        Left = _corner % 2 == 0 ? area.Left + side : area.Right - ActualWidth - side;
+        Top = _corner < 2 ? area.Top + topM : area.Bottom - ActualHeight - botM;
     }
 }
