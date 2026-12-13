@@ -1092,25 +1092,25 @@
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
                                             <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="10"/><RowDefinition/></Grid.RowDefinitions>
-                                            <CheckBox Grid.Column="0" Grid.Row="0" Style="{StaticResource OptionTile}" Tag="{StaticResource Icon.Users}" IsChecked="True">
+                                            <CheckBox x:Name="AbTeam" Grid.Column="0" Grid.Row="0" Style="{StaticResource OptionTile}" Tag="{StaticResource Icon.Users}" IsChecked="True">
                                                 <StackPanel>
                                                     <TextBlock Text="Team check" Style="{StaticResource TileTitle}"/>
                                                     <TextBlock Text="Skip teammates" Style="{StaticResource TileSub}"/>
                                                 </StackPanel>
                                             </CheckBox>
-                                            <CheckBox Grid.Column="2" Grid.Row="0" Style="{StaticResource OptionTile}" Tag="{StaticResource Icon.Lock}" IsChecked="True">
+                                            <CheckBox x:Name="AbSticky" Grid.Column="2" Grid.Row="0" Style="{StaticResource OptionTile}" Tag="{StaticResource Icon.Lock}" IsChecked="True">
                                                 <StackPanel>
                                                     <TextBlock Text="Sticky target" Style="{StaticResource TileTitle}"/>
                                                     <TextBlock Text="Keep current lock" Style="{StaticResource TileSub}"/>
                                                 </StackPanel>
                                             </CheckBox>
-                                            <CheckBox Grid.Column="0" Grid.Row="2" Style="{StaticResource OptionTile}" Tag="{StaticResource Icon.Eye}">
+                                            <CheckBox x:Name="AbVisible" Grid.Column="0" Grid.Row="2" Style="{StaticResource OptionTile}" Tag="{StaticResource Icon.Eye}" IsChecked="True">
                                                 <StackPanel>
                                                     <TextBlock Text="Visible check" Style="{StaticResource TileTitle}"/>
                                                     <TextBlock Text="Line of sight only" Style="{StaticResource TileSub}"/>
                                                 </StackPanel>
                                             </CheckBox>
-                                            <CheckBox Grid.Column="2" Grid.Row="2" Style="{StaticResource OptionTile}" Tag="{StaticResource Icon.Heart}" IsChecked="True">
+                                            <CheckBox x:Name="AbHealth" Grid.Column="2" Grid.Row="2" Style="{StaticResource OptionTile}" Tag="{StaticResource Icon.Heart}" IsChecked="True">
                                                 <StackPanel>
                                                     <TextBlock Text="Health check" Style="{StaticResource TileTitle}"/>
                                                     <TextBlock Text="Ignore downed" Style="{StaticResource TileSub}"/>
@@ -1134,7 +1134,7 @@
                                         <Grid Style="{StaticResource Row}">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/></Grid.ColumnDefinitions>
                                             <TextBlock Text="Curve" Style="{StaticResource Label}"/>
-                                            <ComboBox Grid.Column="1"><ComboBoxItem Content="Bezier"/><ComboBoxItem Content="Ease-out"/><ComboBoxItem Content="Linear"/></ComboBox>
+                                            <ComboBox x:Name="AbCurve" Grid.Column="1" SelectedIndex="0"><ComboBoxItem Content="Bezier"/><ComboBoxItem Content="Ease-out"/><ComboBoxItem Content="Linear"/></ComboBox>
                                         </Grid>
                                         <Grid Style="{StaticResource Row}">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
@@ -1165,7 +1165,7 @@
                                             <Viewbox Stretch="Fill" Margin="14,12">
                                                 <Canvas Width="300" Height="80">
                                                     <Path Stroke="{DynamicResource Border.Input}" StrokeThickness="1" StrokeDashArray="3 4" Data="M0,80 L300,0"/>
-                                                    <Path Stroke="{DynamicResource Accent}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                    <Path x:Name="AimCurvePath" Stroke="{DynamicResource Accent}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                                           Data="M0,80 C90,80 120,6 300,0"/>
                                                     <Ellipse Canvas.Left="-5" Canvas.Top="75" Width="10" Height="10" Fill="{DynamicResource Text.Muted}"/>
                                                     <Ellipse Canvas.Left="293" Canvas.Top="-7" Width="14" Height="14" Fill="{DynamicResource Thumb.Fill}" Stroke="{DynamicResource Accent}" StrokeThickness="3"/>
@@ -1257,8 +1257,10 @@
                                             <CheckBox x:Name="EspTracers" Content="Tracers"/>
                                             <CheckBox x:Name="EspChams" Content="Chams"/>
                                             <CheckBox x:Name="EspLook" Content="Look direction"/>
-                                            <CheckBox Content="Off-screen arrows" IsChecked="True"/>
-                                            <CheckBox Content="Team members"/>
+                                            <CheckBox x:Name="EspArrows" Content="Off-screen arrows" IsChecked="True"/>
+                                            <CheckBox x:Name="EspTeamOn" Content="Team members"/>
+                                            <CheckBox x:Name="EspVerified" Content="Verified badge"/>
+                                            <CheckBox x:Name="EspSpectator" Content="Spectator alert"/>
                                         </UniformGrid>
                                     </StackPanel>
                                 </Border>

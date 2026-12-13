@@ -165,9 +165,10 @@ public partial class MenuWindow
         // Rivals-friendly defaults for the gates the GUI does not expose as separate controls. The user can still
         // override these from a config file, but with the GUI only exposing master toggles + sliders these let the
         // aim / trigger modules behave sensibly against other players on the Rivals preset.
-        PushBool("aim.team",     true);
-        PushBool("aim.visible",  true);
-        PushBool("aim.health",   true);
+        PushBool("aim.team",     (FindName("AbTeam")    as ToggleButton)?.IsChecked == true);
+        PushBool("aim.visible",  (FindName("AbVisible") as ToggleButton)?.IsChecked == true);
+        PushBool("aim.health",   (FindName("AbHealth")  as ToggleButton)?.IsChecked == true);
+        PushBool("aim.sticky",   (FindName("AbSticky")  as ToggleButton)?.IsChecked == true);
         PushBool("trigger.team",    true);
         PushBool("trigger.visible", true);
         PushBool("trigger.health",  true);
@@ -204,6 +205,21 @@ public partial class MenuWindow
         PushBool("esp.health",    (FindName("EspHealth")   as ToggleButton)?.IsChecked == true);
         PushBool("esp.distance",  (FindName("EspDistance") as ToggleButton)?.IsChecked == true);
         PushBool("esp.skeleton",  (FindName("EspSkeleton") as ToggleButton)?.IsChecked == true);
+        PushBool("esp.chams",     (FindName("EspChams")    as ToggleButton)?.IsChecked == true);
+        PushBool("esp.tracers",   (FindName("EspTracers")  as ToggleButton)?.IsChecked == true);
+        PushBool("esp.head",      (FindName("EspHeadDot")  as ToggleButton)?.IsChecked == true);
+        PushBool("esp.look",      (FindName("EspLook")     as ToggleButton)?.IsChecked == true);
+        PushBool("esp.outline",   (FindName("EspOutline")  as ToggleButton)?.IsChecked == true);
+        PushBool("esp.team.on",   (FindName("EspTeamOn")   as ToggleButton)?.IsChecked == true);
+        PushBool("esp.verified",  (FindName("EspVerified") as ToggleButton)?.IsChecked == true);
+        PushBool("esp.spectator", (FindName("EspSpectator")as ToggleButton)?.IsChecked == true);
+        PushNum ("aim.random",    FindName("AbRand")   as Slider, 0, 100);
+        PushNum ("aim.reaction",  FindName("AbReact")  as Slider, 0, 400);
+        PushNum ("aim.jitter",    FindName("AbJit")    as Slider, 0, 10);
+        PushBool("easyknife.enabled", (FindName("EkEnable")   as ToggleButton)?.IsChecked == true);
+        PushNum ("easyknife.flick",   FindName("EkFlick")  as Slider, 10, 180);
+        PushNum ("easyknife.pause",   FindName("EkPause")  as Slider, 0, 100);
+        PushBool("misc.active.card",  (FindName("MiActiveCard") as ToggleButton)?.IsChecked == true);
         PushChoice("esp.style",   FindName("EspBoxType") as ComboBox, new()
         {
             ["Corner"] = "Corner", ["Full"] = "Full", ["3D"] = "Filled",
@@ -235,7 +251,28 @@ public partial class MenuWindow
     // ---- Aimbot page: already hit by AaFov/AaSmooth on the Dashboard; no extra controls on the Aimbot page map
     // one-to-one into ControlSettings keys yet. The GUI's AbSmooth/AbReact/AbJit/AbRand/AbDist/AbThick live purely
     // as cosmetic knobs until matching module hooks exist.
-    void HookAimbot() { /* phase 2a: Dashboard sliders cover the real keys */ }
+    void HookAimbot()
+    {
+        HookSlider("AbRand",   "aim.random",   0, 100);
+        HookSlider("AbReact",  "aim.reaction", 0, 400);
+        HookSlider("AbJit",    "aim.jitter",   0, 10);
+        // Aim CHECKS are the four tiles ("Team check / Sticky target / Visible check / Health check"). They were
+        // unnamed in XAML so Wire.cs had nothing to hook - the user found that all four did nothing. Hooked now.
+        HookToggle("AbTeam",    "aim.team");
+        HookToggle("AbSticky",  "aim.sticky");
+        HookToggle("AbVisible", "aim.visible");
+        HookToggle("AbHealth",  "aim.health");
+        if (FindName("AbCurve") is ComboBox curve)
+            curve.SelectionChanged += (_, _) => PushChoice("aim.curve", curve, new()
+            { ["Bezier"] = "Bezier", ["Ease-out"] = "Ease-out", ["Linear"] = "Linear" }, fire: true);
+        // The curve preview redraws whenever any of its three inputs changes.
+        void redraw(object? _, EventArgs __) => UpdateCurvePreview();
+        if (FindName("AbRand")  is Slider rr) rr.ValueChanged += (_, _) => UpdateCurvePreview();
+        if (FindName("AbReact") is Slider rx) rx.ValueChanged += (_, _) => UpdateCurvePreview();
+        if (FindName("AbJit")   is Slider rj) rj.ValueChanged += (_, _) => UpdateCurvePreview();
+        if (FindName("AbCurve") is ComboBox ac) ac.SelectionChanged += redraw;
+        UpdateCurvePreview();
+    }
 
     // ---- Trigger page: covered by TrDelay / TrBurst on the Dashboard; no extra toggles needed.
     void HookTrigger() { /* covered by HookDashboard */ }
@@ -249,7 +286,14 @@ public partial class MenuWindow
         HookToggle("EspHealth",   "esp.health");
         HookToggle("EspDistance", "esp.distance");
         HookToggle("EspSkeleton", "esp.skeleton");
-        // EspHeadDot, EspTracers, EspChams, EspLook, EspOutline, VsFont, VsLine have no catalog key - visual only.
+        HookToggle("EspChams",    "esp.chams");
+        HookToggle("EspTracers",  "esp.tracers");
+        HookToggle("EspHeadDot",  "esp.head");
+        HookToggle("EspLook",     "esp.look");
+        HookToggle("EspOutline",  "esp.outline");
+        HookToggle("EspTeamOn",   "esp.team.on");
+        HookToggle("EspVerified", "esp.verified");
+        HookToggle("EspSpectator","esp.spectator");
         if (FindName("EspBoxType") is ComboBox box)
             box.SelectionChanged += (_, _) => PushChoice("esp.style", box, new()
             {
@@ -842,5 +886,55 @@ public partial class MenuWindow
             statusTimer.Start();
         }
         Dispatcher.BeginInvoke(new Action(EnsureWired), DispatcherPriority.Loaded);
+    }
+
+    // Rebuilds the humanization curve preview Path from the three live slider values + curve mode. Called on any of
+    // their value-changed events and once at hook time so the preview matches the current settings from the start.
+    // Geometry: 300x80 canvas, origin bottom-left (y=80 at bottom). Three inputs:
+    //   rand (0..100)  - width of the jitter envelope the path wiggles inside
+    //   react (0..400) - ms; translates to how far right the curve defers acceleration (flat early, steep later)
+    //   jitter (0..10) - px; amplitude of the superimposed noise sine
+    // Curve mode shapes the family: Bezier (default), Ease-out, Linear.
+    void UpdateCurvePreview()
+    {
+        try
+        {
+            if (FindName("AimCurvePath") is not System.Windows.Shapes.Path path) return;
+            double rand   = (FindName("AbRand")  as Slider)?.Value ?? 18;
+            double react  = (FindName("AbReact") as Slider)?.Value ?? 120;
+            double jitter = (FindName("AbJit")   as Slider)?.Value ?? 2.5;
+            string mode   = ((FindName("AbCurve") as ComboBox)?.SelectedItem as ComboBoxItem)?.Content as string ?? "Bezier";
+
+            // Baseline curve: react pushes the inflection right (0..400 ms -> 0..60 % of width).
+            double reactX = 90 + react / 400.0 * 120.0;
+            string bezier = mode switch
+            {
+                "Linear"   => $"M0,80 L300,0",
+                "Ease-out" => $"M0,80 C60,40 150,10 300,0",
+                _          => $"M0,80 C{reactX.ToString("0.#", CultureInfo.InvariantCulture)},80 {(reactX + 30).ToString("0.#", CultureInfo.InvariantCulture)},6 300,0",
+            };
+
+            // Overlay noise: sample along the curve at 40 points, add rand% of a sine wave + jitter px of random.
+            var sb = new System.Text.StringBuilder(bezier);
+            if (rand > 0 || jitter > 0)
+            {
+                sb.Append(" M0,80");
+                var rng = new Random(13);
+                int samples = 40;
+                for (int i = 1; i <= samples; i++)
+                {
+                    double t = i / (double)samples;
+                    double x = t * 300;
+                    // Base y follows the canonical curve: ease-in with Bezier-like falloff.
+                    double y = mode == "Linear" ? 80 * (1 - t) : 80 * Math.Pow(1 - t, 2.3);
+                    double envelope = Math.Sin(t * Math.PI) * (rand / 100.0) * 6;
+                    double noise = (rng.NextDouble() * 2 - 1) * jitter;
+                    y += envelope + noise;
+                    sb.Append($" L{x.ToString("0.#", CultureInfo.InvariantCulture)},{Math.Clamp(y, -5, 85).ToString("0.#", CultureInfo.InvariantCulture)}");
+                }
+            }
+            path.Data = Geometry.Parse(sb.ToString());
+        }
+        catch (Exception e) { Diag("UpdateCurvePreview failed: " + e.Message); }
     }
 }

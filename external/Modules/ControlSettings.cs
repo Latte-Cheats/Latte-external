@@ -77,8 +77,22 @@ public static class ControlCatalog
         Key("move.noclip.key", "N"); Mode("move.noclip.key.mode", "Always");
         Key("move.speed.key", "B"); Mode("move.speed.key.mode", "Always");
         Toggle("esp.enabled");
-        foreach (var key in new[] { "players", "box", "names", "health", "weapons" }) Toggle("esp." + key);
-        foreach (var key in new[] { "skeleton", "distance", "items" }) Toggle("esp." + key);
+        foreach (var key in new[] { "players", "box", "names", "health" }) Toggle("esp." + key);
+        foreach (var key in new[] { "skeleton", "distance", "items", "chams", "tracers", "head", "look", "outline", "team.on", "verified", "spectator" })
+            Toggle("esp." + key);
+        // Humanization pipeline knobs consumed by Humanization.cs (randomness, reaction delay, cursor jitter px).
+        // All three default to light values so the pipeline stays active even after a profile reset.
+        Number("aim.random", 18, 0, 100);
+        Number("aim.reaction", 120, 0, 400);
+        Number("aim.jitter", 2.5, 0, 10);
+        Choice("aim.curve", "Bezier", "Ease-out", "Linear");
+        // Active card: shows which features are currently on. corner = where it anchors on the game window.
+        Toggle("misc.active.card"); Choice("misc.active.corner", "Top-Right", "Top-Left", "Bottom-Right", "Bottom-Left");
+        // Easy knife macro: Rivals front-stab glitch (flick +92 deg -> flick back -> click).
+        // key defaults to Mouse 2, mode Hold so the user presses once and the macro fires.
+        Toggle("easyknife.enabled"); Key("easyknife.key", "Mouse 2"); Mode("easyknife.key.mode", "Hold");
+        Number("easyknife.flick", 92, 10, 180);     // degrees; user controls the exact angle per their sensitivity
+        Number("easyknife.pause", 15, 0, 100);      // ms between flick and return
         Choice("esp.style", "Corner", "Full", "Filled"); Number("esp.range", 500, 50, 2000);
         Choice("esp.enemy", "Rose", "Cream", "Mint", "Copper", "Lavender");
         Choice("esp.team", "Cream", "Rose", "Mint", "Copper", "Lavender");
