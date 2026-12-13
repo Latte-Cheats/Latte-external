@@ -439,6 +439,7 @@ public partial class MenuWindow
         // Belt and braces: make sure the module host exists every tick. EarlyAttach is a no-op after the first
         // successful construction, so this is a free safety net for the "OnSourceInitialized didn't reach us" case.
         if (moduleHost == null) EarlyAttach();
+        UpdatePerWeaponAim();
         // Guard: ticker fires from OnSourceInitialized (before Loaded) so ApplyGame can't touch GUI elements that
         // aren't in the visual tree yet. Attached-state update to StatusText is still safe because the title bar
         // elements come up in InitializeComponent.
@@ -663,6 +664,39 @@ public partial class MenuWindow
         SettingsChanged?.Invoke(new SettingsChange(CurrentSettings, new[] { key }, "ui"));
         try { moduleHost?.Apply(new SettingsChange(CurrentSettings, new[] { key }, "ui")); }
         catch (Exception e) { AddLog("Settings apply failed: " + e.Message); }
+    }
+
+    // ---- Per-weapon aim assist. Each status tick: read the local player's current weapon, look up its effective
+    // smoothing in CurSens (All, Custom[weapon] or Off), and push that into shimValues["aim.smooth"]. Off weapons
+    // (melees / utilities by default, plus any the user ticked off) get a ceiling value that makes MouseAim.Rate
+    // collapse to effectively zero, which is the same as "no aim assist on this weapon" without touching the user's
+    // aim.enabled switch. The AaSmooth slider still represents CurSens.All, so moving it only changes the ALL value;
+    // the per-weapon override applies as soon as the equipped-weapon field changes.
+    string _lastAimWeapon = "";
+    double _lastAimPushed = double.NaN;
+    void UpdatePerWeaponAim()
+    {
+        if (!IsLoaded || ActiveConfig == null) return;
+        var local = GameState.Frame?.Local;
+        if (local == null) return;
+        string weapon = local.Weapon ?? "";
+        var sens = CurSens;
+        double effective;
+        // Group exclusion: if CurSens has an "All melee" / "All utility" entry AND the weapon is in that category
+        // AND that group is marked Off, use the ceiling. Groups also cover whole categories when custom.
+        string? group = RivalsWeapons.All.FirstOrDefault(w => string.Equals(w.Name, weapon, StringComparison.OrdinalIgnoreCase)).Category is { } cat
+                        ? RivalsWeapons.Groups.FirstOrDefault(g => g.Category == cat).Name
+                        : null;
+        bool weaponOff  = sens.Off.Contains(weapon);
+        bool groupOff   = group != null && sens.Off.Contains(group);
+        if (weaponOff || groupOff) effective = 100.0;   // exp(-5) ~= 0.007 - effectively no assist
+        else effective = sens.For(weapon);
+        // Push only on change so we don't fire SettingsChanged every 300 ms for no reason.
+        if (weapon == _lastAimWeapon && Math.Abs(effective - _lastAimPushed) < 0.01) return;
+        _lastAimWeapon = weapon;
+        _lastAimPushed = effective;
+        shimValues["aim.smooth"] = effective.ToString("0.###", CultureInfo.InvariantCulture);
+        Fire("aim.smooth");
     }
 
     // ---- hook into the window's lifecycle without touching the GUI script. EarlyAttach runs synchronously here so

@@ -199,7 +199,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="232"/>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="330"/>
+                    <ColumnDefinition Width="280"/>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="64"/>
@@ -2206,7 +2206,7 @@
                                               IsChecked="{Binding IsChecked, ElementName=EspMaster, Mode=TwoWay}"/>
                                 </StackPanel>
                             </Grid>
-                            <Border Height="300" Margin="0,12,0,0" CornerRadius="12" Background="{DynamicResource Preview.Bg}"
+                            <Border Height="220" Margin="0,10,0,0" CornerRadius="12" Background="{DynamicResource Preview.Bg}"
                                     BorderBrush="{DynamicResource Border.Card}" BorderThickness="1">
                                 <Grid x:Name="PreviewStage" Background="Transparent" Cursor="SizeWE" ClipToBounds="True"
                                       MouseLeftButtonDown="Preview_MouseDown" MouseMove="Preview_MouseMove" MouseLeftButtonUp="Preview_MouseUp"
