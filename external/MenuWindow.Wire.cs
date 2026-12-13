@@ -63,6 +63,8 @@ public partial class MenuWindow
 
     void EarlyAttach()
     {
+        // Wire GameMemory's diag channel so it can log character-tree dumps into the same attach.log we use.
+        GameState.DiagLog ??= Diag;
         if (moduleHost != null) { Diag("EarlyAttach skipped: moduleHost already exists"); return; }
         Diag("EarlyAttach entering");
         foreach (var kv in ControlCatalog.Normalize(new Dictionary<string, string>()))
@@ -675,42 +677,59 @@ public partial class MenuWindow
     string _lastAimWeapon = "";
     string _lastAimCanon = "";
     double _lastAimPushed = double.NaN;
+    DateTime _lastAimHeartbeat = DateTime.MinValue;
     void UpdatePerWeaponAim()
     {
-        if (!IsLoaded) return;
-        var local = GameState.Frame?.Local;
-        if (local == null) return;
-        string raw = (local.Weapon ?? "").Trim();
-        string canon = MatchRivalsWeapon(raw);
-        var sens = CurSens;
-        string? cat = RivalsWeapons.All.FirstOrDefault(w => string.Equals(w.Name, canon, StringComparison.OrdinalIgnoreCase)).Category;
-        string? group = cat != null ? RivalsWeapons.Groups.FirstOrDefault(g => g.Category == cat).Name : null;
-        bool weaponOff = !string.IsNullOrEmpty(canon) && sens.Off.Contains(canon);
-        bool groupOff  = group != null && sens.Off.Contains(group);
-        double effective = (weaponOff || groupOff) ? 100.0 : (string.IsNullOrEmpty(canon) ? sens.All : sens.For(canon));
-        // Log when the detected tool changes - without this the user has no way to see which name the game actually
-        // reports, which is the single most common reason an exclusion silently does nothing.
-        if (raw != _lastAimWeapon)
+        try
         {
-            _lastAimWeapon = raw;
-            string tag = string.IsNullOrEmpty(canon) || string.Equals(canon, raw, StringComparison.OrdinalIgnoreCase)
-                ? raw : raw + " -> " + canon;
-            string status = weaponOff || groupOff ? "aim assist off (exclusion)" : "aim assist " + effective.ToString("0.#", CultureInfo.InvariantCulture) + "%";
-            if (!string.IsNullOrEmpty(raw))
+            // Heartbeat every 2 s - proves this function is actually being called from the 300 ms status timer.
+            // If this line stops appearing in attach.log, the timer or RefreshAttachedPill is broken.
+            if ((DateTime.UtcNow - _lastAimHeartbeat).TotalSeconds > 2)
             {
-                AddLog("Equipped: " + tag + " · " + status);
-                Diag("Weapon detected raw=\"" + raw + "\" canon=\"" + canon + "\" category=\"" + (cat ?? "") + "\" " + status);
+                _lastAimHeartbeat = DateTime.UtcNow;
+                var f = GameState.Frame;
+                Diag("AimTick: IsLoaded=" + IsLoaded + " frame=" + (f == null ? "null" : "set") + " local=" + (f?.Local == null ? "null" : "set") + " weapon=\"" + (f?.Local?.Weapon ?? "<nolocal>") + "\" sensAll=" + CurSens.All.ToString("0.#", CultureInfo.InvariantCulture));
             }
-            else
+
+            if (!IsLoaded) return;
+            var local = GameState.Frame?.Local;
+            if (local == null) return;
+            string raw = (local.Weapon ?? "").Trim();
+            string canon = MatchRivalsWeapon(raw);
+            var sens = CurSens;
+            string? cat = RivalsWeapons.All.FirstOrDefault(w => string.Equals(w.Name, canon, StringComparison.OrdinalIgnoreCase)).Category;
+            string? group = cat != null ? RivalsWeapons.Groups.FirstOrDefault(g => g.Category == cat).Name : null;
+            bool weaponOff = !string.IsNullOrEmpty(canon) && sens.Off.Contains(canon);
+            bool groupOff  = group != null && sens.Off.Contains(group);
+            double effective = (weaponOff || groupOff) ? 100.0 : (string.IsNullOrEmpty(canon) ? sens.All : sens.For(canon));
+            // Log when the detected tool changes - without this the user has no way to see which name the game actually
+            // reports, which is the single most common reason an exclusion silently does nothing.
+            if (raw != _lastAimWeapon)
             {
-                Diag("Weapon detection: EMPTY (no tool on character) · using baseline " + sens.All.ToString("0.#", CultureInfo.InvariantCulture) + "%");
+                _lastAimWeapon = raw;
+                string tag = string.IsNullOrEmpty(canon) || string.Equals(canon, raw, StringComparison.OrdinalIgnoreCase)
+                    ? raw : raw + " -> " + canon;
+                string status = weaponOff || groupOff ? "aim assist off (exclusion)" : "aim assist " + effective.ToString("0.#", CultureInfo.InvariantCulture) + "%";
+                if (!string.IsNullOrEmpty(raw))
+                {
+                    AddLog("Equipped: " + tag + " · " + status);
+                    Diag("Weapon detected raw=\"" + raw + "\" canon=\"" + canon + "\" category=\"" + (cat ?? "") + "\" " + status);
+                }
+                else
+                {
+                    Diag("Weapon detection: EMPTY (no tool on character) · using baseline " + sens.All.ToString("0.#", CultureInfo.InvariantCulture) + "%");
+                }
             }
+            if (canon == _lastAimCanon && Math.Abs(effective - _lastAimPushed) < 0.01) return;
+            _lastAimCanon = canon;
+            _lastAimPushed = effective;
+            shimValues["aim.smooth"] = effective.ToString("0.###", CultureInfo.InvariantCulture);
+            Fire("aim.smooth");
         }
-        if (canon == _lastAimCanon && Math.Abs(effective - _lastAimPushed) < 0.01) return;
-        _lastAimCanon = canon;
-        _lastAimPushed = effective;
-        shimValues["aim.smooth"] = effective.ToString("0.###", CultureInfo.InvariantCulture);
-        Fire("aim.smooth");
+        catch (Exception e)
+        {
+            Diag("UpdatePerWeaponAim THREW: " + e.GetType().Name + ": " + e.Message);
+        }
     }
 
     // Loose match a tool name coming out of Rivals (which uses display names like "Sniper Rifle", "Marksman Bow")

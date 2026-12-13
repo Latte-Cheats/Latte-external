@@ -195,6 +195,8 @@ internal static class GameState
 {
     static volatile GameFrame? frame;
     internal static event Action? Changed;
+    // Set by MenuWindow.Wire so GameMemory can write diagnostics to attach.log without reaching across projects.
+    internal static Action<string>? DiagLog;
     internal static GameFrame? Frame {get=>frame;set{if(ReferenceEquals(frame,value))return;frame=value;Changed?.Invoke();}}
     internal static string Status="Waiting for an experience";
     internal static volatile bool Attached;
@@ -341,6 +343,9 @@ internal sealed class GameReader
     //   3) First non-standard child (anything that is not one of the StandardCharacterParts above and is not a
     //      BasePart / Accessory) - Rivals-style custom weapon models that live directly under the character.
     // Returns the Tool's Name (Roblox weapon display name), or "" if nothing resembles an equipped weapon.
+    // Dump character children once per character instance so attach.log holds a record of what's actually there when
+    // we fail to pick an equipped weapon out of it. Keyed by the character pointer so we don't flood on each tick.
+    static readonly HashSet<ulong> loggedCharacters=new();
     string FindEquippedWeapon(ulong character,ulong player)
     {
         try
@@ -356,12 +361,12 @@ internal sealed class GameReader
                 }
                 catch(Win32Exception){}catch(InvalidOperationException){}
             }
+            // Strategy 3: look for a non-standard Model directly under the character (weapon-model style).
             foreach(var child in memory.Children(character,256))
             {
                 try
                 {
                     string cls=memory.Class(child);
-                    // Skip body parts, accessories, animations, sounds, lighting helpers - anything a weapon would NOT be.
                     if(cls is "Part" or "MeshPart" or "UnionOperation" or "WrapTarget" or "SpecialMesh"
                            or "Humanoid" or "Animator" or "HumanoidDescription" or "Script" or "LocalScript"
                            or "StringValue" or "IntValue" or "NumberValue" or "BoolValue" or "ObjectValue"
@@ -370,10 +375,49 @@ internal sealed class GameReader
                            or "ParticleEmitter" or "Fire" or "Smoke" or "Light" or "PointLight" or "SpotLight") continue;
                     string name=memory.Name(child);
                     if(string.IsNullOrEmpty(name)||StandardCharacterParts.Contains(name))continue;
-                    // "Model" with a non-standard name is the last-resort weapon guess.
                     if(cls=="Model") return name;
                 }
                 catch(Win32Exception){}catch(InvalidOperationException){}
+            }
+            // Strategy 4: walk Player.Backpack for Tool-class children. Rivals may keep tools in the backpack even
+            // when they are notionally "equipped" (game-side equip state is tracked separately). Return the first
+            // Tool we find - if the user has only one weapon in that slot, that is the equipped one; if multiple,
+            // this is still better than "Unknown" for the baseline exclusion lookup.
+            ulong backpack=memory.Find(player,"Backpack");
+            if(backpack!=0)
+            {
+                foreach(var child in memory.Children(backpack,64))
+                {
+                    try
+                    {
+                        string cls=memory.Class(child);
+                        if(cls=="Tool"||cls.Contains("Tool",StringComparison.OrdinalIgnoreCase))return memory.Name(child);
+                    }
+                    catch(Win32Exception){}catch(InvalidOperationException){}
+                }
+            }
+            // Nothing matched - dump what the character HAS so we can plan strategy 5 next session. Once per
+            // character pointer so the log does not blow up.
+            if(GameState.DiagLog is { } log && loggedCharacters.Add(character))
+            {
+                var dump=new System.Text.StringBuilder();
+                dump.Append("Character@").Append(character.ToString("x")).Append(" children: ");
+                int n=0;
+                foreach(var child in memory.Children(character,256))
+                {
+                    try { dump.Append(memory.Class(child)).Append(":").Append(memory.Name(child)).Append("; "); n++; if(n>30){dump.Append("...");break;} }
+                    catch(Win32Exception){}catch(InvalidOperationException){}
+                }
+                if(backpack!=0)
+                {
+                    dump.Append(" | Backpack children: "); n=0;
+                    foreach(var child in memory.Children(backpack,64))
+                    {
+                        try { dump.Append(memory.Class(child)).Append(":").Append(memory.Name(child)).Append("; "); n++; if(n>30){dump.Append("...");break;} }
+                        catch(Win32Exception){}catch(InvalidOperationException){}
+                    }
+                }
+                log(dump.ToString());
             }
         }
         catch(Win32Exception){}catch(InvalidOperationException){}
