@@ -112,6 +112,7 @@ public sealed class ActiveCardWindow : Window
         var glossBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
         glossBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF), 0));
         glossBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 1));
+        glossBrush.Freeze();   // immutable -> WPF composites it without re-evaluation on every frame during drag
         gloss.Background = glossBrush;
         grid.Children.Add(gloss);
 

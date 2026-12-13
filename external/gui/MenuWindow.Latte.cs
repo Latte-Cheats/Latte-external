@@ -180,12 +180,24 @@ public partial class MenuWindow
 
     // ================================================================ menu key
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpFn, IntPtr hMod, uint dwThreadId);
+    [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+    [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+    [DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? lpModuleName);
+    private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
+    private const int WH_KEYBOARD_LL = 13;
+    private const int WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101, WM_SYSKEYDOWN = 0x0104, WM_SYSKEYUP = 0x0105;
 
     private const int VkAlt = 0x12;
     private int _menuVk = VkAlt;
     private string _menuKeyName = "Alt";
     private bool _capturingKey, _keyHeld, _keyDirty, _keyWaitUp;
     private DispatcherTimer? _keyTimer;
+    // Low-level keyboard hook: catches EVERY system-wide key event with no polling, so a tap shorter than the poll
+    // interval cannot be missed. The field keeps a strong ref to the delegate - without this the GC can collect it
+    // while the hook is installed and Windows crashes the process on the next key event.
+    private IntPtr _llHook;
+    private LowLevelKeyboardProc? _llHookProc;
 
     private void InitMenuKey()
     {
@@ -195,7 +207,75 @@ public partial class MenuWindow
         _keyTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(25) };
         _keyTimer.Tick += (_, _) => PollMenuKey();
         _keyTimer.Start();
-        AppendDiag($"InitMenuKey: timer started, menuVk=0x{_menuVk:x2} name={_menuKeyName}");
+        InstallKeyboardHook();
+        Closed += (_, _) => { UninstallKeyboardHook(); _keyTimer?.Stop(); };
+        AppendDiag($"InitMenuKey: timer started, hook={_llHook != IntPtr.Zero}, menuVk=0x{_menuVk:x2} name={_menuKeyName}");
+    }
+
+    private void InstallKeyboardHook()
+    {
+        if (_llHook != IntPtr.Zero) return;
+        _llHookProc = LowLevelKeyboardHook;
+        var hMod = GetModuleHandle(System.Diagnostics.Process.GetCurrentProcess().MainModule!.ModuleName);
+        _llHook = SetWindowsHookEx(WH_KEYBOARD_LL, _llHookProc, hMod, 0);
+        if (_llHook == IntPtr.Zero) AppendDiag("InstallKeyboardHook: SetWindowsHookEx returned 0");
+    }
+
+    private void UninstallKeyboardHook()
+    {
+        if (_llHook == IntPtr.Zero) return;
+        UnhookWindowsHookEx(_llHook);
+        _llHook = IntPtr.Zero;
+        _llHookProc = null;
+    }
+
+    // Called by the OS on every key event. Keep this fast - Windows unhooks if callbacks exceed LowLevelHooksTimeout
+    // (default 300 ms). We only read the vk code, update small flags, and marshal MenuKeyPressed to the UI thread via
+    // BeginInvoke so we never block here.
+    private IntPtr LowLevelKeyboardHook(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (nCode < 0 || _capturingKey) return CallNextHookEx(_llHook, nCode, wParam, lParam);
+        int vk = Marshal.ReadInt32(lParam);              // KBDLLHOOKSTRUCT.vkCode is the first DWORD
+        int msg = wParam.ToInt32();
+        bool isDown = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
+        bool isUp   = msg == WM_KEYUP   || msg == WM_SYSKEYUP;
+
+        if (!IsModifier(_menuVk))
+        {
+            // Non-modifier menu key: edge-trigger on keydown.
+            if (isDown && SameKey(_menuVk, vk) && !_keyHeld)
+            {
+                _keyHeld = true;
+                Dispatcher.BeginInvoke(new Action(MenuKeyPressed));
+            }
+            else if (isUp && SameKey(_menuVk, vk))
+            {
+                _keyHeld = false;
+            }
+        }
+        else
+        {
+            // Modifier menu key (Alt/Ctrl/Shift): hold-and-release with dirty-check on any combination key during the
+            // hold. A plain tap toggles the menu; Alt+anything stays as the OS shortcut.
+            if (isDown)
+            {
+                if (SameKey(_menuVk, vk))
+                {
+                    if (!_keyHeld) { _keyHeld = true; _keyDirty = false; }
+                }
+                else if (_keyHeld && IsCombinationKey(vk))
+                {
+                    _keyDirty = true;
+                }
+            }
+            else if (isUp && SameKey(_menuVk, vk) && _keyHeld)
+            {
+                _keyHeld = false;
+                bool dirty = _keyDirty;
+                if (!dirty) Dispatcher.BeginInvoke(new Action(MenuKeyPressed));
+            }
+        }
+        return CallNextHookEx(_llHook, nCode, wParam, lParam);
     }
 
     private static bool IsKeyDownNow(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
