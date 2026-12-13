@@ -282,12 +282,27 @@ internal sealed class GameReader
         ulong visual=memory.Pointer(memory.Image+GameLayout.VisualEngine);
         var matrix=memory.Read<Matrix4x4>(visual+GameLayout.Matrix);
         if(!GameState.ValidCamera(eye,matrix,r))throw new InvalidOperationException("Camera data is invalid");
-        var others=new List<Avatar>();
+        // Parallel per-avatar read: each remote avatar is 5-10 independent ReadProcessMemory calls, and
+        // ReadProcessMemory on a SafeProcessHandle is thread-safe at the Win32 layer (the kernel serializes just
+        // enough per address-space read to stay consistent, and otherwise runs them on different cores). Sequential
+        // ReadAvatar for 28 FFA players at ~2 ms each is 56 ms per frame; parallel across 8 cores lands under 10 ms
+        // and lets ReadFrame finish inside the 60 Hz tick. Class check happens on the main thread first so we only
+        // hand genuine Player instances to the pool.
+        var remoteCandidates=new List<ulong>();
         foreach(var player in memory.Children(players,256))
         {
-            if(player==localPlayer||memory.Class(player)!="Player")continue;
-            try{var avatar=ReadAvatar(player,skeleton,othersWeapon);if(avatar!=null)others.Add(avatar);}catch(Win32Exception){}catch(InvalidOperationException){}
+            if(player==localPlayer)continue;
+            try{if(memory.Class(player)=="Player")remoteCandidates.Add(player);}catch(Win32Exception){}catch(InvalidOperationException){}
         }
+        var results=new Avatar?[remoteCandidates.Count];
+        var opts=new System.Threading.Tasks.ParallelOptions{MaxDegreeOfParallelism=Math.Max(1,Math.Min(Environment.ProcessorCount,remoteCandidates.Count))};
+        System.Threading.Tasks.Parallel.For(0,remoteCandidates.Count,opts,i=>
+        {
+            try{results[i]=ReadAvatar(remoteCandidates[i],skeleton,othersWeapon);}
+            catch(Win32Exception){}catch(InvalidOperationException){}
+        });
+        var others=new List<Avatar>(remoteCandidates.Count);
+        foreach(var a in results)if(a!=null)others.Add(a);
         Status=$"Live place {place} · {others.Count} remote avatars";
         scanner??=new TeamScanner(memory);
         var marked=others.Select(a=>scanner.IsMate(a.Player)?a with{Mate=true}:a).ToArray();

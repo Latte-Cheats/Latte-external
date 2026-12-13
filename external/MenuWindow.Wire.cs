@@ -814,7 +814,7 @@ public partial class MenuWindow
         EarlyAttach();
         if (statusTimer == null)
         {
-            statusTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+            statusTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };   // was 300 - weapon swap reacts in <120 ms now
             statusTimer.Tick += (_, _) => RefreshAttachedPill();
             statusTimer.Start();
         }

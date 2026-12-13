@@ -34,6 +34,7 @@ internal static class WeaponOcr
     static readonly OcrEngine? _engine = OcrEngine.TryCreateFromUserProfileLanguages();
     static int _busy;
     static DateTime _lastFullScan = DateTime.MinValue;   // throttle expensive full-screen fallback; cached-rect scans are cheap
+    static int _cachedMissStreak;                        // tolerate transient cached-rect misses before invalidating
 
     // Case-insensitive, preserve the canonical casing we return.
     static readonly Dictionary<string, string> _weaponLookup = BuildLookup();
@@ -74,15 +75,20 @@ internal static class WeaponOcr
     {
         var rect = CachedRect ?? PrimaryScreen();
         var weapon = await TryRect(rect, diag);
+        if (!string.IsNullOrEmpty(weapon)) _cachedMissStreak = 0;
         if (string.IsNullOrEmpty(weapon) && CachedRect.HasValue)
         {
-            // Cached rect missed - only try the full screen at most every 2 s. Full-screen capture + OCR costs
-            // ~300-500 ms on a 1920x1080 display; running it every 250 ms (because a frame of HUD text scanned at
-            // a wrong offset) cooks the CPU and the scene scanner misses its budget.
-            if ((DateTime.UtcNow - _lastFullScan).TotalMilliseconds >= 2000)
+            // A Rivals weapon switch keeps the HUD card in the same screen spot but changes the text. The padded
+            // cached rect usually still covers the new word, but a single OCR miss can slip through (motion blur,
+            // frame of animation, dark-aim overlay). Tolerate 2 cached-rect misses before invalidating the cache -
+            // the 3rd miss expands to a full-screen scan, throttled to every 750 ms. That gives weapon-switch
+            // reaction well under half a second in the common case without cooking the CPU when the HUD is hidden.
+            _cachedMissStreak++;
+            if (_cachedMissStreak >= 3 && (DateTime.UtcNow - _lastFullScan).TotalMilliseconds >= 750)
             {
                 _lastFullScan = DateTime.UtcNow;
                 CachedRect = null;
+                _cachedMissStreak = 0;
                 weapon = await TryRect(PrimaryScreen(), diag);
             }
         }
