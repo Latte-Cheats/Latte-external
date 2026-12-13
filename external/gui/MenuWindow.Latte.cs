@@ -195,6 +195,7 @@ public partial class MenuWindow
         _keyTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(25) };
         _keyTimer.Tick += (_, _) => PollMenuKey();
         _keyTimer.Start();
+        AppendDiag($"InitMenuKey: timer started, menuVk=0x{_menuVk:x2} name={_menuKeyName}");
     }
 
     private static bool IsKeyDownNow(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
@@ -211,9 +212,17 @@ public partial class MenuWindow
     /// Watches the menu key, in game or not. Alt, Ctrl and Shift count as a tap on their own only, so Alt+Tab
     /// or Ctrl+C never toggle the menu; any other key toggles as soon as it goes down.
     /// </summary>
+    private int _pollLog;
     private void PollMenuKey()
     {
         bool down = IsKeyDownNow(_menuVk);
+        // Heartbeat: every ~5 s (200 ticks at 25 ms) log the current key state so we know the timer is alive
+        // and can see what _menuVk / _capturingKey / _keyDirty are at that moment.
+        if (++_pollLog >= 200)
+        {
+            _pollLog = 0;
+            try { AppendDiag($"PollMenuKey hb: menuVk=0x{_menuVk:x2}({_menuKeyName}) capturing={_capturingKey} waitUp={_keyWaitUp} held={_keyHeld} dirty={_keyDirty} down={down} tour={TourLayer?.Visibility}"); } catch { }
+        }
         if (_capturingKey) { _keyHeld = false; return; }
         if (_keyWaitUp) { if (!down) _keyWaitUp = false; return; }   // the key that was just bound: wait for it to be let go
 
@@ -229,18 +238,20 @@ public partial class MenuWindow
             if (!_keyHeld) { _keyHeld = true; _keyDirty = false; }
             if (!_keyDirty)
                 for (int k = 0x01; k < 0xFF; k++)
-                    if (!SameKey(_menuVk, k) && k is not (0x10 or 0x11 or 0x12) && IsKeyDownNow(k)) { _keyDirty = true; break; }
+                    if (!SameKey(_menuVk, k) && k is not (0x10 or 0x11 or 0x12) && IsKeyDownNow(k)) { _keyDirty = true; AppendDiag($"PollMenuKey: dirty by vk=0x{k:x2}"); break; }
         }
         else if (_keyHeld)
         {
             _keyHeld = false;
             if (!_keyDirty) MenuKeyPressed();
+            else AppendDiag("PollMenuKey: release ignored because dirty");
         }
     }
 
     private void MenuKeyPressed()
     {
-        if (TourLayer.Visibility == Visibility.Visible)
+        AppendDiag($"MenuKeyPressed: tour={TourLayer?.Visibility}");
+        if (TourLayer != null && TourLayer.Visibility == Visibility.Visible)
         {
             // the tutorial never hides the menu: on the key step it shows that the key works
             if (_tour.Length > 0 && _tour[_tourStep].Kind == TourKind.Key) TourKeyWorked();
@@ -279,9 +290,8 @@ public partial class MenuWindow
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             MainMedia.Suspend(false);
             SideMedia.Suspend(false);
-            // Defer the foreground-steal until after WPF has actually painted the window - calling SetForegroundWindow
-            // on an HWND that was Visibility.Collapsed in the same dispatcher tick is a race.
-            Dispatcher.BeginInvoke(new Action(ForceToForeground), System.Windows.Threading.DispatcherPriority.Loaded);
+            ForceToForeground();
+            AppendDiag($"Menu key: shown · IsVisible={IsVisible}");
         }
     }
 
