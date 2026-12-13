@@ -680,6 +680,8 @@ public partial class MenuWindow
     DateTime _lastAimHeartbeat = DateTime.MinValue;
     DateTime _lastOcrScan = DateTime.MinValue;
     string _lastOcrAnnounced = "";
+    string _graceWeapon = "";
+    DateTime _graceWhen = DateTime.MinValue;
     void UpdatePerWeaponAim()
     {
         try
@@ -713,6 +715,24 @@ public partial class MenuWindow
                 && (DateTime.UtcNow - WeaponOcr.LastWhen).TotalSeconds < 15)
             {
                 raw = WeaponOcr.LastWeapon;
+            }
+            // Grace period: once a weapon is known, keep it for 5 s even if OCR temporarily misses. Without this the
+            // sens would oscillate - OCR hits "Sniper" one tick (10 %), misses the next (back to baseline 50 %), hits
+            // again (10 %) - and MouseAim's smoothing math sees the step change as a target velocity change, so aim
+            // wiggles. We only replace the latched weapon when OCR reports a DIFFERENT valid weapon, or 5 s elapses.
+            string graceName = _graceWeapon;
+            if (!string.IsNullOrEmpty(raw) && !string.Equals(raw, "Unknown", StringComparison.OrdinalIgnoreCase))
+            {
+                _graceWeapon = raw;
+                _graceWhen = DateTime.UtcNow;
+            }
+            else if (!string.IsNullOrEmpty(graceName) && (DateTime.UtcNow - _graceWhen).TotalSeconds < 5)
+            {
+                raw = graceName;
+            }
+            else
+            {
+                _graceWeapon = "";
             }
             // Announce OCR status transitions in the Live Log so the user can tell detection kicked in or failed.
             string announce = needOcr && string.IsNullOrEmpty(WeaponOcr.LastWeapon) ? WeaponOcr.Status : "";

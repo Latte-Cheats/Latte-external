@@ -262,12 +262,15 @@ public partial class MenuWindow
     private void ToggleMenu()
     {
         bool wasVis = IsVisible;
-        if (wasVis && WindowState != WindowState.Minimized)
+        bool wasMin = WindowState == WindowState.Minimized;
+        try { AppendDiag($"Menu key: enter · IsVisible={wasVis} State={WindowState}"); } catch { }
+        if (wasVis && !wasMin)
         {
             RaiseHideRequested();
             Hide();
             MainMedia.Suspend(true);
             SideMedia.Suspend(true);
+            try { AppendDiag($"Menu key: hid · IsVisible={IsVisible}"); } catch { }
         }
         else
         {
@@ -276,41 +279,53 @@ public partial class MenuWindow
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             MainMedia.Suspend(false);
             SideMedia.Suspend(false);
-            ForceToForeground();
+            // Defer the foreground-steal until after WPF has actually painted the window - calling SetForegroundWindow
+            // on an HWND that was Visibility.Collapsed in the same dispatcher tick is a race.
+            Dispatcher.BeginInvoke(new Action(ForceToForeground), System.Windows.Threading.DispatcherPriority.Loaded);
         }
     }
 
-    // Classic AttachThreadInput + synthetic key trick to bypass Windows' "only the foreground thread may set
-    // foreground" restriction. Without this, SetForegroundWindow silently fails when another app (Roblox) owns
-    // the foreground and the overlay stays behind the game.
+    // Write a one-liner into attach.log alongside everything else diagnostic. We don't have Wire.cs's Diag from here.
+    static void AppendDiag(string line)
+    {
+        try
+        {
+            var p = System.IO.Path.Combine(AppContext.BaseDirectory, "data", "attach.log");
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(p)!);
+            System.IO.File.AppendAllText(p, DateTime.UtcNow.ToString("HH:mm:ss.fff") + " " + line + Environment.NewLine);
+        }
+        catch { }
+    }
+
+    // Pulls the overlay to the front of the Z order AND makes it the foreground window, even when a fullscreen app
+    // owns the foreground. Uses AttachThreadInput so SetForegroundWindow succeeds against the restriction that only
+    // the foreground thread may change the foreground. ShowWindow + SetWindowPos TOPMOST handle the Z order.
     private void ForceToForeground()
     {
         var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-        if (handle == IntPtr.Zero) { Activate(); return; }
+        if (handle == IntPtr.Zero) { AppendDiag("ForceToForeground: handle==0"); Activate(); return; }
         try
         {
-            // Step 1: simulate a key press. Windows grants foreground-change rights for one SetForegroundWindow
-            // call after synthetic input of this kind. VK = 0 is a no-op key, so nothing reaches another app.
-            keybd_event(0, 0, 0x0000, UIntPtr.Zero);
-            keybd_event(0, 0, 0x0002, UIntPtr.Zero);
-            // Step 2: attach to the current foreground thread's input queue so SetForegroundWindow succeeds.
             var foreground = GetForegroundWindow();
             uint ourTid = GetCurrentThreadId();
             uint foreTid = foreground == IntPtr.Zero ? 0 : GetWindowThreadProcessId(foreground, out _);
             bool attached = false;
             if (foreTid != 0 && foreTid != ourTid)
                 attached = AttachThreadInput(foreTid, ourTid, true);
-            // SW_SHOWNORMAL = 1. Show before making topmost so the window is actually painted.
-            ShowWindow(handle, 1);
-            // HWND_TOPMOST = -1, SWP_NOMOVE|SWP_NOSIZE|SWP_SHOWWINDOW = 0x0043.
-            SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, 0x0043);
+            // SW_SHOW = 5, SW_SHOWNOACTIVATE = 4. SW_SHOW displays and activates.
+            ShowWindow(handle, 5);
+            // Toggle TOPMOST off-on so the Z order is actually re-evaluated. HWND_NOTOPMOST = -2, HWND_TOPMOST = -1.
+            // SWP_NOMOVE|SWP_NOSIZE = 0x0003.
+            SetWindowPos(handle, new IntPtr(-2), 0, 0, 0, 0, 0x0003);
+            SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, 0x0003);
             BringWindowToTop(handle);
-            SetForegroundWindow(handle);
+            bool fgOk = SetForegroundWindow(handle);
             if (attached) AttachThreadInput(foreTid, ourTid, false);
             Activate();
-            Focus();
+            try { Focus(); } catch { }
+            AppendDiag($"Menu key: force-top · hwnd={handle} fgOk={fgOk} IsVisible={IsVisible}");
         }
-        catch (Exception e) { AddLog("ForceToForeground threw: " + e.Message); }
+        catch (Exception e) { AppendDiag("ForceToForeground threw: " + e); }
     }
 
     private void MenuKey_Click(object sender, RoutedEventArgs e) => BeginKeyCapture();
