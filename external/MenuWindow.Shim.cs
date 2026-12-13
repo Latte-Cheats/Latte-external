@@ -15,6 +15,7 @@ public partial class MenuWindow
     // ---- lifecycle events consumed by OverlayHost
     public event Action? CloseRequested;
     public event Action? HideRequested;
+    public event Action? ShowRequested;
     public event Action? FitRequested;
     public event Action? PlacementChanged;
 
@@ -72,6 +73,7 @@ public partial class MenuWindow
     // GUI script's own private surface.
     internal void RaiseCloseRequested() => CloseRequested?.Invoke();
     internal void RaiseHideRequested() => HideRequested?.Invoke();
+    internal void RaiseShowRequested() => ShowRequested?.Invoke();
     internal void RaiseFitRequested() => FitRequested?.Invoke();
     internal void RaisePlacementChanged() => PlacementChanged?.Invoke();
     internal void SetManipulating(bool value) { IsManipulating = value; }

@@ -73,6 +73,11 @@ public sealed class OverlayHost : IDisposable
         menu.PlacementChanged+=RememberPlacement;
         menu.FitRequested+=()=>{fitted=!fitted;offsetX=offsetY=double.NaN;Tick();};
         menu.CloseRequested+=()=>app.Shutdown();menu.HideRequested+=()=>{requested=false;HideAndRefocus();};
+        // ShowRequested is raised by MenuWindow.Latte.ToggleMenu's Show branch. Without this, OverlayHost.Tick line
+        // 167 (!menu.IsVisible -> menu.Show()) was the ONLY path that ever made the menu visible again, and it was
+        // gated on requested=true. The menu toggle hid via Hide() which left requested=true, so the next Tick re-
+        // showed it - the "Alt just flickers" symptom. Now Show toggles requested=true explicitly.
+        menu.ShowRequested+=()=>{requested=true;};
         timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(120)};timer.Tick+=(_,_)=>Tick();timer.Start();
         app.Exit+=(_,_)=>Dispose();Tick();
         if(diagnosticWindow){menu.Show();menu.Activate();}

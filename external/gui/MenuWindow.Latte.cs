@@ -253,12 +253,19 @@ public partial class MenuWindow
     {
         if (IsVisible && WindowState != WindowState.Minimized)
         {
+            // Raise HideRequested so OverlayHost flips its own "requested" flag false. Without this, OverlayHost.Tick
+            // would see the window hidden every 120 ms, pass the ShouldShow gate (requested still true) and call Show()
+            // again - which is the "menu flickers when I press Alt" symptom.
+            RaiseHideRequested();
             Hide();
             MainMedia.Suspend(true);
             SideMedia.Suspend(true);
         }
         else
         {
+            // Mirror the reverse direction: raise ShowRequested so OverlayHost flips "requested" back to true, which
+            // lets the next Tick's ShouldShow stay true and keeps the menu up through any brief foreground loss.
+            RaiseShowRequested();
             Show();
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             MainMedia.Suspend(false);
