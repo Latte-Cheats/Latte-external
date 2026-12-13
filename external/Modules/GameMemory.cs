@@ -302,7 +302,7 @@ internal sealed class GameReader
         if(!GameState.Finite(position)||!GameState.Finite(headPosition)){Status="Avatar position validation failed";return null;}
         float health=memory.Read<float>(humanoid+GameLayout.Health),max=memory.Read<float>(humanoid+GameLayout.MaxHealth);
         if(!float.IsFinite(health)||!float.IsFinite(max)||max<=0||max>1e7||health<0||health>max*2){Status="Avatar health layout validation failed";return null;}
-        ulong tool=memory.Find(character,"Tool",true);
+        string weaponName=FindEquippedWeapon(character,player);
         Dictionary<string,Vector3>? bones=null;
         if(skeleton)
         {
@@ -321,7 +321,63 @@ internal sealed class GameReader
             neutral=memory.Read<byte>(player+GameLayout.Neutral)!=0;
         }
         catch(Win32Exception){color=0;neutral=true;}
-        return new(player,character,root,primitive,humanoid,memory.Name(player),position,headPosition,health,max,memory.Pointer(player+GameLayout.Team),tool==0?"Unknown":memory.Name(tool),bones,color,neutral);
+        return new(player,character,root,primitive,humanoid,memory.Name(player),position,headPosition,health,max,memory.Pointer(player+GameLayout.Team),string.IsNullOrEmpty(weaponName)?"Unknown":weaponName,bones,color,neutral);
+    }
+
+    // The standing names Roblox gives to default character parts. Scanning children for "any child that is not one
+    // of these" is how we find the equipped Tool when a game subclasses it or renames it. Backpack is excluded too.
+    static readonly HashSet<string> StandardCharacterParts=new(StringComparer.OrdinalIgnoreCase)
+    {
+        "HumanoidRootPart","Head","UpperTorso","LowerTorso","Torso","Humanoid","Animator","HumanoidDescription",
+        "LeftUpperArm","LeftLowerArm","LeftHand","LeftUpperLeg","LeftLowerLeg","LeftFoot",
+        "RightUpperArm","RightLowerArm","RightHand","RightUpperLeg","RightLowerLeg","RightFoot",
+        "LeftArm","RightArm","LeftLeg","RightLeg","BodyColors","Shirt","Pants","ShirtGraphic","Backpack",
+        "Health","Sound","Animate","AnimateScript","FaceControls","Face","Hair","Accessories",
+    };
+
+    // Equipped weapon discovery, best-effort:
+    //   1) Direct Tool class child of the character - how stock Roblox tools work.
+    //   2) Any child whose class name contains "Tool" (covers "HopperBin" style and custom Tool subclasses).
+    //   3) First non-standard child (anything that is not one of the StandardCharacterParts above and is not a
+    //      BasePart / Accessory) - Rivals-style custom weapon models that live directly under the character.
+    // Returns the Tool's Name (Roblox weapon display name), or "" if nothing resembles an equipped weapon.
+    string FindEquippedWeapon(ulong character,ulong player)
+    {
+        try
+        {
+            ulong tool=memory.Find(character,"Tool",true);
+            if(tool!=0)return memory.Name(tool);
+            foreach(var child in memory.Children(character,256))
+            {
+                try
+                {
+                    string cls=memory.Class(child);
+                    if(cls.Contains("Tool",StringComparison.OrdinalIgnoreCase))return memory.Name(child);
+                }
+                catch(Win32Exception){}catch(InvalidOperationException){}
+            }
+            foreach(var child in memory.Children(character,256))
+            {
+                try
+                {
+                    string cls=memory.Class(child);
+                    // Skip body parts, accessories, animations, sounds, lighting helpers - anything a weapon would NOT be.
+                    if(cls is "Part" or "MeshPart" or "UnionOperation" or "WrapTarget" or "SpecialMesh"
+                           or "Humanoid" or "Animator" or "HumanoidDescription" or "Script" or "LocalScript"
+                           or "StringValue" or "IntValue" or "NumberValue" or "BoolValue" or "ObjectValue"
+                           or "Sound" or "Accessory" or "Hat" or "Shirt" or "Pants" or "BodyColors"
+                           or "Motor6D" or "Weld" or "Attachment" or "Decal" or "Texture"
+                           or "ParticleEmitter" or "Fire" or "Smoke" or "Light" or "PointLight" or "SpotLight") continue;
+                    string name=memory.Name(child);
+                    if(string.IsNullOrEmpty(name)||StandardCharacterParts.Contains(name))continue;
+                    // "Model" with a non-standard name is the last-resort weapon guess.
+                    if(cls=="Model") return name;
+                }
+                catch(Win32Exception){}catch(InvalidOperationException){}
+            }
+        }
+        catch(Win32Exception){}catch(InvalidOperationException){}
+        return "";
     }
     internal bool AvatarCurrent(GameFrame frame)=>Model()==frame.Model&&memory.Pointer(frame.Players+GameLayout.LocalPlayer)==frame.LocalPlayer
         &&memory.Pointer(frame.LocalPlayer+GameLayout.Character)==frame.Local.Character&&memory.Pointer(frame.Local.Root+GameLayout.Primitive)==frame.Local.Primitive

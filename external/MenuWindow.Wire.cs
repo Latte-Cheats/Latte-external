@@ -695,8 +695,16 @@ public partial class MenuWindow
             _lastAimWeapon = raw;
             string tag = string.IsNullOrEmpty(canon) || string.Equals(canon, raw, StringComparison.OrdinalIgnoreCase)
                 ? raw : raw + " -> " + canon;
-            if (!string.IsNullOrEmpty(raw) && raw != "Unknown")
-                AddLog("Equipped: " + tag + " · " + (weaponOff || groupOff ? "aim assist off" : "aim assist " + effective.ToString("0.#", CultureInfo.InvariantCulture) + "%"));
+            string status = weaponOff || groupOff ? "aim assist off (exclusion)" : "aim assist " + effective.ToString("0.#", CultureInfo.InvariantCulture) + "%";
+            if (!string.IsNullOrEmpty(raw))
+            {
+                AddLog("Equipped: " + tag + " · " + status);
+                Diag("Weapon detected raw=\"" + raw + "\" canon=\"" + canon + "\" category=\"" + (cat ?? "") + "\" " + status);
+            }
+            else
+            {
+                Diag("Weapon detection: EMPTY (no tool on character) · using baseline " + sens.All.ToString("0.#", CultureInfo.InvariantCulture) + "%");
+            }
         }
         if (canon == _lastAimCanon && Math.Abs(effective - _lastAimPushed) < 0.01) return;
         _lastAimCanon = canon;
