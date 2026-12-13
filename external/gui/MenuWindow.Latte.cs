@@ -252,6 +252,11 @@ public partial class MenuWindow
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr h);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
 
     private void ToggleMenu()
     {
@@ -268,31 +273,40 @@ public partial class MenuWindow
         }
         else
         {
-            // Mirror the reverse direction: raise ShowRequested so OverlayHost flips "requested" back to true, which
-            // lets the next Tick's ShouldShow stay true and keeps the menu up through any brief foreground loss.
             RaiseShowRequested();
             Show();
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             MainMedia.Suspend(false);
             SideMedia.Suspend(false);
-            // Force the overlay HWND to the top of the Z order AND to the foreground. Without this, when Roblox is in
-            // front, Show() + Activate() can leave the overlay behind the fullscreen game and the user sees nothing -
-            // which is exactly the "pressing the keybind doesn't bring up the menu" symptom.
-            try
-            {
-                var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-                if (handle != IntPtr.Zero)
-                {
-                    const int SW_SHOW = 5;
-                    ShowWindow(handle, SW_SHOW);
-                    // HWND_TOPMOST = -1, SWP_NOMOVE|SWP_NOSIZE|SWP_SHOWWINDOW = 0x40
-                    SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040);
-                    SetForegroundWindow(handle);
-                }
-            }
-            catch { /* ignore; Activate below is the fallback */ }
+            ForceToForeground();
+        }
+    }
+
+    // Classic AttachThreadInput trick to bypass Windows' "only the foreground thread may set foreground" restriction.
+    // Without this, SetForegroundWindow silently fails when another app (Roblox) owns the foreground, and the overlay
+    // stays behind the game even with HWND_TOPMOST. We attach to the foreground thread's input queue, call the pos
+    // functions, then detach. SetWindowPos with HWND_TOPMOST places us above the fullscreen game in the Z order.
+    private void ForceToForeground()
+    {
+        try
+        {
+            var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            if (handle == IntPtr.Zero) { Activate(); return; }
+            var foreground = GetForegroundWindow();
+            uint ourTid = GetCurrentThreadId();
+            uint foreTid = foreground == IntPtr.Zero ? 0 : GetWindowThreadProcessId(foreground, out _);
+            bool attached = false;
+            if (foreTid != 0 && foreTid != ourTid)
+                attached = AttachThreadInput(foreTid, ourTid, true);
+            // SW_SHOWNORMAL = 1, HWND_TOPMOST = -1, SWP_NOMOVE|SWP_NOSIZE|SWP_SHOWWINDOW = 0x0043, SWP_NOACTIVATE = 0x0010
+            ShowWindow(handle, 1);
+            SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, 0x0043);
+            BringWindowToTop(handle);
+            SetForegroundWindow(handle);
+            if (attached) AttachThreadInput(foreTid, ourTid, false);
             Activate();
         }
+        catch (Exception e) { AddLog("ForceToForeground threw: " + e.Message); }
     }
 
     private void MenuKey_Click(object sender, RoutedEventArgs e) => BeginKeyCapture();

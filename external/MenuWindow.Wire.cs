@@ -678,6 +678,8 @@ public partial class MenuWindow
     string _lastAimCanon = "";
     double _lastAimPushed = double.NaN;
     DateTime _lastAimHeartbeat = DateTime.MinValue;
+    DateTime _lastOcrScan = DateTime.MinValue;
+    string _lastOcrAnnounced = "";
     void UpdatePerWeaponAim()
     {
         try
@@ -688,13 +690,36 @@ public partial class MenuWindow
             {
                 _lastAimHeartbeat = DateTime.UtcNow;
                 var f = GameState.Frame;
-                Diag("AimTick: IsLoaded=" + IsLoaded + " frame=" + (f == null ? "null" : "set") + " local=" + (f?.Local == null ? "null" : "set") + " weapon=\"" + (f?.Local?.Weapon ?? "<nolocal>") + "\" sensAll=" + CurSens.All.ToString("0.#", CultureInfo.InvariantCulture));
+                Diag("AimTick: IsLoaded=" + IsLoaded + " frame=" + (f == null ? "null" : "set") + " local=" + (f?.Local == null ? "null" : "set") + " weapon=\"" + (f?.Local?.Weapon ?? "<nolocal>") + "\" sensAll=" + CurSens.All.ToString("0.#", CultureInfo.InvariantCulture) + " ocr=\"" + WeaponOcr.LastWeapon + "\"");
             }
 
             if (!IsLoaded) return;
             var local = GameState.Frame?.Local;
             if (local == null) return;
             string raw = (local.Weapon ?? "").Trim();
+
+            // OCR fallback. When neither the character nor the HUD subtree gave us a weapon, scan the screen with
+            // Windows OCR, matching recognised words against the Rivals weapon list. Scans run on a background task;
+            // we read the cached result here and trigger a fresh scan at most every 2 s while "Unknown".
+            bool needOcr = string.IsNullOrEmpty(raw) || string.Equals(raw, "Unknown", StringComparison.OrdinalIgnoreCase);
+            if (needOcr && GameState.Attached && (DateTime.UtcNow - _lastOcrScan).TotalSeconds >= 2)
+            {
+                _lastOcrScan = DateTime.UtcNow;
+                WeaponOcr.TryScan(Diag);
+            }
+            if (needOcr && !string.IsNullOrEmpty(WeaponOcr.LastWeapon)
+                && (DateTime.UtcNow - WeaponOcr.LastWhen).TotalSeconds < 15)
+            {
+                raw = WeaponOcr.LastWeapon;
+            }
+            // Announce OCR status transitions in the Live Log so the user can tell detection kicked in or failed.
+            string announce = needOcr && string.IsNullOrEmpty(WeaponOcr.LastWeapon) ? WeaponOcr.Status : "";
+            if (announce.Length > 0 && announce != _lastOcrAnnounced)
+            {
+                _lastOcrAnnounced = announce;
+                AddLog("Weapon detection · " + announce);
+            }
+
             string canon = MatchRivalsWeapon(raw);
             var sens = CurSens;
             string? cat = RivalsWeapons.All.FirstOrDefault(w => string.Equals(w.Name, canon, StringComparison.OrdinalIgnoreCase)).Category;
