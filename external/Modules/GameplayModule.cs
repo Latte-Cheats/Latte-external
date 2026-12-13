@@ -129,6 +129,10 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     bool preciseTiming,timingUnavailable;
     string status="";
     ulong stickyTarget;
+    // Humanization state. humanRng is seeded once per session so patterns don't correlate across runs.
+    // reactionUntil is in seconds since clock start; when > clock.Elapsed, aim motion is suppressed.
+    readonly Random humanRng=new(unchecked((int)DateTime.UtcNow.Ticks));
+    double reactionUntil;
     ulong profilePlace;
     [DllImport("user32.dll")]static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
@@ -535,12 +539,44 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         if(!GetClientRect(memory.Window,out var bounds)){mouseAim.Reset();return;}
         var target=Targeting.Select(frame,bounds.Right,bounds.Bottom,settings.Number("aim.fov"),settings.Toggle("aim.team"),settings.Text("aim.bone"),settings.Toggle("aim.sticky")?stickyTarget:0,
             sceneReady?(_,point)=>SceneGeometry.Visible(frame.Scene!,frame.CameraPosition,point):null,settings.Toggle("aim.health")?settings.Number("aim.hp"):0,settings.Number("aim.range"));
-        if(target==null){stickyTarget=0;mouseAim.Reset();return;}stickyTarget=target.Player;
+        if(target==null){stickyTarget=0;mouseAim.Reset();return;}
+        // Humanization reaction: on a fresh target acquisition (stickyTarget was 0 or a different player), hold aim
+        // off for aim.reaction milliseconds so the aim doesn't snap onto a new target the instant the trigger-check
+        // allows it. aim.random scales the effective reaction per lock so it's not a fixed metronome.
+        if(stickyTarget!=target.Player)
+        {
+            double reactMs=settings.Number("aim.reaction");
+            if(reactMs>0)
+            {
+                double jitterRatio=1+(settings.Number("aim.random")/100.0)*(humanRng.NextDouble()*2-1)*.4;
+                reactionUntil=clock.Elapsed.TotalSeconds+Math.Max(0,reactMs/1000.0)*jitterRatio;
+            }
+        }
+        stickyTarget=target.Player;
+        if(clock.Elapsed.TotalSeconds<reactionUntil){mouseAim.Reset();return;}
         var point=Targeting.Point(target,settings.Text("aim.bone"),frame.ViewProjection,bounds.Right,bounds.Bottom);
         if(settings.Text("aim.method")=="Mouse")
         {
             if(!GameState.Project(point,frame.ViewProjection,bounds.Right,bounds.Bottom,out var spot)){mouseAim.Reset();return;}
             var (mx,my)=mouseAim.Step(target.Player,spot-new Vector2(bounds.Right/2f,bounds.Bottom/2f),clock.Elapsed.TotalSeconds,settings.Number("aim.smooth"),settings.Text("aim.type"));
+            // Humanization jitter: pixel noise added to each step so the cursor path is not a straight line. Scale
+            // falls off when the step is already tiny so we don't jitter a locked-on cursor off the head.
+            double jit=settings.Number("aim.jitter"),rand=settings.Number("aim.random");
+            if(jit>0||rand>0)
+            {
+                double mag=Math.Sqrt(mx*mx+my*my);
+                double scale=Math.Clamp(mag/8.0,0,1);   // fade jitter down when step is already small
+                if(rand>0)
+                {
+                    double r=1+(humanRng.NextDouble()*2-1)*(rand/100.0)*.6;
+                    mx=(int)Math.Round(mx*r);my=(int)Math.Round(my*r);
+                }
+                if(jit>0&&scale>0)
+                {
+                    mx+=(int)Math.Round((humanRng.NextDouble()*2-1)*jit*scale);
+                    my+=(int)Math.Round((humanRng.NextDouble()*2-1)*jit*scale);
+                }
+            }
             if(mx==0&&my==0)return;
             if(GetForegroundWindow()!=memory.Window||!reader!.StillCurrent(frame)){mouseAim.Reset();return;}
             try{TriggerInput.Move(mx,my);}
