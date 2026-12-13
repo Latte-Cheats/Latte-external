@@ -666,37 +666,67 @@ public partial class MenuWindow
         catch (Exception e) { AddLog("Settings apply failed: " + e.Message); }
     }
 
-    // ---- Per-weapon aim assist. Each status tick: read the local player's current weapon, look up its effective
-    // smoothing in CurSens (All, Custom[weapon] or Off), and push that into shimValues["aim.smooth"]. Off weapons
-    // (melees / utilities by default, plus any the user ticked off) get a ceiling value that makes MouseAim.Rate
-    // collapse to effectively zero, which is the same as "no aim assist on this weapon" without touching the user's
-    // aim.enabled switch. The AaSmooth slider still represents CurSens.All, so moving it only changes the ALL value;
-    // the per-weapon override applies as soon as the equipped-weapon field changes.
+    // ---- Per-weapon aim assist. Each status tick: read the local player's current tool name, map it to a known
+    // RivalsWeapons entry (exact match first, then loose substring either way so "Sniper Rifle" hits "Sniper"), pull
+    // CurSens.For(matched name) OR a ceiling of 100 when the weapon / its group is in CurSens.Off, and push into
+    // shimValues["aim.smooth"]. Off weapons collapse MouseAim.Rate's exponential (exp(-5) * LockRate ~= 0.007) so
+    // there is effectively no assist on them without touching the user's aim.enabled switch. Runs even without an
+    // active config - CurSens falls back to _noConfigSens which already carries the default exclusions.
     string _lastAimWeapon = "";
+    string _lastAimCanon = "";
     double _lastAimPushed = double.NaN;
     void UpdatePerWeaponAim()
     {
-        if (!IsLoaded || ActiveConfig == null) return;
+        if (!IsLoaded) return;
         var local = GameState.Frame?.Local;
         if (local == null) return;
-        string weapon = local.Weapon ?? "";
+        string raw = (local.Weapon ?? "").Trim();
+        string canon = MatchRivalsWeapon(raw);
         var sens = CurSens;
-        double effective;
-        // Group exclusion: if CurSens has an "All melee" / "All utility" entry AND the weapon is in that category
-        // AND that group is marked Off, use the ceiling. Groups also cover whole categories when custom.
-        string? group = RivalsWeapons.All.FirstOrDefault(w => string.Equals(w.Name, weapon, StringComparison.OrdinalIgnoreCase)).Category is { } cat
-                        ? RivalsWeapons.Groups.FirstOrDefault(g => g.Category == cat).Name
-                        : null;
-        bool weaponOff  = sens.Off.Contains(weapon);
-        bool groupOff   = group != null && sens.Off.Contains(group);
-        if (weaponOff || groupOff) effective = 100.0;   // exp(-5) ~= 0.007 - effectively no assist
-        else effective = sens.For(weapon);
-        // Push only on change so we don't fire SettingsChanged every 300 ms for no reason.
-        if (weapon == _lastAimWeapon && Math.Abs(effective - _lastAimPushed) < 0.01) return;
-        _lastAimWeapon = weapon;
+        string? cat = RivalsWeapons.All.FirstOrDefault(w => string.Equals(w.Name, canon, StringComparison.OrdinalIgnoreCase)).Category;
+        string? group = cat != null ? RivalsWeapons.Groups.FirstOrDefault(g => g.Category == cat).Name : null;
+        bool weaponOff = !string.IsNullOrEmpty(canon) && sens.Off.Contains(canon);
+        bool groupOff  = group != null && sens.Off.Contains(group);
+        double effective = (weaponOff || groupOff) ? 100.0 : (string.IsNullOrEmpty(canon) ? sens.All : sens.For(canon));
+        // Log when the detected tool changes - without this the user has no way to see which name the game actually
+        // reports, which is the single most common reason an exclusion silently does nothing.
+        if (raw != _lastAimWeapon)
+        {
+            _lastAimWeapon = raw;
+            string tag = string.IsNullOrEmpty(canon) || string.Equals(canon, raw, StringComparison.OrdinalIgnoreCase)
+                ? raw : raw + " -> " + canon;
+            if (!string.IsNullOrEmpty(raw) && raw != "Unknown")
+                AddLog("Equipped: " + tag + " · " + (weaponOff || groupOff ? "aim assist off" : "aim assist " + effective.ToString("0.#", CultureInfo.InvariantCulture) + "%"));
+        }
+        if (canon == _lastAimCanon && Math.Abs(effective - _lastAimPushed) < 0.01) return;
+        _lastAimCanon = canon;
         _lastAimPushed = effective;
         shimValues["aim.smooth"] = effective.ToString("0.###", CultureInfo.InvariantCulture);
         Fire("aim.smooth");
+    }
+
+    // Loose match a tool name coming out of Rivals (which uses display names like "Sniper Rifle", "Marksman Bow")
+    // against the canonical list in RivalsWeapons.All. Returns "" when nothing resembles it so the caller falls
+    // back to CurSens.All. Order: exact, raw contains canon, canon contains raw, each with space / underscore
+    // collapsed so "AssaultRifle" and "Assault Rifle" are treated the same.
+    static string MatchRivalsWeapon(string raw)
+    {
+        if (string.IsNullOrEmpty(raw) || raw == "Unknown") return "";
+        string Normalize(string s) => new string(s.Where(c => !char.IsWhiteSpace(c) && c != '_').ToArray()).ToLowerInvariant();
+        string r = Normalize(raw);
+        foreach (var (name, _) in RivalsWeapons.All)
+            if (string.Equals(name, raw, StringComparison.OrdinalIgnoreCase)) return name;
+        foreach (var (name, _) in RivalsWeapons.All)
+        {
+            string n = Normalize(name);
+            if (n == r) return name;
+        }
+        foreach (var (name, _) in RivalsWeapons.All)
+        {
+            string n = Normalize(name);
+            if (r.Contains(n) || n.Contains(r)) return name;
+        }
+        return "";
     }
 
     // ---- hook into the window's lifecycle without touching the GUI script. EarlyAttach runs synchronously here so

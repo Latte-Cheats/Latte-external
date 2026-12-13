@@ -666,17 +666,16 @@
                                                 <ComboBox Grid.Column="1"><ComboBoxItem Content="Head"/><ComboBoxItem Content="Neck"/><ComboBoxItem Content="Torso"/><ComboBoxItem Content="Closest"/></ComboBox>
                                             </Grid>
                                             <Grid Style="{StaticResource Row}">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                <TextBlock Text="Keybind" Style="{StaticResource Label}"/>
-                                                <Border Grid.Column="1" MinWidth="130" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
-                                                        BorderThickness="1" CornerRadius="9" Padding="2" Margin="0,0,8,0">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0" MinWidth="124" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                        BorderThickness="1" CornerRadius="9" Padding="2" Margin="0,0,8,0" ToolTip="Keybind behaviour">
                                                     <StackPanel Orientation="Horizontal">
                                                         <RadioButton x:Name="AaModeAlways" Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="AaMode" Content="A" ToolTip="Always"/>
                                                         <RadioButton x:Name="AaModeHold"   Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="AaMode" Content="H" ToolTip="Hold" IsChecked="True"/>
                                                         <RadioButton x:Name="AaModeToggle" Padding="10,5" MinWidth="38" Style="{StaticResource Segment}" GroupName="AaMode" Content="T" ToolTip="Toggle"/>
                                                     </StackPanel>
                                                 </Border>
-                                                <Button x:Name="AaKeyBtn" Grid.Column="3" Style="{StaticResource KeyButton}" Content="Mouse 2" MinWidth="56"/>
+                                                <Button x:Name="AaKeyBtn" Grid.Column="2" Style="{StaticResource KeyButton}" Content="Mouse 2" MinWidth="92" ToolTip="Aim assist keybind"/>
                                             </Grid>
                                         </StackPanel>
                                     </Border>
@@ -829,7 +828,7 @@
                                                     </Grid>
                                                     <Slider x:Name="EspDist" Minimum="50" Maximum="2000" Value="500"/>
                                                     <TextBlock Text="Colour" Style="{StaticResource Label}" Margin="0,10,0,6"/>
-                                                    <StackPanel Orientation="Horizontal">
+                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                                         <RadioButton Style="{StaticResource Swatch}" GroupName="EspCol" Background="#E2A86C" IsChecked="True" Checked="EspColor_Checked"/>
                                                         <RadioButton Style="{StaticResource Swatch}" GroupName="EspCol" Background="#F2E3CF" Checked="EspColor_Checked"/>
                                                         <RadioButton Style="{StaticResource Swatch}" GroupName="EspCol" Background="#9CCB86" Checked="EspColor_Checked"/>
