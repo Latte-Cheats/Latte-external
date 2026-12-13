@@ -702,7 +702,9 @@ public partial class MenuWindow
             // Windows OCR, matching recognised words against the Rivals weapon list. Scans run on a background task;
             // we read the cached result here and trigger a fresh scan at most every 2 s while "Unknown".
             bool needOcr = string.IsNullOrEmpty(raw) || string.Equals(raw, "Unknown", StringComparison.OrdinalIgnoreCase);
-            if (needOcr && GameState.Attached && (DateTime.UtcNow - _lastOcrScan).TotalSeconds >= 2)
+            // 250 ms cadence: fast enough that weapon swaps register in a quarter second. TryScan is reentry-guarded,
+            // so if a previous scan is still running this call returns immediately - we never queue scans.
+            if (needOcr && GameState.Attached && (DateTime.UtcNow - _lastOcrScan).TotalMilliseconds >= 250)
             {
                 _lastOcrScan = DateTime.UtcNow;
                 WeaponOcr.TryScan(Diag);

@@ -257,15 +257,13 @@ public partial class MenuWindow
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
+    [DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 
     private void ToggleMenu()
     {
-        AddLog("Menu key: toggle · IsVisible=" + IsVisible + " WindowState=" + WindowState);
-        if (IsVisible && WindowState != WindowState.Minimized)
+        bool wasVis = IsVisible;
+        if (wasVis && WindowState != WindowState.Minimized)
         {
-            // Raise HideRequested so OverlayHost flips its own "requested" flag false. Without this, OverlayHost.Tick
-            // would see the window hidden every 120 ms, pass the ShouldShow gate (requested still true) and call Show()
-            // again - which is the "menu flickers when I press Alt" symptom.
             RaiseHideRequested();
             Hide();
             MainMedia.Suspend(true);
@@ -282,29 +280,35 @@ public partial class MenuWindow
         }
     }
 
-    // Classic AttachThreadInput trick to bypass Windows' "only the foreground thread may set foreground" restriction.
-    // Without this, SetForegroundWindow silently fails when another app (Roblox) owns the foreground, and the overlay
-    // stays behind the game even with HWND_TOPMOST. We attach to the foreground thread's input queue, call the pos
-    // functions, then detach. SetWindowPos with HWND_TOPMOST places us above the fullscreen game in the Z order.
+    // Classic AttachThreadInput + synthetic key trick to bypass Windows' "only the foreground thread may set
+    // foreground" restriction. Without this, SetForegroundWindow silently fails when another app (Roblox) owns
+    // the foreground and the overlay stays behind the game.
     private void ForceToForeground()
     {
+        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero) { Activate(); return; }
         try
         {
-            var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-            if (handle == IntPtr.Zero) { Activate(); return; }
+            // Step 1: simulate a key press. Windows grants foreground-change rights for one SetForegroundWindow
+            // call after synthetic input of this kind. VK = 0 is a no-op key, so nothing reaches another app.
+            keybd_event(0, 0, 0x0000, UIntPtr.Zero);
+            keybd_event(0, 0, 0x0002, UIntPtr.Zero);
+            // Step 2: attach to the current foreground thread's input queue so SetForegroundWindow succeeds.
             var foreground = GetForegroundWindow();
             uint ourTid = GetCurrentThreadId();
             uint foreTid = foreground == IntPtr.Zero ? 0 : GetWindowThreadProcessId(foreground, out _);
             bool attached = false;
             if (foreTid != 0 && foreTid != ourTid)
                 attached = AttachThreadInput(foreTid, ourTid, true);
-            // SW_SHOWNORMAL = 1, HWND_TOPMOST = -1, SWP_NOMOVE|SWP_NOSIZE|SWP_SHOWWINDOW = 0x0043, SWP_NOACTIVATE = 0x0010
+            // SW_SHOWNORMAL = 1. Show before making topmost so the window is actually painted.
             ShowWindow(handle, 1);
+            // HWND_TOPMOST = -1, SWP_NOMOVE|SWP_NOSIZE|SWP_SHOWWINDOW = 0x0043.
             SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, 0x0043);
             BringWindowToTop(handle);
             SetForegroundWindow(handle);
             if (attached) AttachThreadInput(foreTid, ourTid, false);
             Activate();
+            Focus();
         }
         catch (Exception e) { AddLog("ForceToForeground threw: " + e.Message); }
     }
