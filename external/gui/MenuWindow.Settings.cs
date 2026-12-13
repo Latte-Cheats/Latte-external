@@ -72,6 +72,8 @@ public partial class MenuWindow
     private DispatcherTimer? _saveTimer;
     private readonly WatermarkModel _wm = new();
     private WatermarkWindow? _wmWindow;
+    private readonly ActiveCardModel _active = new();
+    private ActiveCardWindow? _activeWindow;
     private readonly Random _rng = new(7);
 
     // LATTE_SETTINGS_DIR lets the automated save/load check use a throwaway folder instead of the real one
@@ -700,7 +702,44 @@ public partial class MenuWindow
             _wmWindow.Close();
             _wmWindow = null;
         }
+        UpdateActiveCardWindow();
     }
+
+    // Active card: a second overlay window beside the watermark that lists feature names currently on. Driven by
+    // misc.active.card toggle + misc.active.corner choice from the shim. The Wire.cs status tick pushes the live
+    // text in via RefreshActiveCard(); here we only own the window lifetime.
+    internal void UpdateActiveCardWindow()
+    {
+        bool want = IsLoaded && !Headless && (ShimRead("misc.active.card") == "True");
+        if (want && _activeWindow == null)
+        {
+            _activeWindow = new ActiveCardWindow(_active) { Corner = ActiveCornerIndex() };
+            _activeWindow.Show();
+        }
+        else if (!want && _activeWindow != null)
+        {
+            _activeWindow.Close();
+            _activeWindow = null;
+        }
+        else if (_activeWindow != null)
+        {
+            _activeWindow.Corner = ActiveCornerIndex();
+        }
+    }
+
+    private int ActiveCornerIndex() => ShimRead("misc.active.corner") switch
+    {
+        "Top-Left" => 0,
+        "Top-Right" => 1,
+        "Bottom-Left" => 2,
+        "Bottom-Right" => 3,
+        _ => 1,
+    };
+
+    private string ShimRead(string key) => shimValues.TryGetValue(key, out var v) ? v : "";
+
+    // Called from Wire.cs on every status tick; feeds the on-screen card the current list of active features.
+    internal void RefreshActiveCard(System.Collections.Generic.IReadOnlyList<string> lines) => _active.Set(lines);
 
     private int _pingMs = 42;
 

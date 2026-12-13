@@ -22,6 +22,23 @@ public partial class MenuWindow
     [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
     [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr hwnd, out uint affinity);
 
+    // Map a Latte key name (e.g. "Mouse 2", "F", "Right") to a virtual-key code for GetAsyncKeyState. Only a few
+    // keys are allowed as the Easy-Knife bind so a full virtual-key table is overkill.
+    int EasyKnifeKeyVk()
+    {
+        var k = shimValues.TryGetValue("easyknife.key", out var v) ? v : "Mouse 2";
+        return k switch
+        {
+            "Mouse 1" => 0x01,
+            "Mouse 2" => 0x02,
+            "Mouse 3" => 0x04,
+            "Mouse 4" => 0x05,
+            "Mouse 5" => 0x06,
+            _ when k.Length == 1 && char.IsLetter(k[0]) => char.ToUpper(k[0]),
+            _ => 0x02,   // Default: Mouse 2
+        };
+    }
+
     ModuleHost? moduleHost;
     DispatcherTimer? statusTimer;
     bool wired;
@@ -509,6 +526,52 @@ public partial class MenuWindow
         // successful construction, so this is a free safety net for the "OnSourceInitialized didn't reach us" case.
         if (moduleHost == null) EarlyAttach();
         UpdatePerWeaponAim();
+        // Easy knife macro: cheap check, driven by the same 120 ms status timer. Tick() returns silently if the
+        // user has the feature off, the key isn't pressed, or OCR has no knife identified.
+        try
+        {
+            if (CurrentSettings.Toggle("easyknife.enabled"))
+            {
+                int vk = EasyKnifeKeyVk();
+                bool down = vk != 0 && (GetAsyncKeyState(vk) & 0x8000) != 0;
+                EasyKnifeModule.Tick(CurrentSettings, down, Diag);
+            }
+        }
+        catch (Exception ekex) { Diag("EasyKnife tick threw: " + ekex.Message); }
+        // Active card: lists features currently on next to the watermark. Honest about verified/spectator - those
+        // need a memory offset we don't have a verified value for on this build, so they show "unavailable (offset)"
+        // when the user has them toggled on. Everything else reads live state from the shim.
+        try
+        {
+            UpdateActiveCardWindow();
+            var lines = new System.Collections.Generic.List<string>();
+            if (ShimIs("aim.enabled") && GameState.Live.Aim) lines.Add("Aim");
+            if (ShimIs("aim.sticky"))    lines.Add("Sticky lock");
+            if (ShimIs("trigger.enabled") && GameState.Live.Trigger) lines.Add("Trigger");
+            if (ShimIs("rage.enabled") && GameState.Live.Rage) lines.Add("Rage");
+            if (ShimIs("esp.enabled"))
+            {
+                var bits = new System.Collections.Generic.List<string>();
+                if (ShimIs("esp.box"))      bits.Add("box");
+                if (ShimIs("esp.chams"))    bits.Add("chams");
+                if (ShimIs("esp.tracers"))  bits.Add("tracers");
+                if (ShimIs("esp.skeleton")) bits.Add("skeleton");
+                if (ShimIs("esp.names"))    bits.Add("names");
+                if (ShimIs("esp.distance")) bits.Add("dist");
+                if (ShimIs("esp.health"))   bits.Add("hp");
+                if (ShimIs("esp.head"))     bits.Add("head");
+                if (ShimIs("esp.look"))     bits.Add("look");
+                if (ShimIs("esp.team.on"))  bits.Add("team");
+                lines.Add(bits.Count == 0 ? "ESP" : "ESP (" + string.Join(", ", bits) + ")");
+            }
+            if (ShimIs("esp.verified"))   lines.Add("Verified check · unavailable (offset)");
+            if (ShimIs("esp.spectator"))  lines.Add("Spectator alert · unavailable (offset)");
+            if (ShimIs("move.enabled") && GameState.Live.Flight) lines.Add("Flight");
+            if (ShimIs("easyknife.enabled")) lines.Add("Easy knife");
+            if (ShimIs("ui.streamproof")) lines.Add("Stream-proof");
+            RefreshActiveCard(lines);
+        }
+        catch { /* UI thread guard; we never block the status tick on a card update */ }
         // Guard: ticker fires from OnSourceInitialized (before Loaded) so ApplyGame can't touch GUI elements that
         // aren't in the visual tree yet. Attached-state update to StatusText is still safe because the title bar
         // elements come up in InitializeComponent.
@@ -618,6 +681,8 @@ public partial class MenuWindow
     }
 
     // ---- primitive push helpers.
+    bool ShimIs(string key) => shimValues.TryGetValue(key, out var v) && v == "True";
+
     void PushBool(string key, bool value)
     {
         var s = value.ToString();
