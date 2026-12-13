@@ -186,7 +186,7 @@ internal struct PrimitiveMotion
 }
 
 internal sealed record Avatar(ulong Player,ulong Character,ulong Root,ulong Primitive,ulong Humanoid,
-    string Name,Vector3 Position,Vector3 Head,float Health,float MaxHealth,ulong Team,string Weapon="Unknown",IReadOnlyDictionary<string,Vector3>? Bones=null,int TeamColor=0,bool Neutral=true,bool Mate=false);
+    string Name,Vector3 Position,Vector3 Head,float Health,float MaxHealth,ulong Team,string Weapon="Unknown",IReadOnlyDictionary<string,Vector3>? Bones=null,int TeamColor=0,bool Neutral=true,bool Mate=false,Vector3 Forward=default);
 internal sealed record GameFrame(ulong Model,ulong Players,ulong LocalPlayer,ulong Workspace,ulong Camera,
     ulong PlaceId,Avatar Local,Avatar[] Others,Vector3 CameraPosition,Matrix4x4 ViewProjection,Matrix4x4 CameraRotation,
     SceneSnapshot? Scene=null,bool TeamData=false);
@@ -346,7 +346,19 @@ internal sealed class GameReader
             neutral=memory.Read<byte>(player+GameLayout.Neutral)!=0;
         }
         catch(Win32Exception){color=0;neutral=true;}
-        return new(player,character,root,primitive,humanoid,memory.Name(player),position,headPosition,health,max,memory.Pointer(player+GameLayout.Team),string.IsNullOrEmpty(weaponName)?"Unknown":weaponName,bones,color,neutral);
+        // HRP rotation: read the 9-float matrix at PrimitiveRotation so Look-direction ESP can render each avatar's
+        // facing. Column 3 (M13, M23, M33) is the forward basis in Roblox's left-handed world axes; we negate it to
+        // match the "player looks along +Z in their local frame" convention the rest of the renderer uses.
+        Vector3 forward=default;
+        try
+        {
+            var raw=memory.Bytes(primitive+GameLayout.PrimitiveRotation,36);
+            float F(int i)=>BitConverter.ToSingle(raw,i*4);
+            forward=Vector3.Normalize(new Vector3(-F(2),-F(5),-F(8)));
+            if(!GameState.Finite(forward))forward=default;
+        }
+        catch(Win32Exception){}catch(InvalidOperationException){}
+        return new(player,character,root,primitive,humanoid,memory.Name(player),position,headPosition,health,max,memory.Pointer(player+GameLayout.Team),string.IsNullOrEmpty(weaponName)?"Unknown":weaponName,bones,color,neutral,Forward:forward);
     }
 
     // The standing names Roblox gives to default character parts. Scanning children for "any child that is not one

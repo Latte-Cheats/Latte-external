@@ -79,6 +79,17 @@ internal static class EspDrawing
                 double radius=Math.Max(2,Math.Min(5,80/Math.Max(meters,1)));
                 dc.DrawEllipse(brush,null,new Point(hp.X,hp.Y),radius,radius);
             }
+            // Look direction: 3-stud line projected from the head along the HRP's forward basis so the user can see
+            // where each enemy is facing before they turn. Length is fixed in world space so distant players get a
+            // shorter visual line, matching perspective. Forward==default when the rotation read failed; we silently
+            // skip in that case rather than draw garbage.
+            if(settings.Toggle("esp.look")&&avatar.Forward!=default
+                &&GameState.Project(avatar.Head,frame.ViewProjection,width,height,out var lookA)
+                &&GameState.Project(avatar.Head+avatar.Forward*3,frame.ViewProjection,width,height,out var lookB))
+            {
+                var lookPen=new Pen(new SolidColorBrush(Color.FromArgb(210,color.R,color.G,color.B)),1.6);
+                dc.DrawLine(lookPen,new Point(lookA.X,lookA.Y),new Point(lookB.X,lookB.Y));
+            }
             void Text(string text,double textY)
             {
                 var formatted=new FormattedText(text,CultureInfo.CurrentUICulture,FlowDirection.LeftToRight,new Typeface("Segoe UI"),12,brush,dpi);
