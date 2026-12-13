@@ -22,7 +22,7 @@ public static class Installer
  public static void Cleanup(){var text=LatteLicensing.ProtectedFile.Read(Stamp);if(text!=null&&DateTime.TryParse(text,null,System.Globalization.DateTimeStyles.RoundtripKind,out var last)&&Expired(last.ToUniversalTime(),DateTime.UtcNow))Uninstall();}
  public static void Uninstall()=>UninstallAsync().GetAwaiter().GetResult();
  public static Task UninstallAsync(IProgress<InstallProgress>? progress=null)=>Task.Run(()=>{
-  if(Process.GetProcessesByName("Latte").Any())throw new Exception("Close Latte before uninstalling");
+  if(AppRunning())throw new Exception("Close Latte before uninstalling");
   var files=new List<string>();var directories=new List<string>();
   void Scan(string folder){if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)throw new Exception("Cannot uninstall through a linked folder");foreach(var file in Directory.GetFiles(folder))files.Add(file);foreach(var child in Directory.GetDirectories(folder))Scan(child);directories.Add(folder);}
   if(Directory.Exists(AppDir))Scan(AppDir);
@@ -45,7 +45,7 @@ public static class Installer
   if(release["licensed"]?.GetValue<bool>()==false)throw new Exception("A valid license is required");
   var urls=release["urls"]!.AsArray().Select(n=>new Uri(n!.ToString())).ToArray();
   if(urls.Length==0||urls.Any(uri=>uri.Scheme!="https"||(uri.Host!="jbwugolhefouvvsjdoja.supabase.co"&&uri.Host!="release-assets.githubusercontent.com")))throw new Exception("Untrusted download host");
-  if(Process.GetProcessesByName("Latte").Any())throw new Exception("Close Latte before installing");
+  if(AppRunning())throw new Exception("Close Latte before installing");
   Directory.CreateDirectory(AppDir);string temp=Path.Combine(AppDir,"Latte.download");
   try{
    using var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromMinutes(10)};
@@ -61,7 +61,7 @@ public static class Installer
    }finally{foreach(var response in responses)response.Dispose();}
    progress?.Report(new(92,"Verifying"));
    await using(var input=File.OpenRead(temp)){var hash=Convert.ToHexString(await SHA256.HashDataAsync(input));if(!hash.Equals(release["sha256"]!.ToString(),StringComparison.OrdinalIgnoreCase))throw new Exception("Download integrity check failed");}
-   if(Process.GetProcessesByName("Latte").Any())throw new Exception("Close Latte before installing");
+   if(AppRunning())throw new Exception("Close Latte before installing");
    progress?.Report(new(97,"Installing"));
    if(release["account_id"] is not null)InstallBinding.Bind(release["account_id"]!.ToString());
    File.Move(temp,Exe,true);LatteLicensing.ProtectedFile.Write(Stamp,DateTime.UtcNow.ToString("O"));
