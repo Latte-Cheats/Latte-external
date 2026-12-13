@@ -238,7 +238,17 @@ public partial class MenuWindow
             if (!_keyHeld) { _keyHeld = true; _keyDirty = false; }
             if (!_keyDirty)
                 for (int k = 0x01; k < 0xFF; k++)
-                    if (!SameKey(_menuVk, k) && k is not (0x10 or 0x11 or 0x12) && IsKeyDownNow(k)) { _keyDirty = true; AppendDiag($"PollMenuKey: dirty by vk=0x{k:x2}"); break; }
+                {
+                    // Exclusions: our modifier keys (Shift/Ctrl/Alt), mouse buttons (LBUTTON/RBUTTON/MBUTTON/XBUTTON1/2),
+                    // and the lock keys (CapsLock/NumLock/ScrollLock) + PrintScreen. These are not "the user also typed
+                    // another key": they're states aim-assist and the OCR module legitimately hold, and before the
+                    // exclusion a held Mouse 2 marked every Alt tap dirty and killed the toggle.
+                    if (SameKey(_menuVk, k)) continue;
+                    if (k is 0x10 or 0x11 or 0x12) continue;                       // Shift / Ctrl / Alt
+                    if (k is 0x01 or 0x02 or 0x04 or 0x05 or 0x06) continue;       // L/R/M mouse + X1/X2
+                    if (k is 0x14 or 0x90 or 0x91 or 0x2C) continue;               // CapsLock/NumLock/ScrollLock/PrintScreen
+                    if (IsKeyDownNow(k)) { _keyDirty = true; AppendDiag($"PollMenuKey: dirty by vk=0x{k:x2}"); break; }
+                }
         }
         else if (_keyHeld)
         {
