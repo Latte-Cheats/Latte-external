@@ -1,7 +1,7 @@
 {
  "Source": "rbxoffsets",
- "Roblox Version": "version-a6be0dc9d0dd480e",
- "Client Version": "0.749.0.7491426",
+ "Roblox Version": "version-70bb79661b974de9",
+ "Client Version": "0.750.0.7502041",
  "Composed At": "2026-12-01T18:02:50.934Z",
  "Composition": {
   "note": "Composed from a verified dump by this project and a mirrored dump from another. Where both name an offset and disagree, the mirrored value is served; the verified one wins only where the mirrored dump has no value or a zero. See the diff endpoint for where every value came from.",

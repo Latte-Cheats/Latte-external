@@ -1,7 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><PlatformTarget>x64</PlatformTarget></PropertyGroup>
   <ItemGroup>
-    <None Include="../../external/reference/memory-layout-a6be0dc9d0dd480e.json" Link="reference/layout.json" CopyToOutputDirectory="PreserveNewest"/>
+    <PackageReference Include="System.Management" Version="11.0.1"/>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../external/reference/memory-layout-70bb79661b974de9.json" Link="reference/layout.json" CopyToOutputDirectory="PreserveNewest"/>
     <Compile Include="../../external/Modules/ControlSettings.cs" Link="ControlSettings.cs"/>
     <Compile Include="../../external/Modules/ModuleHost.cs" Link="ModuleHost.cs"/>
     <Compile Include="../../external/Modules/GameMemory.cs" Link="GameMemory.cs"/>
@@ -30,5 +33,6 @@
     <Compile Include="../../external/Modules/TargetShield.cs" Link="TargetShield.cs"/>
     <Compile Include="../../external/Modules/LuauProbe.cs" Link="LuauProbe.cs"/>
     <Compile Include="../../external/Modules/FireDiffProbe.cs" Link="FireDiffProbe.cs"/>
+    <Compile Include="../../external/Modules/AttachDaemon.cs" Link="AttachDaemon.cs"/>
   </ItemGroup>
 </Project>
