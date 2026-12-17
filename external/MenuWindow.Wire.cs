@@ -633,7 +633,15 @@ public partial class MenuWindow
         {
             nextMismatchNotice = DateTime.UtcNow.AddSeconds(30);
             AddLog($"Layout drift: expected {GameLayout.ClientVersion}/{GameLayout.ImageSize}, running {GameState.MismatchActualVersion}/{GameState.MismatchActualSize}. Attach is live; features may not line up until the layout pack catches up.");
-            // Soft-mismatch: do NOT pop the BuildLayer overlay here. The user wants the menu, not a dialog.
+            // User asked for a prompt to open the right build when the pill says Attached but the layout is drifted.
+            // BuildMismatchNotice.ShowOnce guards against repeat pops per session and carries an 'Install & Use'
+            // button that downloads the pinned Roblox build from setup.rbxcdn.com and launches it against Rivals.
+            try
+            {
+                BuildMismatchNotice.ShowOnce(GameLayout.Build, GameLayout.ClientVersion, GameLayout.ImageSize,
+                    GameState.MismatchActualVersion, GameState.MismatchActualSize);
+            }
+            catch (Exception e) { AddLog("Build-mismatch prompt failed: " + e.Message); }
         }
         // When attach succeeds, retreat the BuildLayer so the menu is visible underneath. The disk-check's own
         // overlay is the only remaining path that can show BuildLayer.
@@ -664,15 +672,21 @@ public partial class MenuWindow
     {
         try
         {
-            if (!visible) { _wmWindow?.Hide(); return; }
-            // Menu is visible: make sure the watermark window exists (InitWatermark may have created it) and that
-            // stream-proof affinity is applied to it before we Show() it.
+            if (!visible) { _wmWindow?.Hide(); _activeWindow?.Hide(); return; }
+            bool sp = shimValues.TryGetValue("ui.streamproof", out var v) && bool.TryParse(v, out var b) && b;
             if (_wmWindow != null)
             {
                 _wmWindow.Show();
-                var h = new WindowInteropHelper(_wmWindow).EnsureHandle();
-                bool sp = shimValues.TryGetValue("ui.streamproof", out var v) && bool.TryParse(v, out var b) && b;
-                ApplyStreamProof(sp, h);
+                ApplyStreamProof(sp, new WindowInteropHelper(_wmWindow).EnsureHandle());
+            }
+            // The active card follows the same Roblox-visibility + stream-proof policy as the watermark. User was
+            // seeing it linger on top when they alt-tabbed away from Roblox; symmetrical Show/Hide fixes that, and
+            // the card's own ApplyStreamProof reads the live StreamProof toggle via its predicate, so flipping
+            // ui.streamproof mid-session still catches this window.
+            if (_activeWindow != null)
+            {
+                _activeWindow.Show();
+                _activeWindow.ApplyStreamProof();
             }
         }
         catch { /* window state race during shutdown */ }
