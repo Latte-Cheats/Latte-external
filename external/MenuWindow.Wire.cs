@@ -159,6 +159,7 @@ public partial class MenuWindow
         HookCharacter();
         HookKeybinds();
         HookSettings();
+        HookFish();
         HookOverlayLifecycle();
 
         // 4. Status pill ticker: already started in OnSourceInitialized so it fires before this runs. No-op here.
@@ -372,6 +373,101 @@ public partial class MenuWindow
         HookModeSegment3("PcFlyAlways",    "PcFlyHold",      "PcFlyToggle",    "move.fly.mode");
         HookModeSegment3("PcNoclipAlways", "PcNoclipHold",   "PcNoclipToggle", "move.noclip.key.mode");
         HookModeSegment3("PcSpeedAlways",  "PcSpeedHold",    "PcSpeedToggle",  "move.speed.key.mode");
+    }
+
+    // ---- Fish page: master toggle + macro (auto/legit) toggles & modes & keybinds, mini-game toggles (insta,
+    // lockbar, barsize), the three timing sliders + legit jitter, and the teleport dropdown + key + "Go now" button.
+    // Every control pushes into shim keys the FishModule reads each tick. The TP dropdown reloads from
+    // fish-waypoints.json so dropping new destinations in and switching tabs picks them up without a restart.
+    void HookFish()
+    {
+        HookToggle("FishEnabled",       "fish.enabled");
+        HookToggle("FishAuto",          "fish.auto.enabled");
+        HookToggle("FishLegit",         "fish.legit.enabled");
+        HookToggle("FishInsta",         "fish.insta.enabled");
+        HookToggle("FishLockBar",       "fish.lockbar.enabled");
+        HookToggle("FishBarSizeEnabled","fish.barsize.enabled");
+        HookToggle("FishTpEnabled",     "fish.tp.enabled");
+        HookSlider("FishCastHold", "fish.auto.cast_hold_ms",   200,  5000);
+        HookSlider("FishBiteWait", "fish.auto.bite_wait_ms",  1000, 30000);
+        HookSlider("FishReel",     "fish.auto.reel_ms",       2000, 60000);
+        HookSlider("FishJitter",   "fish.legit.jitter_pct",      0,    60);
+        HookSlider("FishBarSize",  "fish.barsize.mult",        0.5,     8);
+        HookKeyButton("FishAutoKeyBtn",  "fish.auto.key");
+        HookKeyButton("FishLegitKeyBtn", "fish.legit.key");
+        HookKeyButton("FishTpKeyBtn",    "fish.tp.key");
+        HookModeSegment3("FishAutoAlways",  "FishAutoHold",  "FishAutoToggle",  "fish.auto.key.mode");
+        HookModeSegment3("FishLegitAlways", "FishLegitHold", "FishLegitToggle", "fish.legit.key.mode");
+        HookModeSegment3("FishTpAlways",    "FishTpHold",    "FishTpToggle",    "fish.tp.key.mode");
+
+        // Teleport dropdown: populate from fish-waypoints.json on load, when the page is shown, and after any
+        // settings change. Writes fish.tp.target shim key on selection. If the JSON is missing or empty, insert a
+        // disabled "(none)" placeholder so the user sees why the dropdown is empty.
+        if (FindName("FishTpTarget") is ComboBox cb)
+        {
+            RefillFishTpTarget(cb);
+            // Nav changes can leave this control stale - refill when the Fish nav gets focus.
+            cb.DropDownOpened += (_, _) => RefillFishTpTarget(cb);
+            cb.SelectionChanged += (_, _) =>
+            {
+                if (syncingShim) return;
+                if (cb.SelectedItem is string s && s != "(none)")
+                {
+                    shimValues["fish.tp.target"] = s;
+                    Fire("fish.tp.target");
+                }
+            };
+        }
+    }
+
+    // Reload fish-waypoints.json and rebuild the TP dropdown. Preserves the current selection if it still exists.
+    internal void RefillFishTpTarget(ComboBox cb)
+    {
+        string? previous = cb.SelectedItem as string;
+        cb.Items.Clear();
+        var names = LoadFishWaypointNames();
+        if (names.Count == 0) { cb.Items.Add("(none)"); cb.SelectedIndex = 0; return; }
+        foreach (var n in names) cb.Items.Add(n);
+        cb.SelectedItem = previous != null && names.Contains(previous) ? previous : names[0];
+    }
+
+    internal static List<string> LoadFishWaypointNames()
+    {
+        var path = System.IO.Path.Combine(AppContext.BaseDirectory, "fish-waypoints.json");
+        var result = new List<string>();
+        if (!System.IO.File.Exists(path)) return result;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(path));
+            if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object)
+                foreach (var prop in doc.RootElement.EnumerateObject()) result.Add(prop.Name);
+        }
+        catch (Exception e) when (e is System.IO.IOException or System.Text.Json.JsonException) { }
+        return result;
+    }
+
+    // "Go now" one-shot teleport: pulse the TP key-mode through Always for a single Fire so FishModule teleports
+    // on its next tick (25 ms), then restore the user's original mode. Stays compatible with the module's gate
+    // (fish.tp.enabled + a valid waypoint still required).
+    internal void FishTpNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (!shimValues.TryGetValue("fish.tp.enabled", out var en) || !bool.TryParse(en, out var ok) || !ok)
+        {
+            AddLog("Teleport: enable the TP toggle first");
+            return;
+        }
+        string previous = shimValues.TryGetValue("fish.tp.key.mode", out var m) ? m : "Hold";
+        shimValues["fish.tp.key.mode"] = "Always";
+        Fire("fish.tp.key.mode");
+        // Give the module one tick to write, then revert so the key goes back to its user-chosen mode.
+        var revert = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
+        revert.Tick += (_, _) =>
+        {
+            revert.Stop();
+            shimValues["fish.tp.key.mode"] = previous;
+            Fire("fish.tp.key.mode");
+        };
+        revert.Start();
     }
 
     // Register a RadioButton as part of a mode-group for one shim key. The RadioButton's own GroupName still owns

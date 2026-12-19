@@ -351,7 +351,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             try{process=Process.GetProcessById(daemonHandle.Value.RobloxPid);}catch{}
             if(process!=null)
             {
-                try{memory=new(process,daemonHandle.Value.Handle);reader=new(memory);GameState.Attached=true;GameState.ProcessPresent=true;Report("Pinned client connected; reading game state");return;}
+                try{memory=new(process,daemonHandle.Value.Handle);reader=new(memory);GameState.Memory=memory;GameState.Attached=true;GameState.ProcessPresent=true;Report("Pinned client connected; reading game state");return;}
                 catch(Exception e){process.Dispose();daemonHandle.Value.Handle.Dispose();GameState.Attached=false;Report(e.Message);}
             }
             else daemonHandle.Value.Handle.Dispose();
@@ -360,7 +360,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         lock(raceLock){raced=racedMemory;racedMemory=null;}
         if(raced!=null)
         {
-            try{memory=raced;reader=new(memory);GameState.Attached=true;GameState.ProcessPresent=true;Report("Pinned client connected; reading game state");return;}
+            try{memory=raced;reader=new(memory);GameState.Memory=memory;GameState.Attached=true;GameState.ProcessPresent=true;Report("Pinned client connected; reading game state");return;}
             catch(Exception e){raced.Dispose();GameState.Attached=false;Report(e.Message);}
         }
         if(DateTime.UtcNow<nextConnect)return;
@@ -372,7 +372,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         // DACL on this system is permissive enough to allow a late open.
         foreach(var process in processes)
         {
-            try{memory=new(process);reader=new(memory);GameState.Attached=true;Report("Pinned client connected; reading game state");return;}
+            try{memory=new(process);reader=new(memory);GameState.Memory=memory;GameState.Attached=true;Report("Pinned client connected; reading game state");return;}
             catch(Exception e){process.Dispose();GameState.Attached=false;Report(e.Message+" · keep Latte open before launching Roblox so the pre-attach race wins");return;}
         }
         GameState.Attached=false;
@@ -487,7 +487,7 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
             GameState.Frame=null;writeBlocked=true;blockedUntil=now+1;
             trigger.Reset();aimLatched=false;stickyTarget=0;held.Clear();
             Report("Game access stopped: "+e.Message+" · retrying; press the flight key again");
-            SafeRestore();scene.Dispose();memory?.Dispose();memory=null;reader=null;previous=null;collision.Clear();walkSpeed=null;
+            SafeRestore();scene.Dispose();memory?.Dispose();memory=null;GameState.Memory=null;reader=null;previous=null;collision.Clear();walkSpeed=null;
         }
     }
     internal static bool WantsWorld(ControlSettings settings)=>settings.Toggle("world.bright")||settings.Toggle("world.fog")||settings.Toggle("world.shadow")||settings.Toggle("world.camera.enabled");
@@ -1440,7 +1440,8 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         // - user reported noclip-on-E not firing, same cause.
         var keys=new[]{"aim.key","aim.toggle","trigger.key","rage.key","rage.ignore","rage.reload.key",
             "move.fly","move.jump","move.tp","move.noclip.key","move.speed.key",
-            "easyknife.key","world.free","misc.key"}.Select(k=>KeyCode(settings.Text(k)));
+            "easyknife.key","world.free","misc.key",
+            "fish.auto.key","fish.legit.key","fish.tp.key"}.Select(k=>KeyCode(settings.Text(k)));
         if(settings.Toggle("move.enabled")&&settings.Toggle("move.flight"))keys=keys.Concat(new[]{0x57,0x41,0x53,0x44,0x20,0xa2});
         if(settings.Toggle("world.free.enabled"))keys=keys.Concat(new[]{0x49,0x4b,0x4c,0x4a,0x55,0x4f,0x25,0x26,0x27,0x28});
         input.Configure(keys.Where(k=>k!=0).Distinct().ToArray());
@@ -1824,6 +1825,6 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
         raceStop=true;try{wmiWatcher?.Stop();wmiWatcher?.Dispose();}catch{}try{raceThread?.Join(200);}catch{}
         lock(raceLock){racedMemory?.Dispose();racedMemory=null;racedPid=0;}
         frameClock?.Dispose();timer?.Stop();Timing(false);if(timer!=null)timer.Tick-=Tick;
-        SafeRestore();rageHold.Dispose();input?.Dispose();scene.Dispose();memory?.Dispose();memory=null;GameState.Frame=null;GameState.Paused=false;
+        SafeRestore();rageHold.Dispose();input?.Dispose();scene.Dispose();memory?.Dispose();memory=null;GameState.Memory=null;GameState.Frame=null;GameState.Paused=false;
     }
 }

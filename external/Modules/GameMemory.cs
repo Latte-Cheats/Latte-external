@@ -198,6 +198,9 @@ internal static class GameState
     // Set by MenuWindow.Wire so GameMemory can write diagnostics to attach.log without reaching across projects.
     internal static Action<string>? DiagLog;
     internal static GameFrame? Frame {get=>frame;set{if(ReferenceEquals(frame,value))return;frame=value;Changed?.Invoke();}}
+    // Published by GameplayModule.Connect once the Roblox handle is open, so sibling modules (FishModule, etc.)
+    // can write without opening a second duplicate handle and racing the AttachDaemon.
+    internal static ProcessMemory? Memory;
     internal static string Status="Waiting for an experience";
     internal static volatile bool Attached;
     internal static volatile bool ProcessPresent;

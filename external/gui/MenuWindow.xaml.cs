@@ -25,6 +25,7 @@ public partial class MenuWindow : Window
         ["Config"]    = "Save, load and share your setups.",
         ["Console"]   = "Live output from the overlay and loader.",
         ["Games"]     = "Every supported game and the settings Latte prefers for it.",
+        ["Fish"]      = "Fishing-game macros, mini-game writes and waypoint teleport.",
         ["Settings"]  = "Your account, the look of the menu, the home screen and the watermark.",
     };
 
@@ -116,7 +117,7 @@ public partial class MenuWindow : Window
 
     private void ShowPage(string name)
     {
-        foreach (var page in new FrameworkElement[] { PageDashboard, PageGames, PageAimbot, PageVisuals, PageCharacter, PageMisc, PageConfig, PageConsole, PageSettings })
+        foreach (var page in new FrameworkElement[] { PageDashboard, PageGames, PageAimbot, PageVisuals, PageCharacter, PageFish, PageMisc, PageConfig, PageConsole, PageSettings })
             page.Visibility = page.Name == "Page" + name ? Visibility.Visible : Visibility.Collapsed;
 
         PageTitle.Text = name;

@@ -155,6 +155,25 @@ public sealed record GamePreset(
             AimSmoothing: 40, SilentHitChance: 80, TriggerDelay: 60, TriggerBurst: 1, EspDistance: 250)
         { Genre = "Social deduction", Status = "Coming soon", Image = "murder-mystery-2", BannerFrom = "#7DB7E6", BannerTo = "#24507A" },
 
+        new("Fish", null, "Tuned by Latte · 7 game tweaks · updated today",
+            [
+                new("Auto catch", "Cast, hook, reel on a loop", "Icon.Rotate", true),
+                new("Legit catch", "Same loop with human-like timing", "Icon.Gauge", true),
+                new("Insta catch", "Finish the mini-game on the first click", "Icon.Bolt", false),
+                new("Lock bar", "Clamp the bar onto the hook", "Icon.Target", false),
+                new("Custom bar size", "Widen the bar for an easier catch", "Icon.Sliders", false),
+                new("TP to island / NPC", "Teleport to any named waypoint", "Icon.Target", true),
+                new("Stream-proof overlay", "Hide Latte from OBS captures", "Icon.Eye", true),
+            ],
+            [
+                new("Fish Macro", "Auto · 8 s bite", "Icon.Rotate"),
+                new("Legit Timing", "±22% jitter", "Icon.Gauge"),
+                new("Teleport", "Hold T · pick dest", "Icon.Target"),
+                new("ESP", "Off (not needed)", "Icon.Box"),
+            ],
+            AimSmoothing: 0, SilentHitChance: 0, TriggerDelay: 0, TriggerBurst: 0, EspDistance: 0)
+        { Genre = "Fishing", Image = "fish", BannerFrom = "#7FB7D6", BannerTo = "#1F4A6B" },
+
         new("BedWars", null, "Tuned by Latte · beta preset",
             [
                 new("Bed ESP", "Show every team's bed", "Icon.Box", true),

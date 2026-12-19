@@ -277,6 +277,7 @@
                             <RadioButton x:Name="NavCharacter" Style="{StaticResource NavItem}" Content="Character" Tag="{StaticResource Icon.Sliders}"   Checked="Nav_Checked"/>
                             <RadioButton x:Name="NavMisc"      Style="{StaticResource NavItem}" Content="Misc"      Tag="{StaticResource Icon.Sliders}"   Checked="Nav_Checked"/>
                             <RadioButton x:Name="NavGames"     Style="{StaticResource NavItem}" Content="Games"     Tag="{StaticResource Icon.Gamepad}"   Checked="Nav_Checked"/>
+                            <RadioButton x:Name="NavFish"      Style="{StaticResource NavItem}" Content="Fish"      Tag="{StaticResource Icon.Target}"    Checked="Nav_Checked"/>
                             <TextBlock Text="SYSTEM" Style="{StaticResource Overline}" Margin="6,16,0,8"/>
                             <RadioButton x:Name="NavConfig"    Style="{StaticResource NavItem}" Content="Config"    Tag="{StaticResource Icon.File}"      Checked="Nav_Checked"/>
                             <RadioButton x:Name="NavConsole"   Style="{StaticResource NavItem}" Content="Console"   Tag="{StaticResource Icon.Terminal}"  Checked="Nav_Checked"/>
@@ -1350,6 +1351,127 @@
                                 </Border>
 
                             </Grid>
+
+                            <!-- ========== FISH ========== -->
+                            <StackPanel x:Name="PageFish" Visibility="Collapsed">
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource IconChip}"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Target}"/></Border>
+                                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="Fish" Style="{StaticResource CardTitle}"/>
+                                                <TextBlock Text="Roblox fishing · auto, legit, insta, lock bar, teleport" Style="{StaticResource CardSub}"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="FishEnabled" Grid.Column="2" Style="{StaticResource Switch}"/>
+                                        </Grid>
+                                        <TextBlock Style="{StaticResource CardDesc}" Margin="0,14,0,10"
+                                                   Text="Macros are pure input synthesis - they work on any Roblox fishing title. Insta catch, lock bar and bar-size resize need per-build offsets dropped into fish-offsets.json next to the exe; the console logs a recipe the first time you toggle one without offsets."/>
+
+                                        <Border Style="{StaticResource Divider}" Margin="0,4,0,8"/>
+                                        <TextBlock Text="CATCH MACROS" Style="{StaticResource Overline}" Margin="0,0,0,8"/>
+                                        <!-- Auto -->
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Auto" Style="{StaticResource Label}"/>
+                                            <Border Grid.Column="1" MinWidth="112" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                    BorderThickness="1" CornerRadius="9" Padding="2" Margin="0,0,8,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton x:Name="FishAutoAlways" Padding="8,4" MinWidth="30" Style="{StaticResource Segment}" GroupName="FishAutoMode" Content="A" ToolTip="Always"/>
+                                                    <RadioButton x:Name="FishAutoHold"   Padding="8,4" MinWidth="30" Style="{StaticResource Segment}" GroupName="FishAutoMode" Content="H" ToolTip="Hold"/>
+                                                    <RadioButton x:Name="FishAutoToggle" Padding="8,4" MinWidth="30" Style="{StaticResource Segment}" GroupName="FishAutoMode" Content="T" ToolTip="Toggle" IsChecked="True"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Button x:Name="FishAutoKeyBtn" Grid.Column="3" Style="{StaticResource KeyButton}" Content="F6" MinWidth="64"/>
+                                            <CheckBox x:Name="FishAuto" Grid.Column="4" Style="{StaticResource Switch}" Margin="10,0,0,0"/>
+                                        </Grid>
+                                        <!-- Legit -->
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Legit" Style="{StaticResource Label}"/>
+                                            <Border Grid.Column="1" MinWidth="112" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                    BorderThickness="1" CornerRadius="9" Padding="2" Margin="0,0,8,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton x:Name="FishLegitAlways" Padding="8,4" MinWidth="30" Style="{StaticResource Segment}" GroupName="FishLegitMode" Content="A" ToolTip="Always"/>
+                                                    <RadioButton x:Name="FishLegitHold"   Padding="8,4" MinWidth="30" Style="{StaticResource Segment}" GroupName="FishLegitMode" Content="H" ToolTip="Hold"/>
+                                                    <RadioButton x:Name="FishLegitToggle" Padding="8,4" MinWidth="30" Style="{StaticResource Segment}" GroupName="FishLegitMode" Content="T" ToolTip="Toggle" IsChecked="True"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Button x:Name="FishLegitKeyBtn" Grid.Column="3" Style="{StaticResource KeyButton}" Content="F7" MinWidth="64"/>
+                                            <CheckBox x:Name="FishLegit" Grid.Column="4" Style="{StaticResource Switch}" Margin="10,0,0,0"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Cast hold" Style="{StaticResource Label}"/>
+                                            <Slider x:Name="FishCastHold" Grid.Column="1" Minimum="200" Maximum="5000" Value="1200" TickFrequency="100" IsSnapToTickEnabled="True"/>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=FishCastHold, StringFormat={}{0:0} ms}"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Bite wait" Style="{StaticResource Label}"/>
+                                            <Slider x:Name="FishBiteWait" Grid.Column="1" Minimum="1000" Maximum="30000" Value="8000" TickFrequency="500" IsSnapToTickEnabled="True"/>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=FishBiteWait, StringFormat={}{0:0} ms}"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Reel" Style="{StaticResource Label}"/>
+                                            <Slider x:Name="FishReel" Grid.Column="1" Minimum="2000" Maximum="60000" Value="15000" TickFrequency="500" IsSnapToTickEnabled="True"/>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=FishReel, StringFormat={}{0:0} ms}"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Legit jitter" Style="{StaticResource Label}"/>
+                                            <Slider x:Name="FishJitter" Grid.Column="1" Minimum="0" Maximum="60" Value="22" TickFrequency="1" IsSnapToTickEnabled="True"/>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=FishJitter, StringFormat={}{0:0} %}"/>
+                                        </Grid>
+
+                                        <Border Style="{StaticResource Divider}" Margin="0,12,0,8"/>
+                                        <TextBlock Text="MINI-GAME" Style="{StaticResource Overline}" Margin="0,0,0,8"/>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Insta catch" Style="{StaticResource Label}"/>
+                                            <CheckBox x:Name="FishInsta" Grid.Column="1" Style="{StaticResource Switch}"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Lock bar onto hook" Style="{StaticResource Label}"/>
+                                            <CheckBox x:Name="FishLockBar" Grid.Column="1" Style="{StaticResource Switch}"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="80"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Bar size" Style="{StaticResource Label}"/>
+                                            <Slider x:Name="FishBarSize" Grid.Column="1" Minimum="0.5" Maximum="8" Value="2" TickFrequency="0.1" IsSnapToTickEnabled="True"/>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=FishBarSize, StringFormat={}{0:0.0}x}"/>
+                                            <CheckBox x:Name="FishBarSizeEnabled" Grid.Column="3" Style="{StaticResource Switch}" Margin="10,0,0,0"/>
+                                        </Grid>
+
+                                        <Border Style="{StaticResource Divider}" Margin="0,12,0,8"/>
+                                        <TextBlock Text="TELEPORT" Style="{StaticResource Overline}" Margin="0,0,0,8"/>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Target" Style="{StaticResource Label}"/>
+                                            <ComboBox x:Name="FishTpTarget" Grid.Column="1" MinHeight="32" Margin="0,0,10,0"/>
+                                            <Button x:Name="FishTpNow" Grid.Column="2" Style="{StaticResource GhostButton}" Content="Go now" Padding="14,6" Margin="0,0,8,0" Click="FishTpNow_Click"/>
+                                            <CheckBox x:Name="FishTpEnabled" Grid.Column="3" Style="{StaticResource Switch}" Margin="4,0,0,0"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource Row}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Key" Style="{StaticResource Label}"/>
+                                            <Border Grid.Column="1" MinWidth="112" HorizontalAlignment="Left" Background="{DynamicResource Bg.Input}" BorderBrush="{DynamicResource Border.Input}"
+                                                    BorderThickness="1" CornerRadius="9" Padding="2" Margin="0,0,8,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton x:Name="FishTpAlways" Padding="8,4" MinWidth="30" Style="{StaticResource Segment}" GroupName="FishTpMode" Content="A" ToolTip="Always"/>
+                                                    <RadioButton x:Name="FishTpHold"   Padding="8,4" MinWidth="30" Style="{StaticResource Segment}" GroupName="FishTpMode" Content="H" ToolTip="Hold" IsChecked="True"/>
+                                                    <RadioButton x:Name="FishTpToggle" Padding="8,4" MinWidth="30" Style="{StaticResource Segment}" GroupName="FishTpMode" Content="T" ToolTip="Toggle"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Button x:Name="FishTpKeyBtn" Grid.Column="3" Style="{StaticResource KeyButton}" Content="T" MinWidth="56"/>
+                                        </Grid>
+                                        <TextBlock Style="{StaticResource CardDesc}" Margin="0,8,0,0"
+                                                   Text="Targets load from fish-waypoints.json next to the exe. Format: { &quot;Island: Main Dock&quot;: [x,y,z], &quot;NPC: Merchant&quot;: [x,y,z] }. Values are world-space studs."/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
 
                             <!-- ========== MISC ========== -->
                             <Grid x:Name="PageMisc" Visibility="Collapsed">

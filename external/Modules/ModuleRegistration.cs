@@ -9,7 +9,7 @@ public static class ModuleRegistration
     {
         yield return new GameplayModule();
         yield return new LocalHudModule();
-        // After implementing a module: yield return new YourModule();
+        yield return new FishModule();
         yield break;
     }
 }

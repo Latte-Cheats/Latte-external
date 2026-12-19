@@ -102,6 +102,29 @@ public static class ControlCatalog
         Toggle("misc.cross"); Toggle("misc.watermark"); Choice("misc.active", "On", "Off");
         foreach (var key in new[] { "fps", "keys", "interact", "afk" }) Toggle("misc." + key);
         Number("misc.size", 7, 2, 25); Key("misc.key", "End"); Toggle("ui.streamproof");
+        // ============================================================ FISH (Roblox Fish)
+        // Input-only features (Auto, Legit) work on ANY Roblox fishing title: pure SendInput mouse macros, no memory
+        // offsets required. Memory-write features (Insta, Lock Bar, Bar Size) require per-build offsets that live in
+        // fish-offsets.json next to the exe; FishModule gates each one behind a zero-value sentinel and logs a recipe
+        // when the user toggles it without offsets. Teleport destinations live in fish-waypoints.json; without that
+        // file every TP target reads as "(no destinations set)" and the TP button is inert.
+        Toggle("fish.enabled");                     // master gate - every fish.* feature stays dark when this is Off
+        // --- Auto catch: time-based mouse macro, cast -> wait -> hook -> wait -> loop.
+        Toggle("fish.auto.enabled"); Key("fish.auto.key", "F6"); Mode("fish.auto.key.mode", "Toggle");
+        Number("fish.auto.cast_hold_ms",  1200,  200, 5000);       // how long to HOLD mouse1 to charge a cast
+        Number("fish.auto.bite_wait_ms",  8000, 1000, 30000);      // time from cast release to the hook click
+        Number("fish.auto.reel_ms",      15000, 2000, 60000);      // time from hook click to next cast
+        // --- Legit catch: same loop as Auto with added randomness. Jitter adds +-X% to every delay.
+        Toggle("fish.legit.enabled"); Key("fish.legit.key", "F7"); Mode("fish.legit.key.mode", "Toggle");
+        Number("fish.legit.jitter_pct",    22,    0,  60);         // +- % added to every timing step
+        Number("fish.legit.cursor_px",      6,    0, 40);          // small cursor jitter during idle
+        // --- Memory-write features. Each gated behind a known offset; without it the toggle logs a recipe once.
+        Toggle("fish.insta.enabled");              // instant catch: zero-out the mini-game timer each tick
+        Toggle("fish.lockbar.enabled");            // locks bar position onto the hook position each tick
+        Toggle("fish.barsize.enabled"); Number("fish.barsize.mult", 2.0, 0.5, 8.0);  // bar-width multiplier
+        // --- Teleport. target names Islands / NPCs loaded from fish-waypoints.json. Empty = no-op.
+        Toggle("fish.tp.enabled"); Key("fish.tp.key", "T"); Mode("fish.tp.key.mode", "Hold");
+        Choice("fish.tp.target", "(none)");         // choices rebuilt at runtime from waypoint JSON
         return new ReadOnlyDictionary<string, ControlDefinition>(d);
     }
 
