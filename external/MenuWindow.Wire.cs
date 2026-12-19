@@ -672,19 +672,25 @@ public partial class MenuWindow
     {
         try
         {
-            if (!visible) { _wmWindow?.Hide(); _activeWindow?.Hide(); return; }
+            if (!visible)
+            {
+                // Zero opacity before Hide to kill any pending WM_PAINT on the layered topmost windows - without
+                // this the last composed frame of the watermark + active card lingered on top of the app the user
+                // alt-tabbed to for a frame or two, which is what they kept seeing.
+                if (_wmWindow != null) { _wmWindow.Opacity = 0; _wmWindow.Hide(); }
+                if (_activeWindow != null) { _activeWindow.Opacity = 0; _activeWindow.Hide(); }
+                return;
+            }
             bool sp = shimValues.TryGetValue("ui.streamproof", out var v) && bool.TryParse(v, out var b) && b;
             if (_wmWindow != null)
             {
+                _wmWindow.Opacity = 1;
                 _wmWindow.Show();
                 ApplyStreamProof(sp, new WindowInteropHelper(_wmWindow).EnsureHandle());
             }
-            // The active card follows the same Roblox-visibility + stream-proof policy as the watermark. User was
-            // seeing it linger on top when they alt-tabbed away from Roblox; symmetrical Show/Hide fixes that, and
-            // the card's own ApplyStreamProof reads the live StreamProof toggle via its predicate, so flipping
-            // ui.streamproof mid-session still catches this window.
             if (_activeWindow != null)
             {
+                _activeWindow.Opacity = 1;
                 _activeWindow.Show();
                 _activeWindow.ApplyStreamProof();
             }

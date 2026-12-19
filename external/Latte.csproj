@@ -12,6 +12,12 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>../launcher/Assets/Latte.ico</ApplicationIcon>
     <Version>12.24.1</Version>
+    <!-- Bundle every Content file (Backgrounds/*.jpg + Backgrounds/*.mp4) INSIDE the single-file exe so the
+         installed app ships with the Latte video backgrounds. Without this flag, Content files publish loose next
+         to the exe, but only the exe is uploaded to the GitHub release - users get a Latte.exe with no backgrounds
+         and 'live video background' never shows. With this flag, AppContext.BaseDirectory still resolves to the
+         bundle's extraction directory, so MenuWindow.Latte.LatteDir keeps working unchanged. -->
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../shared/**/*.cs" Link="Shared/%(RecursiveDir)%(Filename)%(Extension)" />

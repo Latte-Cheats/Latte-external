@@ -95,12 +95,22 @@ public sealed class LocalHudModule : IExternalModule, IOverlayModule
         {
             frames=0; lastFrame=TimeSpan.Zero; elapsed.Restart();
             CompositionTarget.Rendering += CountFrame;
-            timer!.Start(); window.Show(); drawing!.InvalidateVisual();
+            timer!.Start();
+            window.Opacity = 1;
+            if (drawing != null) drawing.Opacity = 1;
+            window.Show(); drawing!.InvalidateVisual();
         }
         else
         {
             timer!.Stop(); CompositionTarget.Rendering -= CountFrame;
-            elapsed.Stop(); window.Hide();
+            elapsed.Stop();
+            // window.Hide() on an AllowsTransparency topmost HWND can race against a pending WM_PAINT: the last
+            // frame has already been composed and keeps showing until DWM refreshes, so the user sees the ESP for
+            // a tick after focus left Roblox. Clearing the drawing content + zeroing opacity + Hide guarantees
+            // the next composition cycle has nothing to show.
+            if (drawing != null) drawing.Opacity = 0;
+            window.Opacity = 0;
+            window.Hide();
         }
     }
 

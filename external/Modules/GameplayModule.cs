@@ -1434,7 +1434,13 @@ public sealed class GameplayModule : IExternalModule, IOverlayModule
     void ConfigureInput()
     {
         if(input==null||settings==null)return;
-        var keys=new[]{"aim.key","trigger.key","rage.key","rage.ignore","move.fly","move.jump","move.tp","world.free","misc.key"}.Select(k=>KeyCode(settings.Text(k)));
+        // Every rebindable key in the catalog MUST be listed here, or the low-level input hook is deaf to it and
+        // Pressed(binding) returns false forever while input.Running==true. The silently-missing bindings so far:
+        // aim.toggle (Q), rage.reload.key (R), move.noclip.key (N), move.speed.key (B), easyknife.key (Mouse 2)
+        // - user reported noclip-on-E not firing, same cause.
+        var keys=new[]{"aim.key","aim.toggle","trigger.key","rage.key","rage.ignore","rage.reload.key",
+            "move.fly","move.jump","move.tp","move.noclip.key","move.speed.key",
+            "easyknife.key","world.free","misc.key"}.Select(k=>KeyCode(settings.Text(k)));
         if(settings.Toggle("move.enabled")&&settings.Toggle("move.flight"))keys=keys.Concat(new[]{0x57,0x41,0x53,0x44,0x20,0xa2});
         if(settings.Toggle("world.free.enabled"))keys=keys.Concat(new[]{0x49,0x4b,0x4c,0x4a,0x55,0x4f,0x25,0x26,0x27,0x28});
         input.Configure(keys.Where(k=>k!=0).Distinct().ToArray());
