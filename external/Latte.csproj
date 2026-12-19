@@ -42,6 +42,12 @@
     <Page Include="gui/Themes/Light.xaml" Link="Themes/Light.xaml" />
     <Page Include="gui/Themes/Icons.xaml" Link="Themes/Icons.xaml" />
     <Page Include="gui/Themes/Controls.xaml" Link="Themes/Controls.xaml" />
+    <!-- Theme.xaml at the project root is auto-included as a Page by the .NET SDK (EnableDefaultPageItems=true).
+         Explicit <Page Include> for it is a duplicate - would cause NETSDK1022. LatteLicensing.UpdateScreen loads
+         it at startup via /Latte;component/Theme.xaml. Without the file existing, UpdateScreen.ctor throws
+         "Cannot locate resource 'theme.xaml'." - the old 99.0.x version string let UpdateScreen.Run skip itself
+         (ver.Major >= 90 bypass in shared/UpdateScreen.cs:46) which hid this missing resource. The 12.24.x
+         versioning exposes it, so the file must be present. -->
     <Resource Include="gui/Assets/logo-l.png" Link="Assets/logo-l.png" />
     <Resource Include="gui/Assets/wordmark.png" Link="Assets/wordmark.png" />
     <Resource Include="gui/Assets/r6-avatar.glb" Link="Assets/r6-avatar.glb" />
