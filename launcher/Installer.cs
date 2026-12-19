@@ -27,7 +27,13 @@ public static class Installer
   var timeout=perProcessTimeout??TimeSpan.FromSeconds(5);
   foreach(var process in Process.GetProcessesByName("Latte"))using(process){
    string? path=null;try{path=process.MainModule?.FileName;}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
-   try{process.Kill(true);using var timeoutCts=new CancellationTokenSource(timeout);await process.WaitForExitAsync(timeoutCts.Token);if(path!=null)paths.Add(path);}catch(InvalidOperationException){}catch(OperationCanceledException){}
+   // Kill(true) can throw Win32Exception when the OS refuses (access denied, process elevated) or when the
+   // process already died between enumeration and here. Treat both as "nothing to kill" and carry on - the
+   // next loop iteration still hits the rest, and File.Move downstream will show the real error if any Latte
+   // is actually still holding the Exe. OperationCanceledException = WaitForExit timed out but the kill was
+   // issued, so the handle is on its way out anyway.
+   try{process.Kill(true);using var timeoutCts=new CancellationTokenSource(timeout);await process.WaitForExitAsync(timeoutCts.Token);if(path!=null)paths.Add(path);}
+   catch(InvalidOperationException){}catch(OperationCanceledException){}catch(System.ComponentModel.Win32Exception){}
   }
   return paths;
  }
